@@ -224,3 +224,43 @@ stateDiagram-v2
     KasbonAktif --> Lunas: payment mencapai saldo
     Lunas --> [*]
 ```
+
+## 7. Sequence Diagram: PIN Owner dan Mode Kasir
+
+```mermaid
+sequenceDiagram
+    actor Staff as Staf
+    participant UI as AppShell
+    participant API as API Mode dan PIN
+    participant Cookie as Cookie HTTP-only
+    participant DB as MongoDB
+
+    Staff->>UI: Aktifkan Mode Kasir
+    UI->>API: POST owner-mode lock
+    API->>Cookie: hapus kara_owner_mode
+    Staff->>UI: panggil API sensitif
+    UI->>API: GET atau PATCH sensitif
+    API->>Cookie: verifikasi kara_owner_mode
+    API-->>UI: 403 jika mode kasir
+    Staff->>UI: buka mode pemilik
+    UI->>API: verify PIN
+    API->>DB: cocokkan hash PIN toko
+    DB-->>API: cocok
+    API->>Cookie: set kara_owner_mode
+    UI-->>Staff: mode pemilik aktif
+```
+
+## 8. Deployment Components
+
+```mermaid
+flowchart LR
+    Browser["Browser HP"] --> Next["Next.js 16"]
+    Browser --> SW["Service Worker"]
+    SW --> Cache["Shell dan aset cache"]
+    Next --> JWT["Sesi JWT"]
+    Next --> Mongo["MongoDB"]
+    Next --> Gemini["Gemini API"]
+    Next --> WA["WhatsApp URL"]
+    Mongo --> Tx["MongoDB transaction"]
+    Mongo --> Ledger["LedgerEntry"]
+```

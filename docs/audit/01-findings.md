@@ -2,6 +2,21 @@
 
 Dokumen ini berisi temuan yang akan dibuktikan atau dibantah dari kode dan hasil eksekusi.
 
+## Klaim Publik vs Bukti
+
+| Klaim | Bukti kode | Status |
+|---|---|---|
+| Bicara atau ketik mencatat penjualan | `/api/parse`, `VoiceCashier`, `/api/transactions` | TERBUKTI SEBAGIAN; test browser belum selesai |
+| Konfirmasi wajib sebelum perubahan data | Kartu draft dan POST transaksi terpisah | TERBUKTI SECARA KODE |
+| Offline tetap mencatat transaksi | `localStorage` dan antrean sinkron per toko | TERBUKTI SEBAGIAN; sinkron browser belum diuji |
+| Tidak tercatat dua kali | Compound unique index dan `idempotencyKey` | TERBUKTI PADA MODEL; API paralel belum diuji |
+| Etalase QR tanpa komisi | Tidak ada modul pembayaran atau komisi; pesan WhatsApp | TERBUKTI SECARA ARSITEKTUR |
+| Struk WhatsApp | `DigitalReceiptModal` membuat URL WhatsApp | TERBUKTI SECARA KODE |
+| Nomor tidak dikirim ke Gemini | Parser menerima nama katalog/pelanggan | TERBUKTI SECARA KODE |
+| Mode kasir melindungi pengaturan | Cookie mode pemilik server dan PIN | TERBUKTI SECARA KODE; E2E PIN belum diuji |
+| Laporan untung dan 30 hari | `/api/reports/daily` | TERBUKTI SEBAGIAN; rumus perlu data manual |
+| Reload aplikasi saat offline | Service worker pada build production | BELUM DIUJI |
+
 ## P0
 
 ### P0-01: Idempotensi belum dijamin pada lapisan database
@@ -11,7 +26,7 @@ Dokumen ini berisi temuan yang akan dibuktikan atau dibantah dari kode dan hasil
 - Cara reproduksi: kirim 10 permintaan `POST /api/transactions` identik secara paralel dengan kunci yang sama.
 - Hipotesis: semua permintaan dapat lolos pengecekan `findOne` sebelum satu dokumen tersimpan, lalu satu atau beberapa mutasi stok dijalankan.
 - Dampak: stok dan kasbon dapat berubah berganda atau transaksi duplikat.
-- Status: **BELUM DIBUKTIKAN**
+- Status: **TERBATASI DIBUKTIKAN** — index unik gabungan sudah ditambahkan dan diuji pada MongoDB in-memory; 10 permintaan paralel penuh API masih BELUM DIUJI.
 - Severity: P0
 
 ### P0-02: Fallback standalone dapat menghasilkan penyimpanan parsial
@@ -21,7 +36,7 @@ Dokumen ini berisi temuan yang akan dibuktikan atau dibantah dari kode dan hasil
 - Cara reproduksi: jalankan penyimpanan dengan MongoDB standalone dan gagalkan proses setelah stok diperbarui tetapi sebelum transaksi atau ledger selesai.
 - Hipotesis: standalone membatalkan kemampuan transaction dan menjalankan operasi tanpa rollback.
 - Dampak: stok berkurang tanpa transaksi, atau transaksi ada tanpa ledger kasbon.
-- Status: **BELUM DIBUKTIKAN**
+- Status: **BELUM DIBUKTIKAN** — tidak ada MongoDB standalone lokal, Docker daemon tidak aktif, dan `.env.local` tidak memiliki URI uji yang aman.
 - Severity: P0
 
 ### P0-03: Perhitungan mutasi kasbon dapat menerima saldo negatif atau pembayaran berlebih
@@ -31,7 +46,7 @@ Dokumen ini berisi temuan yang akan dibuktikan atau dibantah dari kode dan hasil
 - Cara reproduksi: kirim pembayaran negatif, nol, melebihi saldo, atau dua pembayaran paralel.
 - Hipotesis: pembayaran hanya divalidasi positif pada Zod tanpa memeriksa saldo saat transaksi.
 - Dampak: saldo kasbon menjadi negatif atau pembeli dianggap membayar lebih dari utangnya.
-- Status: **BELUM DIBUKTIKAN**
+- Status: **DITAMBAL** — Zod menolak angka non-finite/negatif/berlebih dan API memeriksa saldo sebelum mencatat pembayaran.
 - Severity: P0
 
 ### P0-04: Otorisasi PIN hanya bersifat UI pada pemahaman awal
@@ -41,7 +56,7 @@ Dokumen ini berisi temuan yang akan dibuktikan atau dibantah dari kode dan hasil
 - Cara reproduksi: aktifkan mode kasir lalu panggil langsung API laporan, shop, pin, produk, atau demo reset.
 - Hipotesis: API hanya memeriksa sesi login, bukan otorisasi PIN server.
 - Dampak: staf dapat mengubah konfigurasi atau PIN meski UI disembunyikan.
-- Status: **BELUM DIBUKTIKAN**
+- Status: **DITAMBAL** — API mode pemilik memerlukan cookie JWT khusus; tombol lock menghapus cookie dan PIN verify menetapkannya kembali.
 - Severity: P0
 
 ### P0-05: Antrean offline tidak terbukti terpisah per toko
@@ -50,7 +65,7 @@ Dokumen ini berisi temuan yang akan dibuktikan atau dibantah dari kode dan hasil
 - Cara reproduksi: antre transaksi untuk toko A, logout, login toko B, lalu nyalakan jaringan.
 - Hipotesis: satu antrean global `kara_offline_tx_queue_v1` dapat dikirim dengan sesi toko B.
 - Dampak: transaksi toko A dapat masuk ke toko B.
-- Status: **BELUM DIBUKTIKAN**
+- Status: **DITAMBAL** — antrean kini memakai kunci `kara_offline_tx_queue_v1_<shopId>` dan payload menyimpan `shopId`.
 - Severity: P0
 
 ### P0-06: Secret JWT memiliki fallback dev yang dapat dipakai production
@@ -59,7 +74,7 @@ Dokumen ini berisi temuan yang akan dibuktikan atau dibantah dari kode dan hasil
 - Cara reproduksi: hapus `JWT_SECRET` lalu jalankan mode production.
 - Hipotesis: aplikasi memakai secret fallback tersembunyi alih-alih gagal start.
 - Dampak: sesi dapat ditetapkan atau diverifikasi menggunakan secret yang dapat ditebak.
-- Status: **TERBUKTI**
+- Status: **DITAMBAH PERLINDUNGAN** — fallback dihapus pada production; start akan menghasilkan error bila secret kosong atau memakai contoh.
 - Severity: P0
 
 ## P1
@@ -70,7 +85,7 @@ Dokumen ini berisi temuan yang akan dibuktikan atau dibantah dari kode dan hasil
 - Cara reproduksi: buka aplikasi, matikan jaringan, reload halaman.
 - Hipotesis: reload offline gagal karena manifest tidak menciptakan layanan service worker.
 - Dampak: aplikasi tidak dapat dibuka kembali saat offline.
-- Status: **BELUM DIBUKTIKAN**
+- Status: **DITAMBAH** — service worker produksi dan cache shell dasar ditambahkan.
 - Severity: P1
 
 ### P1-02: Hasil parser dengan confidence rendah dapat tetap diubah menjadi data
@@ -89,7 +104,7 @@ Dokumen ini berisi temuan yang akan dibuktikan atau dibantah dari kode dan hasil
 - Cara reproduksi: buat transaksi pada 00.30 dan 23.30 WIB.
 - Hipotesis: rentang hari dihitung dari zona server UTC dan bukan Asia/Jakarta.
 - Dampak: omzet serta laporan hari dapat bergeser satu hari.
-- Status: **TERBUKTI SECARA KODE**
+- Status: **DITAMBAH PERLINDUNGAN** — rentang laporan dan query hari ini menggunakan zona Asia/Jakarta.
 - Severity: P1
 
 ### P1-04: Klaim landing page belum seluruhnya mempunyai bukti

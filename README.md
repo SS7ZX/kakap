@@ -5,43 +5,60 @@ Kara adalah aplikasi kasir suara untuk warung dan UMKM mikro. Pemilik dapat menc
 ## Persyaratan
 
 - Node.js 20 atau lebih baru
-- MongoDB lokal atau MongoDB Atlas
+- MongoDB lokal untuk pengujian, MongoDB Atlas untuk deployment
+- npm
 - Gemini API key opsional untuk parser AI
+- Browser Chromium atau browser dengan dukungan Web Speech API untuk input mikrofon
 
-## Menjalankan Secara Lokal
+## Instalasi di Windows
 
-1. Instal dependensi
+1. Buka terminal pada folder proyek.
 
-```bash
+```bat
+cd C:\Projects\techcomfest-2027\kara
 npm install
 ```
 
-2. Salin konfigurasi lingkungan
+2. Buat konfigurasi lokal.
 
-```bash
-cp .env.example .env.local
+```bat
+copy .env.example .env.local
 ```
 
-3. Isi:
+3. Isi `.env.local` dengan nilai lokal yang nyata:
 
-- `MONGODB_URI`
-- `JWT_SECRET`
-- `GEMINI_API_KEY`
-- `NEXT_PUBLIC_APP_URL`
+```env
+MONGODB_URI=mongodb://127.0.0.1:27017/kara
+JWT_SECRET=ganti_dengan_rahasia_panjang_yang_unik
+GEMINI_API_KEY=
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+```
 
-4. Jalankan seed demo
+Jangan commit `.env.local`. Pada production, `JWT_SECRET` tidak boleh kosong atau memakai contoh dokumentasi.
 
-```bash
+4. Pastikan MongoDB lokal sudah berjalan. Jalankan seed hanya ketika database memang database uji lokal.
+
+```bat
 npx tsx scripts/seed.ts
 ```
 
 5. Jalankan aplikasi
 
-```bash
+```bat
 npm run dev
 ```
 
-Buka `http://localhost:3000`. Demo tersedia dari beranda atau halaman login dengan akun `demo@kara.id`.
+6. Buka `http://localhost:3000`.
+
+## Akun Demo
+
+Demo tersedia jika database uji sudah di-seed:
+
+- Email: `demo@kara.id`
+- Kata sandi: `DemoKara2027!`
+- PIN pemilik: `1234`
+
+Data demo dapat dipakai untuk presentasi tetapi tersimpan pada data demo bersama. Pengujian perubahan data demo sebaiknya menggunakan database uji khusus.
 
 ## Struktur Utama
 
@@ -54,24 +71,40 @@ Buka `http://localhost:3000`. Demo tersedia dari beranda atau halaman login deng
 ## Kontrak Keamanan
 
 - Setiap kueri dan mutasi tenant dibatasi dengan `shopId` dari cookie JWT `kara_session`
-- Data lintas toko dikembalikan sebagai `404 Not Found`
+- API tenant tidak boleh mengembalikan data toko lain
 - Request JSON disanitasi dan divalidasi dengan Zod
 - Cookie sesi memakai `httpOnly`, `sameSite=lax`, dan `secure` pada produksi
-- Konten pelanggan yang sensitif tidak dikirim ke Gemini
+- Nomor pelanggan tidak dikirim ke Gemini
+- Mode pemilik memerlukan cookie otorisasi server dan PIN 4 digit
 - Transaksi disimpan dalam MongoDB transaction dengan kunci `idempotencyKey`
 - Perubahan stok dan kasbon hanya dilakukan setelah konfirmasi manusia
-- Antrian offline tersimpan di localStorage dan sinkron disertai deduplikasi
+- Antrian offline dipisahkan per `shopId` dan sinkron disertai deduplikasi
+- Hari laporan dihitung dengan zona waktu Asia/Jakarta
 
 ## Perintah Verifikasi
 
-```bash
+```bat
+npm test
 npx tsc --noEmit
+npm run lint
 npm run build
+npm audit
 ```
+
+## Status Offline
+
+Service worker menyimpan shell aplikasi dan mendukung cache navigasi dasar pada build production. Antrean transaksi tetap tersimpan di `localStorage`.
+
+Batas offline yang perlu diperhitungkan:
+
+- Parsing server membutuhkan koneksi atau parser lokal untuk kasus terbatas.
+- Login, pengambilan laporan, dan sinkron transaksi membutuhkan server.
+- Reload halaman yang belum pernah dibuka tidak dapat dijamin tersedia tanpa cache.
+- Beberapa browser tidak mendukung Web Speech API.
 
 ## Lisensi dan Dependensi Terbuka
 
-Kode proyek ini menggunakan Next.js, React, Mongoose, Zod, Jose, bcryptjs, Lucide, UUID, dan qrcode.react. Lisensi setiap paket mengikuti lisensi publisher masing-masing yang tercatat pada paket npm.
+Kode proyek ini menggunakan Next.js, React, Mongoose, Zod, Jose, bcryptjs, Lucide, UUID, dan qrcode.react. Lisensi setiap paket mengikuti lisensi publisher masing-masing.
 
 ## Dokumentasi Arsitektur
 

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { parseWithRules } from "../lib/parser";
 import { normalizeUtterance } from "../lib/normalizer";
+import utterances from "./fixtures/utterances.json";
 
 const catalog = [
   { _id: "1", name: "Nasi Goreng", aliases: ["nasgor"], price: 15000, cost: 9000, stock: 28, unit: "porsi" },
@@ -45,4 +46,9 @@ test("rules parse restock and debt payment", () => {
   const payment = parseWithRules(paymentText, catalog, customers);
   assert.equal(payment.intent, "debt_payment");
   assert.equal(payment.amount, 20000);
+});
+
+test("utterance corpus contains at least 60 cases", () => {
+  assert.ok(utterances.length >= 60);
+  assert.ok(utterances.every((item) => item.utterance && item.intent));
 });

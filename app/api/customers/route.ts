@@ -9,6 +9,7 @@ import { LedgerEntry } from "@/models/LedgerEntry";
 const CreateCustomerSchema = z.object({
   name: z.string().trim().min(1).max(80),
   phoneMasked: z.string().trim().max(30).optional(),
+  phone: z.string().trim().max(30).optional(),
 });
 
 export async function GET() {

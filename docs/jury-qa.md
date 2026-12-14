@@ -1,0 +1,45 @@
+# Pertanyaan Juri dan Jawaban Kara
+
+## Apakah pengguna harus mengetik nama barang dan jumlah secara tepat?
+
+Tidak sepenuhnya. Parser mengenali nama barang, alias katalog, angka kata, angka digit, dan istilah pasar. Hasil tetap ditampilkan pada kartu konfirmasi agar pengguna dapat mengedit sebelum disimpan.
+
+## Jika internet mati, apakah aplikasi tetap dapat digunakan?
+
+Untuk penggunaan terbatas, ya. Transaksi yang sudah dikonfirmasi dapat dimasukkan ke antrean `localStorage` dan dikirim kembali saat online. Parsing server, login, dan laporan tetap membutuhkan koneksi atau kemampuan parser lokal yang tersedia. Reload offline hanya dijamin pada shell yang telah tersedia di cache.
+
+## Bagaimana keamanan data toko?
+
+Setiap sesi JWT membawa `shopId`. Kueri dan mutasi API dibatasi ke toko tersebut. Mode pemilik memerlukan cookie otorisasi server dan PIN. Nomor pelanggan tidak dikirim ke Gemini.
+
+## Apakah Gemini mendapat seluruh transaksi atau data pelanggan?
+
+Tidak. Gemini menerima teks ucapan ternormalisasi, nama produk, dan nama pelanggan yang dibutuhkan untuk tafsiran. Nomor telepon, HPP, stok, transaksi, dan data sensitif lintas toko tidak dikirim.
+
+## Bagaimana mencegah pencatatan ganda?
+
+Transaksi dan pembayaran menggunakan kunci idempotensi. Penyimpanan transaksi juga dibuat dengan index unik gabungan `shopId` dan `idempotensi`.
+
+## Apakah semua hitungan sudah dibuktikan?
+
+Belum seluruhnya. Unit test tersedia untuk normalisasi, parser aturan, dan zona waktu. Pengujian MongoDB paralel, rollback standalone, dan browser end-to-end masih memerlukan database uji lokal yang benar-benar tersedia.
+
+## Bagaimana untung dihitung?
+
+Untung kasar perkiraan dihitung dari selisih harga jual dan harga modal pada item transaksi. HPP dari transaksi lama disimpan pada item sehingga perubahan katalog tidak mengubah transaksi lama.
+
+## Apakah rupiah menggunakan integer?
+
+Input menggunakan angka JavaScript dan disimpan sebagai Number di MongoDB. Proyek belum memiliki migrasi desimal khusus. Nilai Rupiah yang masuk dibatasi dan transaksi wajib diperiksa manual.
+
+## Bisakah mode kasir mengubah pengaturan dengan API langsung?
+
+API sensitif seperti katalog, laporan, shop, pin set, dan reset demo memeriksa cookie mode pemilik selain cookie sesi. Hasil ini perlu diuji ulang dengan browser dan dua toko untuk bukti end-to-end.
+
+## Apa yang masih perlu diselesaikan?
+
+- Uji transaksi MongoDB paralel dan rollback.
+- Uji dua toko.
+- Uji browser pada ukuran HP.
+- Uji Lighthouse.
+- Uji demo tanpa internet.

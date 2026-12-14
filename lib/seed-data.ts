@@ -174,14 +174,14 @@ export async function seedDemoShop(): Promise<{
   ]);
 
   const customers = await Customer.insertMany([
-    { shopId: shop._id, name: "Pak Budi", phoneMasked: "6281234567801" },
-    { shopId: shop._id, name: "Bu Rina", phoneMasked: "6281234567802" },
-    { shopId: shop._id, name: "Mas Dimas", phoneMasked: "6281234567803" },
-    { shopId: shop._id, name: "Bu Ratna", phoneMasked: "6281234567804" },
-    { shopId: shop._id, name: "Pak Hendra", phoneMasked: "6281234567805" },
-    { shopId: shop._id, name: "Mbak Sinta", phoneMasked: "6281234567806" },
-    { shopId: shop._id, name: "Pak Slamet", phoneMasked: "6281234567807" },
-    { shopId: shop._id, name: "Bu Wati", phoneMasked: "6281234567808" },
+    { shopId: shop._id, name: "Pak Budi", phone: "6281234567801" },
+    { shopId: shop._id, name: "Bu Rina", phone: "6281234567802" },
+    { shopId: shop._id, name: "Mas Dimas", phone: "6281234567803" },
+    { shopId: shop._id, name: "Bu Ratna", phone: "6281234567804" },
+    { shopId: shop._id, name: "Pak Hendra", phone: "6281234567805" },
+    { shopId: shop._id, name: "Mbak Sinta", phone: "6281234567806" },
+    { shopId: shop._id, name: "Pak Slamet", phone: "6281234567807" },
+    { shopId: shop._id, name: "Bu Wati", phone: "6281234567808" },
   ]);
 
   const now = new Date();

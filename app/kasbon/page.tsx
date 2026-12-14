@@ -9,6 +9,7 @@ interface CustomerRow {
   _id: string;
   name: string;
   phoneMasked?: string;
+  phone?: string;
   balance: number;
   recentEntries: { type: string; amount: number; note: string; createdAt: string }[];
 }
@@ -46,7 +47,7 @@ export default function KasbonPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name: newName.trim(),
-        phoneMasked: newPhone.trim() || undefined,
+        phone: newPhone.trim() || undefined,
       }),
     });
     setNewName("");
@@ -75,7 +76,7 @@ export default function KasbonPage() {
 
   const buildReminderUrl = (customer: CustomerRow) => {
     const text = `Halo ${customer.name}, semoga sehat selalu. Sekadar mengingatkan kasbon di ${session?.shopName || "warung kami"} sebesar Rp ${customer.balance.toLocaleString("id-ID")}. Bisa dilunasi kapan sempat ya. Terima kasih`;
-    const phone = (customer.phoneMasked || "").replace(/\D/g, "");
+    const phone = (customer.phone || customer.phoneMasked || "").replace(/\D/g, "");
     return phone
       ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}`
       : `https://wa.me/?text=${encodeURIComponent(text)}`;
@@ -90,7 +91,7 @@ export default function KasbonPage() {
       return `[${date}] ${entry.note}: ${entry.type === "debt" ? "+" : "-"}Rp ${entry.amount.toLocaleString("id-ID")}`;
     });
     const text = `RINCIAN BUKU KASBON - ${session?.shopName || "Warung"}\nPelanggan: ${customer.name}\n\nMutasi Terakhir:\n${lines.join("\n")}\n\nSisa Saldo Kasbon: Rp ${customer.balance.toLocaleString("id-ID")}`;
-    const phone = (customer.phoneMasked || "").replace(/\D/g, "");
+    const phone = (customer.phone || customer.phoneMasked || "").replace(/\D/g, "");
     return phone
       ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}`
       : `https://wa.me/?text=${encodeURIComponent(text)}`;
