@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { connectDB } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { getSession, getOwnerMode, setOwnerModeCookie, clearOwnerModeCookie } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { sanitizeNoSQL, toObjectId } from "@/lib/security";
 import { Shop } from "@/models/Shop";
@@ -43,6 +43,9 @@ export async function POST(req: Request) {
   }
 
   if (parsed.data.action === "set") {
+    if (!(await getOwnerMode(session.shopId))) {
+      return NextResponse.json({ error: "Aktifkan mode pemilik terlebih dahulu." }, { status: 403 });
+    }
     shop.ownerPinHash = await bcrypt.hash(parsed.data.pin, 10);
     await shop.save();
     return NextResponse.json({ ok: true, hasPin: true });
@@ -53,5 +56,10 @@ export async function POST(req: Request) {
   }
 
   const valid = await bcrypt.compare(parsed.data.pin, shop.ownerPinHash);
+  if (valid) {
+    await setOwnerModeCookie(session.shopId);
+  } else {
+    await clearOwnerModeCookie();
+  }
   return NextResponse.json({ valid });
 }

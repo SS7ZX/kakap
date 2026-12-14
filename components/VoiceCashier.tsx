@@ -19,7 +19,7 @@ import {
 import {
   enqueueOfflineTransaction,
   flushOfflineQueue,
-  getOfflineQueue,
+  getOfflineQueueForShop,
 } from "@/lib/offline-queue";
 import { DigitalReceiptModal, ReceiptData } from "./DigitalReceiptModal";
 
@@ -69,10 +69,12 @@ const SAMPLE_PHRASES = [
 
 export function VoiceCashier({
   shopName,
+  shopId,
   onTransactionSaved,
   isDemo = false,
 }: {
   shopName: string;
+  shopId: string;
   onTransactionSaved: () => void;
   isDemo?: boolean;
 }) {
@@ -111,10 +113,10 @@ export function VoiceCashier({
   };
 
   useEffect(() => {
-    setOfflineCount(getOfflineQueue().length);
+    setOfflineCount(getOfflineQueueForShop(shopId).length);
     const syncNow = async () => {
-      const synced = await flushOfflineQueue();
-      setOfflineCount(getOfflineQueue().length);
+      const synced = await flushOfflineQueue(shopId);
+      setOfflineCount(getOfflineQueueForShop(shopId).length);
       if (synced > 0) {
         setSuccessMsg(
           `${synced} transaksi offline berhasil disinkronkan ke server.`
@@ -124,7 +126,7 @@ export function VoiceCashier({
     };
     window.addEventListener("online", syncNow);
     return () => window.removeEventListener("online", syncNow);
-  }, [onTransactionSaved]);
+  }, [onTransactionSaved, shopId]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -408,10 +410,11 @@ export function VoiceCashier({
 
         if (typeof navigator !== "undefined" && !navigator.onLine) {
           enqueueOfflineTransaction({
+            shopId,
             ...txPayload,
             queuedAt: new Date().toISOString(),
           });
-          setOfflineCount(getOfflineQueue().length);
+          setOfflineCount(getOfflineQueueForShop(shopId).length);
           setSuccessMsg(
             "Jaringan sedang terputus. Transaksi disimpan di antrean offline dan akan otomatis terkirim saat sinyal kembali."
           );
@@ -496,8 +499,8 @@ export function VoiceCashier({
           <button
             type="button"
             onClick={async () => {
-              const synced = await flushOfflineQueue();
-              setOfflineCount(getOfflineQueue().length);
+              const synced = await flushOfflineQueue(shopId);
+              setOfflineCount(getOfflineQueueForShop(shopId).length);
               if (synced > 0) onTransactionSaved();
             }}
             className="text-xs font-bold bg-amber-600 text-white px-3 py-1.5 rounded-lg flex items-center gap-1"

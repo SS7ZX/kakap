@@ -61,7 +61,7 @@ export interface EnrichedParseResult {
   parserSource: "gemini" | "rule_fallback";
 }
 
-function parseWithRules(
+export function parseWithRules(
   normalizedText: string,
   catalog: CatalogCandidate[],
   customers: CustomerCandidate[]

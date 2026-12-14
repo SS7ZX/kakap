@@ -60,7 +60,11 @@ export default function KasbonPage() {
     const response = await fetch("/api/debts/payments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ customerId, amount }),
+      body: JSON.stringify({
+        customerId,
+        amount,
+        idempotencyKey: globalThis.crypto?.randomUUID?.() || `payment-${Date.now()}-${customerId}`,
+      }),
     });
     if (response.ok) {
       setPayingId(null);

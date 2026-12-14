@@ -22,15 +22,15 @@ const SaveTransactionSchema = z.object({
       z.object({
         productId: z.string().nullable().optional(),
         name: z.string().min(1).max(80),
-        qty: z.number().positive(),
-        unitPrice: z.number().nonnegative(),
-        unitCost: z.number().nonnegative().optional(),
+        qty: z.number().finite().positive().max(100000),
+        unitPrice: z.number().finite().nonnegative().max(100000000),
+        unitCost: z.number().finite().nonnegative().max(100000000).optional(),
       })
     )
     .min(1, "Minimal 1 barang dalam transaksi"),
   customerId: z.string().nullable().optional(),
   customerName: z.string().max(80).nullable().optional(),
-  paidAmount: z.number().nonnegative().optional(),
+  paidAmount: z.number().finite().nonnegative().max(100000000).optional(),
   source: z.enum(["voice", "typed"]).default("voice"),
   rawTranscript: z.string().max(500).default(""),
   parserSource: z.enum(["gemini", "rule_fallback"]).default("gemini"),
@@ -96,6 +96,9 @@ export async function POST(req: Request) {
         }
 
         if (!productDoc) {
+          if (parsed.data.type !== "restock") {
+            throw new Error(`Produk "${item.name}" belum ada di katalog dan tidak dapat dijual.`);
+          }
           const defaultCost =
             item.unitCost ?? Math.round(item.unitPrice * 0.7);
           const created = await Product.create(
@@ -122,12 +125,20 @@ export async function POST(req: Request) {
               productDoc.cost = item.unitPrice;
             }
           } else {
-            productDoc.stock = Math.max(0, productDoc.stock - item.qty);
+            if (productDoc.stock < item.qty) {
+              throw new Error(
+                `Stok ${productDoc.name} tidak cukup. Tersedia ${productDoc.stock}, diminta ${item.qty}.`
+              );
+            }
+            productDoc.stock -= item.qty;
           }
           await productDoc.save(dbSession ? { session: dbSession } : undefined);
         }
 
-        const unitCost = item.unitCost ?? productDoc.cost;
+        const unitCost =
+          parsed.data.type === "restock"
+            ? item.unitPrice
+            : productDoc.cost;
         const lineTotal = item.qty * item.unitPrice;
         computedTotal += lineTotal;
 
@@ -196,6 +207,13 @@ export async function POST(req: Request) {
           : parsed.data.type === "sale_credit"
             ? Math.min(computedTotal, parsed.data.paidAmount ?? 0)
             : 0;
+
+      if (
+        parsed.data.type === "sale_credit" &&
+        (parsed.data.paidAmount ?? 0) > computedTotal
+      ) {
+        throw new Error("Pembayaran kasbon tidak boleh melebihi total penjualan.");
+      }
 
       const [tx] = await Transaction.create(
         [

@@ -1,28 +1,31 @@
 // app/api/reports/daily/route.ts
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { getSession, getOwnerMode } from "@/lib/auth";
 import { Shop } from "@/models/Shop";
 import { Transaction } from "@/models/Transaction";
 import { LedgerEntry } from "@/models/LedgerEntry";
 import { Product } from "@/models/Product";
 import { evaluateBusinessHealth } from "@/lib/business-health";
 import { toObjectId } from "@/lib/security";
+import { getJakartaDayRange } from "@/lib/date";
 
 export async function GET(req: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (!(await getOwnerMode(session.shopId))) {
+    return NextResponse.json(
+      { error: "Laporan hanya tersedia dalam mode pemilik" },
+      { status: 403 }
+    );
+  }
 
   const { searchParams } = new URL(req.url);
   const dateParam = searchParams.get("date");
-  const targetDate = dateParam ? new Date(dateParam) : new Date();
-
-  const startOfDay = new Date(targetDate);
-  startOfDay.setHours(0, 0, 0, 0);
-  const endOfDay = new Date(targetDate);
-  endOfDay.setHours(23, 59, 59, 999);
+  const { start: startOfDay, end: endOfDay } =
+    getJakartaDayRange(dateParam || undefined);
 
   const sevenDaysAgo = new Date(startOfDay);
   sevenDaysAgo.setDate(startOfDay.getDate() - 6);

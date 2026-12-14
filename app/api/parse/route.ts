@@ -10,6 +10,7 @@ import { LedgerEntry } from "@/models/LedgerEntry";
 import { parseTranscript } from "@/lib/parser";
 import { sanitizeNoSQL, toObjectId } from "@/lib/security";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { getJakartaDayRange } from "@/lib/date";
 
 const ParseRequestSchema = z.object({
   transcript: z.string().min(1, "Ucapan kosong").max(350, "Ucapan terlalu panjang"),
@@ -68,12 +69,11 @@ export async function POST(req: Request) {
 
     let queryAnswer: string | null = null;
     if (result.intent === "query") {
-      const startOfDay = new Date();
-      startOfDay.setHours(0, 0, 0, 0);
+      const { start: startOfDay, end: endOfDay } = getJakartaDayRange();
 
       const todayTx = await Transaction.find({
         shopId: shopObjId,
-        createdAt: { $gte: startOfDay },
+        createdAt: { $gte: startOfDay, $lte: endOfDay },
         type: { $in: ["sale", "sale_credit"] },
       }).lean();
 

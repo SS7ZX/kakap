@@ -15,8 +15,9 @@ import {
 const DebtPaymentSchema = z.object({
   customerId: z.string().optional(),
   customerName: z.string().optional(),
-  amount: z.number().positive("Nominal pembayaran harus lebih dari 0"),
+  amount: z.number().finite().positive("Nominal pembayaran harus lebih dari 0").max(100000000),
   note: z.string().max(200).optional(),
+  idempotencyKey: z.string().min(8).max(100).optional(),
 });
 
 export async function POST(req: Request) {
@@ -40,6 +41,20 @@ export async function POST(req: Request) {
 
   try {
     await runWithOptionalTransaction(async (dbSession) => {
+      if (parsed.data.idempotencyKey) {
+        const existing = await LedgerEntry.findOne({
+          shopId: shopObjId,
+          idempotencyKey: parsed.data.idempotencyKey,
+        }).lean();
+        if (existing) {
+          customer = await Customer.findOne({
+            _id: existing.customerId,
+            shopId: shopObjId,
+          });
+          return;
+        }
+      }
+
       if (parsed.data.customerId && isValidObjectId(parsed.data.customerId)) {
         const customerQuery = Customer.findOne({
           _id: toObjectId(parsed.data.customerId),
@@ -67,6 +82,21 @@ export async function POST(req: Request) {
         throw new Error("Pelanggan tidak ditemukan di buku kasbon");
       }
 
+      const entries = await LedgerEntry.find({
+        shopId: shopObjId,
+        customerId: customer._id,
+      }).lean();
+      const balance = entries.reduce(
+        (sum, entry) =>
+          sum + (entry.type === "debt" ? entry.amount : -entry.amount),
+        0
+      );
+      if (parsed.data.amount > Math.max(0, balance)) {
+        throw new Error(
+          `Pembayaran Rp ${parsed.data.amount.toLocaleString("id-ID")} melebihi saldo kasbon Rp ${Math.max(0, balance).toLocaleString("id-ID")}.`
+        );
+      }
+
       await LedgerEntry.create(
         [
           {
@@ -75,6 +105,7 @@ export async function POST(req: Request) {
             type: "payment",
             amount: parsed.data.amount,
             note: parsed.data.note || "Pembayaran kasbon",
+            idempotencyKey: parsed.data.idempotencyKey,
           },
         ],
         dbSession ? { session: dbSession } : undefined

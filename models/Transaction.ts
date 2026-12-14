@@ -57,11 +57,12 @@ const TransactionSchema = new Schema<ITransaction>({
   },
   wasEdited: { type: Boolean, default: false },
   durationMs: { type: Number, default: 4200, min: 0 },
-  idempotencyKey: { type: String, required: true, unique: true },
+  idempotencyKey: { type: String, required: true },
   createdAt: { type: Date, default: Date.now },
 });
 
 TransactionSchema.index({ shopId: 1, createdAt: -1 });
+TransactionSchema.index({ shopId: 1, idempotencyKey: 1 }, { unique: true });
 
 export const Transaction: Model<ITransaction> =
   mongoose.models.Transaction ||

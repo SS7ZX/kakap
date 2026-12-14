@@ -1,6 +1,7 @@
 const QUEUE_KEY = "kara_offline_tx_queue_v1";
 
 export interface QueuedTransactionPayload {
+  shopId: string;
   type: "sale" | "sale_credit" | "restock";
   items: {
     productId: string | null;
@@ -23,8 +24,13 @@ export interface QueuedTransactionPayload {
 
 export function getOfflineQueue(): QueuedTransactionPayload[] {
   if (typeof window === "undefined") return [];
+  return [];
+}
+
+export function getOfflineQueueForShop(shopId: string): QueuedTransactionPayload[] {
+  if (typeof window === "undefined") return [];
   try {
-    const raw = window.localStorage.getItem(QUEUE_KEY);
+    const raw = window.localStorage.getItem(`${QUEUE_KEY}_${shopId}`);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -33,14 +39,14 @@ export function getOfflineQueue(): QueuedTransactionPayload[] {
 
 export function enqueueOfflineTransaction(item: QueuedTransactionPayload): void {
   if (typeof window === "undefined") return;
-  const current = getOfflineQueue();
+  const current = getOfflineQueueForShop(item.shopId);
   current.push(item);
-  window.localStorage.setItem(QUEUE_KEY, JSON.stringify(current));
+  window.localStorage.setItem(`${QUEUE_KEY}_${item.shopId}`, JSON.stringify(current));
 }
 
-export async function flushOfflineQueue(): Promise<number> {
+export async function flushOfflineQueue(shopId: string): Promise<number> {
   if (typeof window === "undefined" || !navigator.onLine) return 0;
-  const queue = getOfflineQueue();
+  const queue = getOfflineQueueForShop(shopId);
   if (queue.length === 0) return 0;
 
   const remaining: QueuedTransactionPayload[] = [];
@@ -63,6 +69,6 @@ export async function flushOfflineQueue(): Promise<number> {
     }
   }
 
-  window.localStorage.setItem(QUEUE_KEY, JSON.stringify(remaining));
+  window.localStorage.setItem(`${QUEUE_KEY}_${shopId}`, JSON.stringify(remaining));
   return syncedCount;
 }

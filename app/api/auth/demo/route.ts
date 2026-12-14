@@ -5,7 +5,7 @@ import { Shop } from "@/models/Shop";
 import { User } from "@/models/User";
 import { Product } from "@/models/Product";
 import { seedDemoShop } from "@/lib/seed-data";
-import { setSessionCookie } from "@/lib/auth";
+import { setSessionCookie, setOwnerModeCookie } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
@@ -42,6 +42,7 @@ export async function POST(req: Request) {
       ...sessionData,
       isDemo: true,
     });
+    await setOwnerModeCookie(sessionData.shopId);
 
     return NextResponse.json({ ok: true, shopName: sessionData.shopName });
   } catch {

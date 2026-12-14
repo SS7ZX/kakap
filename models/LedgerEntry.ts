@@ -7,6 +7,7 @@ export interface ILedgerEntry extends Document {
   amount: number;
   transactionId?: mongoose.Types.ObjectId;
   note: string;
+  idempotencyKey?: string;
   createdAt: Date;
 }
 
@@ -17,10 +18,15 @@ const LedgerEntrySchema = new Schema<ILedgerEntry>({
   amount: { type: Number, required: true, min: 1 },
   transactionId: { type: Schema.Types.ObjectId, ref: "Transaction" },
   note: { type: String, default: "", maxlength: 200 },
+  idempotencyKey: { type: String },
   createdAt: { type: Date, default: Date.now },
 });
 
 LedgerEntrySchema.index({ shopId: 1, customerId: 1, createdAt: -1 });
+LedgerEntrySchema.index(
+  { shopId: 1, idempotencyKey: 1 },
+  { unique: true, sparse: true }
+);
 
 export const LedgerEntry: Model<ILedgerEntry> =
   mongoose.models.LedgerEntry ||

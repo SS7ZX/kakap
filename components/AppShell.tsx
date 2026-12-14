@@ -60,6 +60,11 @@ export function AppShell({
     } else {
       sessionStorage.setItem(STAFF_LOCK_KEY, "1");
       window.dispatchEvent(new CustomEvent("kara-lock-changed"));
+      void fetch("/api/auth/owner-mode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "lock" }),
+      });
     }
   };
 

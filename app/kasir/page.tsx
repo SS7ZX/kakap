@@ -43,6 +43,7 @@ export default function KasirPage() {
   const [session, setSession] = useState<{
     shopName: string;
     isDemo: boolean;
+    shopId: string;
   } | null>(null);
   const [daily, setDaily] = useState<DailyData | null>(null);
 
@@ -141,6 +142,7 @@ export default function KasirPage() {
         {/* Komponen Utama Kasir Suara */}
         <VoiceCashier
           shopName={session.shopName}
+          shopId={session.shopId}
           onTransactionSaved={loadData}
           isDemo={session.isDemo}
         />

@@ -2,6 +2,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import { ServiceWorker } from "@/components/ServiceWorker";
 
 const headingFont = Bricolage_Grotesque({
   subsets: ["latin"],
@@ -38,6 +39,7 @@ export default function RootLayout({
   return (
     <html lang="id" className={`${headingFont.variable} ${bodyFont.variable}`}>
       <body className="min-h-screen bg-[#F8FAFC] text-[#0F2942] antialiased selection:bg-[#0D9488]/20">
+        <ServiceWorker />
         {children}
       </body>
     </html>

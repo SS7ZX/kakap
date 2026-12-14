@@ -1,7 +1,7 @@
 // app/api/demo/reset/route.ts
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { getSession, getOwnerMode } from "@/lib/auth";
 import { seedDemoShop } from "@/lib/seed-data";
 
 export async function POST() {
@@ -9,6 +9,12 @@ export async function POST() {
   if (!session || !session.isDemo) {
     return NextResponse.json(
       { error: "Reset data hanya tersedia untuk akun demo." },
+      { status: 403 }
+    );
+  }
+  if (!(await getOwnerMode(session.shopId))) {
+    return NextResponse.json(
+      { error: "Aktifkan mode pemilik terlebih dahulu." },
       { status: 403 }
     );
   }
