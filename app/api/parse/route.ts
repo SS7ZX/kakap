@@ -1,0 +1,120 @@
+// app/api/parse/route.ts
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { connectDB } from "@/lib/db";
+import { getSession } from "@/lib/auth";
+import { Product } from "@/models/Product";
+import { Customer } from "@/models/Customer";
+import { Transaction } from "@/models/Transaction";
+import { LedgerEntry } from "@/models/LedgerEntry";
+import { parseTranscript } from "@/lib/parser";
+import { sanitizeNoSQL, toObjectId } from "@/lib/security";
+import { checkRateLimit } from "@/lib/rate-limit";
+
+const ParseRequestSchema = z.object({
+  transcript: z.string().min(1, "Ucapan kosong").max(350, "Ucapan terlalu panjang"),
+});
+
+export async function POST(req: Request) {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: "Sesi berakhir. Silakan masuk." }, { status: 401 });
+  }
+
+  const limit = checkRateLimit(`parse:${session.shopId}`, 40, 60_000);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan suara dalam 1 menit." },
+      { status: 429 }
+    );
+  }
+
+  try {
+    const body = sanitizeNoSQL(await req.json());
+    const parsed = ParseRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Transkrip tidak valid" },
+        { status: 400 }
+      );
+    }
+
+    await connectDB();
+    const shopObjId = toObjectId(session.shopId);
+
+    const [products, customers] = await Promise.all([
+      Product.find({ shopId: shopObjId })
+        .select("_id name aliases price cost stock unit")
+        .lean(),
+      Customer.find({ shopId: shopObjId }).select("_id name").lean(),
+    ]);
+
+    const result = await parseTranscript(
+      parsed.data.transcript,
+      products.map((p) => ({
+        _id: String(p._id),
+        name: p.name,
+        aliases: p.aliases || [],
+        price: p.price,
+        cost: p.cost,
+        stock: p.stock,
+        unit: p.unit,
+      })),
+      customers.map((c) => ({
+        _id: String(c._id),
+        name: c.name,
+      }))
+    );
+
+    let queryAnswer: string | null = null;
+    if (result.intent === "query") {
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+
+      const todayTx = await Transaction.find({
+        shopId: shopObjId,
+        createdAt: { $gte: startOfDay },
+        type: { $in: ["sale", "sale_credit"] },
+      }).lean();
+
+      let revenue = 0;
+      let grossProfit = 0;
+      for (const tx of todayTx) {
+        revenue += tx.total;
+        for (const it of tx.items) {
+          grossProfit += (it.unitPrice - it.unitCost) * it.qty;
+        }
+      }
+
+      queryAnswer = `Hari ini tercatat ${todayTx.length} transaksi dengan omzet Rp ${revenue.toLocaleString("id-ID")} dan perkiraan untung kasar Rp ${grossProfit.toLocaleString("id-ID")}.`;
+    }
+
+    let currentCustomerDebt: number | null = null;
+    if (result.intent === "debt_payment" && result.customerId) {
+      const entries = await LedgerEntry.find({
+        shopId: shopObjId,
+        customerId: toObjectId(result.customerId),
+      }).lean();
+      currentCustomerDebt = entries.reduce(
+        (acc, e) => (e.type === "debt" ? acc + e.amount : acc - e.amount),
+        0
+      );
+      if (result.amount && result.amount > currentCustomerDebt) {
+        result.notes.push(
+          `Peringatan: Pembayaran Rp ${result.amount.toLocaleString("id-ID")} melebihi saldo kasbon saat ini (Rp ${currentCustomerDebt.toLocaleString("id-ID")}).`
+        );
+      }
+    }
+
+    return NextResponse.json({
+      ...result,
+      queryAnswer,
+      currentCustomerDebt,
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Gagal menafsirkan ucapan. Silakan coba lagi." },
+      { status: 500 }
+    );
+  }
+}

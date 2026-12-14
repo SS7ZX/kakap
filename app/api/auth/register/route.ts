@@ -1,0 +1,86 @@
+// app/api/auth/register/route.ts
+import { NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
+import { z } from "zod";
+import { connectDB } from "@/lib/db";
+import { Shop } from "@/models/Shop";
+import { User } from "@/models/User";
+import { setSessionCookie } from "@/lib/auth";
+import { sanitizeNoSQL } from "@/lib/security";
+import { checkRateLimit } from "@/lib/rate-limit";
+
+const RegisterSchema = z.object({
+  shopName: z.string().min(2, "Nama warung minimal 2 karakter").max(80),
+  email: z.string().email("Format email tidak valid"),
+  password: z.string().min(6, "Kata sandi minimal 6 karakter").max(100),
+});
+
+export async function POST(req: Request) {
+  try {
+    const ip = req.headers.get("x-forwarded-for") || "local";
+    const limit = checkRateLimit(`register:${ip}`, 10, 60_000);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: "Terlalu banyak percobaan. Coba lagi sebentar." },
+        { status: 429 }
+      );
+    }
+
+    const rawBody = sanitizeNoSQL(await req.json());
+    const parsed = RegisterSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Input tidak valid" },
+        { status: 400 }
+      );
+    }
+
+    await connectDB();
+    const existing = await User.findOne({ email: parsed.data.email.toLowerCase() });
+    if (existing) {
+      return NextResponse.json(
+        { error: "Email sudah terdaftar. Silakan masuk." },
+        { status: 409 }
+      );
+    }
+
+    const baseSlug = parsed.data.shopName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
+    const uniqueSlug = `${baseSlug || "warung"}-${Date.now().toString().slice(-4)}`;
+
+    const shop = await Shop.create({
+      name: parsed.data.shopName.trim(),
+      slug: uniqueSlug,
+      isDemo: false,
+    });
+
+    const passwordHash = await bcrypt.hash(parsed.data.password, 10);
+    const user = await User.create({
+      email: parsed.data.email.toLowerCase(),
+      passwordHash,
+      shopId: shop._id,
+      role: "owner",
+    });
+
+    shop.ownerId = user._id;
+    await shop.save();
+
+    await setSessionCookie({
+      userId: String(user._id),
+      shopId: String(shop._id),
+      email: user.email,
+      shopName: shop.name,
+      shopSlug: shop.slug,
+      isDemo: false,
+    });
+
+    return NextResponse.json({ ok: true, shopName: shop.name });
+  } catch {
+    return NextResponse.json(
+      { error: "Terjadi kendala saat mendaftar." },
+      { status: 500 }
+    );
+  }
+}

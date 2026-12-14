@@ -1,0 +1,10 @@
+{
+  "name": "Kara: Kasir Suara UMKM",
+  "short_name": "Kara",
+  "description": "Catat penjualan, stok, dan kasbon warung cukup dengan berbicara.",
+  "start_url": "/kasir",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0F2942",
+  "lang": "id-ID"
+}

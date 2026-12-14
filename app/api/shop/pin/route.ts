@@ -1,0 +1,57 @@
+import { NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
+import { z } from "zod";
+import { connectDB } from "@/lib/db";
+import { getSession } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { sanitizeNoSQL, toObjectId } from "@/lib/security";
+import { Shop } from "@/models/Shop";
+
+const PinSchema = z.object({
+  action: z.enum(["set", "verify"]),
+  pin: z.string().regex(/^\d{4}$/),
+});
+
+export async function POST(req: Request) {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ip = req.headers.get("x-forwarded-for") || session.shopId;
+  const limit = checkRateLimit(`pin:${session.shopId}:${ip}`, 12, 60_000);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak percobaan PIN. Coba lagi satu menit." },
+      { status: 429 }
+    );
+  }
+
+  const body = sanitizeNoSQL(await req.json());
+  const parsed = PinSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "PIN harus terdiri dari 4 angka" },
+      { status: 400 }
+    );
+  }
+
+  await connectDB();
+  const shop = await Shop.findOne({ _id: toObjectId(session.shopId) });
+  if (!shop) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  if (parsed.data.action === "set") {
+    shop.ownerPinHash = await bcrypt.hash(parsed.data.pin, 10);
+    await shop.save();
+    return NextResponse.json({ ok: true, hasPin: true });
+  }
+
+  if (!shop.ownerPinHash) {
+    return NextResponse.json({ valid: false }, { status: 400 });
+  }
+
+  const valid = await bcrypt.compare(parsed.data.pin, shop.ownerPinHash);
+  return NextResponse.json({ valid });
+}

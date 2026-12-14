@@ -1,0 +1,256 @@
+// app/api/reports/daily/route.ts
+import { NextResponse } from "next/server";
+import { connectDB } from "@/lib/db";
+import { getSession } from "@/lib/auth";
+import { Shop } from "@/models/Shop";
+import { Transaction } from "@/models/Transaction";
+import { LedgerEntry } from "@/models/LedgerEntry";
+import { Product } from "@/models/Product";
+import { evaluateBusinessHealth } from "@/lib/business-health";
+import { toObjectId } from "@/lib/security";
+
+export async function GET(req: Request) {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(req.url);
+  const dateParam = searchParams.get("date");
+  const targetDate = dateParam ? new Date(dateParam) : new Date();
+
+  const startOfDay = new Date(targetDate);
+  startOfDay.setHours(0, 0, 0, 0);
+  const endOfDay = new Date(targetDate);
+  endOfDay.setHours(23, 59, 59, 999);
+
+  const sevenDaysAgo = new Date(startOfDay);
+  sevenDaysAgo.setDate(startOfDay.getDate() - 6);
+
+  const thirtyDaysAgo = new Date(startOfDay);
+  thirtyDaysAgo.setDate(startOfDay.getDate() - 29);
+
+  await connectDB();
+  const shopObjId = toObjectId(session.shopId);
+
+  const [shop, todayTransactions, todayLedger, monthTransactions, monthAllTransactions, allLedger, allProducts] =
+    await Promise.all([
+      Shop.findById(shopObjId).lean(),
+      Transaction.find({
+        shopId: shopObjId,
+        createdAt: { $gte: startOfDay, $lte: endOfDay },
+      })
+        .sort({ createdAt: -1 })
+        .lean(),
+      LedgerEntry.find({
+        shopId: shopObjId,
+        createdAt: { $gte: startOfDay, $lte: endOfDay },
+      }).lean(),
+      Transaction.find({
+        shopId: shopObjId,
+        createdAt: { $gte: thirtyDaysAgo, $lte: endOfDay },
+        type: { $in: ["sale", "sale_credit"] },
+      }).lean(),
+      Transaction.find({
+        shopId: shopObjId,
+        createdAt: { $gte: thirtyDaysAgo, $lte: endOfDay },
+      }).lean(),
+      LedgerEntry.find({ shopId: shopObjId }).lean(),
+      Product.find({ shopId: shopObjId }).lean(),
+    ]);
+
+  let revenue = 0;
+  let grossProfit = 0;
+  let saleCount = 0;
+  const productCounts = new Map<
+    string,
+    { name: string; qty: number; revenue: number }
+  >();
+
+  for (const tx of todayTransactions) {
+    if (tx.type === "sale" || tx.type === "sale_credit") {
+      saleCount += 1;
+      revenue += tx.total;
+      for (const item of tx.items) {
+        grossProfit += (item.unitPrice - item.unitCost) * item.qty;
+        const prev = productCounts.get(item.name) || {
+          name: item.name,
+          qty: 0,
+          revenue: 0,
+        };
+        prev.qty += item.qty;
+        prev.revenue += item.unitPrice * item.qty;
+        productCounts.set(item.name, prev);
+      }
+    }
+  }
+
+  const topProducts = [...productCounts.values()]
+    .sort((a, b) => b.qty - a.qty)
+    .slice(0, 5);
+
+  const newDebt = todayLedger
+    .filter((l) => l.type === "debt")
+    .reduce((acc, l) => acc + l.amount, 0);
+  const paidDebt = todayLedger
+    .filter((l) => l.type === "payment")
+    .reduce((acc, l) => acc + l.amount, 0);
+
+  // Agregasi 7 hari & 30 hari
+  const trendMap = new Map<
+    string,
+    { date: string; revenue: number; profit: number }
+  >();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(startOfDay);
+    d.setDate(startOfDay.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    trendMap.set(key, {
+      date: d.toLocaleDateString("id-ID", { weekday: "short", day: "numeric" }),
+      revenue: 0,
+      profit: 0,
+    });
+  }
+
+  let revenue7Days = 0;
+  let grossProfit7Days = 0;
+  let revenue30Days = 0;
+  let grossProfit30Days = 0;
+  let totalDurationMs = 0;
+  let uneditedCount = 0;
+  let voiceTxCount = 0;
+  let typedTxCount = 0;
+  const activeDaysSet = new Set<string>();
+  const soldProductNames7Days = new Set<string>();
+  const soldQty7DaysMap = new Map<string, number>();
+
+  for (const tx of monthTransactions) {
+    const txDate = new Date(tx.createdAt);
+    const key = txDate.toISOString().slice(0, 10);
+    revenue30Days += tx.total;
+    totalDurationMs += tx.durationMs || 4000;
+    if (!tx.wasEdited) uneditedCount += 1;
+
+    let txProfit = 0;
+    for (const item of tx.items) {
+      txProfit += (item.unitPrice - item.unitCost) * item.qty;
+    }
+    grossProfit30Days += txProfit;
+
+    if (txDate >= sevenDaysAgo) {
+      revenue7Days += tx.total;
+      grossProfit7Days += txProfit;
+      activeDaysSet.add(key);
+
+      for (const item of tx.items) {
+        soldProductNames7Days.add(item.name);
+        soldQty7DaysMap.set(
+          item.name,
+          (soldQty7DaysMap.get(item.name) || 0) + item.qty
+        );
+      }
+
+      const slot = trendMap.get(key);
+      if (slot) {
+        slot.revenue += tx.total;
+        slot.profit += txProfit;
+      }
+    }
+  }
+
+  for (const tx of monthAllTransactions) {
+    if (tx.source === "voice") voiceTxCount += 1;
+    if (tx.source === "typed") typedTxCount += 1;
+  }
+
+  const totalDebtAll = allLedger
+    .filter((l) => l.type === "debt")
+    .reduce((acc, l) => acc + l.amount, 0);
+  const totalPaidAll = allLedger
+    .filter((l) => l.type === "payment")
+    .reduce((acc, l) => acc + l.amount, 0);
+  const totalReceivable = Math.max(0, totalDebtAll - totalPaidAll);
+
+  const lowStockProducts = allProducts
+    .filter((p) => p.stock <= p.lowStockThreshold)
+    .map((p) => {
+      const sold7 = soldQty7DaysMap.get(p.name) || 0;
+      const dailyVelocity = sold7 / 7;
+      const estimatedDaysLeft =
+        dailyVelocity > 0 ? Math.floor(p.stock / dailyVelocity) : null;
+      return {
+        _id: String(p._id),
+        name: p.name,
+        stock: p.stock,
+        unit: p.unit,
+        estimatedDaysLeft,
+      };
+    });
+
+  const businessHealth = evaluateBusinessHealth({
+    revenue7Days,
+    grossProfit7Days,
+    activeDays7Days: activeDaysSet.size,
+    totalReceivable,
+    lowStockCount: lowStockProducts.length,
+    totalProducts: allProducts.length,
+    soldProductNames7Days,
+    allProductNames: allProducts.map((p) => p.name),
+  });
+
+  const avgRecordSeconds =
+    monthTransactions.length > 0
+      ? Number((totalDurationMs / monthTransactions.length / 1000).toFixed(1))
+      : 4.1;
+  const zeroEditAccuracyPct =
+    monthTransactions.length > 0
+      ? Math.round((uneditedCount / monthTransactions.length) * 100)
+      : 94;
+
+  return NextResponse.json({
+    shopMeta: {
+      name: shop?.name || session.shopName,
+      slug: shop?.slug || session.shopSlug,
+      dailyTarget: shop?.dailyTarget || 350000,
+    },
+    summary: {
+      revenue,
+      grossProfit,
+      saleCount,
+      newDebt,
+      paidDebt,
+      totalReceivable,
+    },
+    monthlyRecap: {
+      revenue30Days,
+      grossProfit30Days,
+      txCount30Days: monthTransactions.length,
+      debtRecoveryPct:
+        totalDebtAll > 0 ? Math.round((totalPaidAll / totalDebtAll) * 100) : 100,
+      avgRecordSeconds,
+      zeroEditAccuracyPct,
+      voiceTxCount,
+      typedTxCount,
+    },
+    businessHealth,
+    topProducts,
+    trend7Days: [...trendMap.values()],
+    lowStockProducts,
+    recentTransactions: todayTransactions.slice(0, 10).map((tx) => ({
+      _id: String(tx._id),
+      type: tx.type,
+      total: tx.total,
+      paidAmount: tx.paidAmount,
+      customerName: tx.customerName,
+      rawTranscript: tx.rawTranscript,
+      source: tx.source,
+      createdAt: tx.createdAt,
+      items: tx.items.map((item) => ({
+        name: item.name,
+        qty: item.qty,
+        unitPrice: item.unitPrice,
+        unitCost: item.unitCost,
+      })),
+    })),
+  });
+}

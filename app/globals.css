@@ -1,0 +1,74 @@
+/* app/globals.css */
+@import "tailwindcss";
+
+:root {
+  --color-navy: #0F2942;
+  --color-teal: #0D9488;
+  --color-teal-dark: #0F766E;
+  --color-amber: #F59E0B;
+  --color-bg: #F8FAFC;
+  --color-surface: #FFFFFF;
+}
+
+body {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  background-color: var(--color-bg);
+  color: var(--color-navy);
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-heading), system-ui, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 2px solid #0D9488;
+  outline-offset: 2px;
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  body {
+    background-color: #FFFFFF !important;
+    font-size: 12pt;
+  }
+  .bg-white,
+  .bg-slate-50,
+  .bg-slate-100,
+  .bg-amber-50,
+  .bg-teal-50,
+  .break-inside-avoid {
+    box-shadow: none !important;
+  }
+  .rounded-2xl,
+  .rounded-xl,
+  .rounded-3xl {
+    border-radius: 0 !important;
+  }
+  .border {
+    border-color: #CBD5E1 !important;
+  }
+  .break-inside-avoid {
+    break-inside: avoid;
+  }
+  @page {
+    margin: 12mm;
+  }
+}

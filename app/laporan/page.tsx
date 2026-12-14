@@ -1,0 +1,461 @@
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { AppShell } from "@/components/AppShell";
+import { Printer, Activity, Lightbulb } from "lucide-react";
+import { OwnerPinGate, STAFF_LOCK_KEY } from "@/components/OwnerPinGate";
+
+interface ReportPayload {
+  shopMeta: {
+    name: string;
+    slug: string;
+  };
+  summary: {
+    revenue: number;
+    grossProfit: number;
+    saleCount: number;
+    newDebt: number;
+    paidDebt: number;
+    totalReceivable: number;
+  };
+  monthlyRecap: {
+    revenue30Days: number;
+    grossProfit30Days: number;
+    txCount30Days: number;
+    debtRecoveryPct: number;
+    avgRecordSeconds: number;
+    zeroEditAccuracyPct: number;
+    voiceTxCount: number;
+    typedTxCount: number;
+  };
+  businessHealth: {
+    score: number;
+    status: string;
+    grossMarginPct: number;
+    receivableRatioPct: number;
+    bookkeepingDisciplinePct: number;
+    advice: string[];
+  };
+  topProducts: { name: string; qty: number; revenue: number }[];
+  trend7Days: { date: string; revenue: number; profit: number }[];
+  recentTransactions: {
+    _id: string;
+    type: string;
+    total: number;
+    paidAmount: number;
+    customerName?: string;
+    rawTranscript: string;
+    source: "voice" | "typed";
+    createdAt: string;
+    items: { name: string; qty: number; unitPrice: number }[];
+  }[];
+}
+
+export default function LaporanPage() {
+  const router = useRouter();
+  const [session, setSession] = useState<{
+    shopName: string;
+    isDemo: boolean;
+  } | null>(null);
+  const [report, setReport] = useState<ReportPayload | null>(null);
+  const [selectedDate, setSelectedDate] = useState(
+    new Date().toISOString().slice(0, 10)
+  );
+  const [staffLocked, setStaffLocked] = useState(false);
+
+  // State Simulasi Untung Bulanan
+  const [extraDailySales, setExtraDailySales] = useState(3);
+  const [avgProfitPerTx, setAvgProfitPerTx] = useState(8000);
+
+  const loadReport = useCallback(async () => {
+    const meRes = await fetch("/api/auth/me");
+    if (!meRes.ok) {
+      router.push("/login");
+      return;
+    }
+    const meData = await meRes.json();
+    setSession(meData.session);
+
+    const res = await fetch(`/api/reports/daily?date=${selectedDate}`);
+    if (res.ok) {
+      setReport(await res.json());
+    }
+  }, [router, selectedDate]);
+
+  useEffect(() => {
+    loadReport();
+  }, [loadReport]);
+
+  useEffect(() => {
+    setStaffLocked(sessionStorage.getItem(STAFF_LOCK_KEY) === "1");
+    const sync = () =>
+      setStaffLocked(sessionStorage.getItem(STAFF_LOCK_KEY) === "1");
+    window.addEventListener("kara-lock-changed", sync);
+    return () => window.removeEventListener("kara-lock-changed", sync);
+  }, []);
+
+  if (!session || !report) return null;
+
+  const maxRev = Math.max(...report.trend7Days.map((d) => d.revenue), 1);
+  const projectedExtraMonthlyProfit = extraDailySales * avgProfitPerTx * 30;
+
+  const downloadCsv = () => {
+    const csvEscape = (value: string | number) =>
+      `"${String(value).replace(/"/g, '""')}"`;
+    const header = [
+      "Waktu",
+      "Jenis",
+      "Pelanggan",
+      "Barang",
+      "Total",
+      "Dibayar",
+      "Sumber",
+    ];
+    const rows = report.recentTransactions.map((tx) => [
+      new Date(tx.createdAt).toLocaleString("id-ID"),
+      tx.type,
+      tx.customerName || "",
+      tx.items
+        .map((item) => `${item.name} x${item.qty}`)
+        .join("; "),
+      tx.total,
+      tx.paidAmount,
+      tx.source,
+    ]);
+    const csv = "\uFEFF" + [header, ...rows]
+      .map((row) => row.map(csvEscape).join(","))
+      .join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `laporan-kara-${selectedDate}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <AppShell shopName={session.shopName} isDemo={session.isDemo}>
+      <div className="space-y-5">
+        <div className="print-only break-inside-avoid border border-slate-300 p-5">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-xl font-extrabold">{report.shopMeta.name}</p>
+              <p>Kara (Kasir Suara)</p>
+            </div>
+            <div className="text-right">
+              <p className="font-bold">Rekap Arus Kas 30 Hari</p>
+              <p>Periode sampai {new Date(selectedDate).toLocaleDateString("id-ID")}</p>
+            </div>
+          </div>
+          <p className="mt-3 text-sm">
+            Omzet: Rp {report.monthlyRecap.revenue30Days.toLocaleString("id-ID")} | Untung: Rp {staffLocked ? "-" : report.monthlyRecap.grossProfit30Days.toLocaleString("id-ID")}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 className="text-2xl font-extrabold text-[#0F2942]">
+              Laporan & Rekap Usaha
+            </h1>
+            <p className="text-xs text-slate-500">
+              {report.shopMeta.name} - Dicetak pada{" "}
+              {new Date().toLocaleDateString("id-ID", {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="no-print min-h-[48px] px-4 rounded-xl bg-[#0F2942] hover:bg-slate-800 text-white text-sm font-bold flex items-center gap-2"
+          >
+            <Printer className="w-4 h-4 text-[#F59E0B]" />
+            <span>Cetak Rekap Arus Kas (PDF)</span>
+          </button>
+          <input
+            type="date"
+            value={selectedDate}
+            onChange={(event) => setSelectedDate(event.target.value)}
+            className="min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white"
+          />
+          <button
+            type="button"
+            onClick={downloadCsv}
+            className="no-print min-h-[48px] px-4 rounded-xl border border-slate-300 bg-white text-[#0F2942] text-sm font-bold"
+          >
+            Unduh CSV
+          </button>
+        </div>
+
+        {staffLocked && (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-extrabold text-amber-950">Mode Kasir Aktif</h2>
+              <p className="text-sm text-amber-900">Angka untung, margin, rekap kas, dan simulasi dikunci</p>
+            </div>
+            <OwnerPinGate triggerLabel="Buka Kunci Pemilik" />
+          </div>
+        )}
+
+        {/* Ringkasan Harian */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200">
+            <p className="text-xs text-slate-500">Omzet Hari Ini</p>
+            <p className="text-lg font-extrabold text-[#0F2942]">
+              Rp {report.summary.revenue.toLocaleString("id-ID")}
+            </p>
+          </div>
+          <div className="bg-white p-4 rounded-2xl border border-slate-200">
+            <p className="text-xs text-slate-500">Untung Kasar Hari Ini</p>
+            <p className="text-lg font-extrabold text-[#0D9488]">
+              {staffLocked ? "Terkunci" : `Rp ${report.summary.grossProfit.toLocaleString("id-ID")}`}
+            </p>
+          </div>
+          <div className="bg-white p-4 rounded-2xl border border-slate-200">
+            <p className="text-xs text-slate-500">Kasbon Baru</p>
+            <p className="text-lg font-extrabold text-amber-600">
+              Rp {report.summary.newDebt.toLocaleString("id-ID")}
+            </p>
+          </div>
+          <div className="bg-white p-4 rounded-2xl border border-slate-200">
+            <p className="text-xs text-slate-500">Kasbon Terbayar</p>
+            <p className="text-lg font-extrabold text-emerald-600">
+              Rp {report.summary.paidDebt.toLocaleString("id-ID")}
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
+          <h2 className="font-bold text-base text-[#0F2942]">Ringkasan Efisiensi Pencatatan</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            <div className="bg-slate-50 p-3 rounded-xl"><span className="block text-xs text-slate-500">Rata-rata Waktu Catat</span><strong className="tabular-nums">{report.monthlyRecap.avgRecordSeconds} detik</strong></div>
+            <div className="bg-slate-50 p-3 rounded-xl"><span className="block text-xs text-slate-500">Akurasi Tanpa Edit Manual</span><strong className="tabular-nums">{report.monthlyRecap.zeroEditAccuracyPct}%</strong></div>
+            <div className="bg-slate-50 p-3 rounded-xl"><span className="block text-xs text-slate-500">Rasio Suara vs Ketik</span><strong className="tabular-nums">{report.monthlyRecap.voiceTxCount} suara / {report.monthlyRecap.typedTxCount} ketik</strong></div>
+          </div>
+        </div>
+
+        {/* Indikator Kesehatan Usaha */}
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Activity className="w-5 h-5 text-[#0D9488]" />
+              <h2 className="font-bold text-base text-[#0F2942]">
+                Indikator Kesehatan Usaha (7 Hari)
+              </h2>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-2xl font-extrabold text-[#0D9488] tabular-nums">
+                {report.businessHealth.score}/100
+              </span>
+              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-teal-50 text-[#0D9488]">
+                {report.businessHealth.status}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-10 gap-1" aria-label={`Skor kesehatan usaha ${report.businessHealth.score} dari 100`}>
+              {Array.from({ length: 10 }, (_, index) => (
+                <span key={index} className={`h-3 rounded ${report.businessHealth.score >= (index + 1) * 10 ? "bg-[#0D9488]" : "bg-slate-200"}`} />
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
+            <div className="bg-slate-50 p-3 rounded-xl">
+              <span className="text-slate-500 block">Margin Untung</span>
+              <span className="font-extrabold text-sm text-[#0F2942]">
+                {staffLocked ? "Terkunci" : `${report.businessHealth.grossMarginPct}%`}
+              </span>
+            </div>
+            <div className="bg-slate-50 p-3 rounded-xl">
+              <span className="text-slate-500 block">Rasio Kasbon</span>
+              <span className="font-extrabold text-sm text-[#0F2942]">
+                {report.businessHealth.receivableRatioPct}%
+              </span>
+            </div>
+            <div className="bg-slate-50 p-3 rounded-xl">
+              <span className="text-slate-500 block">Disiplin Catat</span>
+              <span className="font-extrabold text-sm text-[#0F2942]">
+                {report.businessHealth.bookkeepingDisciplinePct}%
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-teal-50/70 border border-teal-100 rounded-xl p-3.5 space-y-1.5">
+            <p className="text-xs font-bold text-[#0F2942] flex items-center gap-1.5">
+              <Lightbulb className="w-4 h-4 text-[#F59E0B]" /> Saran Pengelolaan Warung:
+            </p>
+            {report.businessHealth.advice.map((item, idx) => (
+              <p key={idx} className="text-xs text-slate-700">
+                • {item}
+              </p>
+            ))}
+          </div>
+        </div>
+
+        {/* Grafik Tren 7 Hari */}
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+          <h2 className="font-bold text-base text-[#0F2942]">
+            Tren Omzet 7 Hari Terakhir
+          </h2>
+          <div className="grid grid-cols-7 gap-2 items-end h-44 pt-4">
+            {report.trend7Days.map((day) => {
+              const heightPct = Math.max(
+                8,
+                Math.round((day.revenue / maxRev) * 100)
+              );
+              return (
+                <div
+                  key={day.date}
+                  className="flex flex-col items-center h-full justify-end gap-1.5"
+                >
+                  <span className="text-[10px] font-bold text-slate-500">
+                    {day.revenue > 0
+                      ? `${Math.round(day.revenue / 1000)}rb`
+                      : "0"}
+                  </span>
+                  <div
+                    style={{ height: `${heightPct}%` }}
+                    className="w-full max-w-[36px] rounded-t-lg bg-[#0D9488] transition-all"
+                  />
+                  <span className="text-[11px] font-semibold text-slate-700 text-center">
+                    {day.date}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Rekap Arus Kas 30 Hari (Untuk Kelengkapan Administrasi Modal / KUR) */}
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
+          <h2 className="font-bold text-base text-[#0F2942]">
+            Rekapitulasi Arus Kas 30 Hari Terakhir
+          </h2>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+            <div className="p-3 rounded-xl bg-slate-50">
+              <span className="text-xs text-slate-500 block">Omzet 30 Hari</span>
+              <span className="font-extrabold text-[#0F2942]">
+                {staffLocked ? "Terkunci" : `Rp ${report.monthlyRecap.revenue30Days.toLocaleString("id-ID")}`}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50">
+              <span className="text-xs text-slate-500 block">
+                Untung Kotor 30 Hari
+              </span>
+              <span className="font-extrabold text-[#0D9488]">
+                {staffLocked ? "Terkunci" : `Rp ${report.monthlyRecap.grossProfit30Days.toLocaleString("id-ID")}`}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50">
+              <span className="text-xs text-slate-500 block">
+                Total Transaksi
+              </span>
+              <span className="font-extrabold text-[#0F2942]">
+                {report.monthlyRecap.txCount30Days} transaksi
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50">
+              <span className="text-xs text-slate-500 block">
+                Pelunasan Kasbon
+              </span>
+              <span className="font-extrabold text-emerald-700">
+                {report.monthlyRecap.debtRecoveryPct}% tertagih
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Simulasi Untung Bulanan */}
+        {!staffLocked && (
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-3 no-print">
+          <h2 className="font-bold text-base text-[#0F2942]">
+            Simulasi Tambahan Untung Bulanan
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Tambahan Pembeli per Hari: <strong>+{extraDailySales} transaksi</strong>
+              </label>
+              <input
+                type="range"
+                min={1}
+                max={15}
+                value={extraDailySales}
+                onChange={(e) => setExtraDailySales(Number(e.target.value))}
+                className="w-full accent-[#0D9488]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Rata-rata Untung per Transaksi:{" "}
+                <strong>Rp {avgProfitPerTx.toLocaleString("id-ID")}</strong>
+              </label>
+              <input
+                type="range"
+                min={3000}
+                max={25000}
+                step={1000}
+                value={avgProfitPerTx}
+                onChange={(e) => setAvgProfitPerTx(Number(e.target.value))}
+                className="w-full accent-[#0D9488]"
+              />
+            </div>
+          </div>
+          <div className="bg-slate-50 p-3.5 rounded-xl flex items-center justify-between">
+            <span className="text-sm text-slate-600">
+              Potensi tambahan untung bersih dalam 30 hari:
+            </span>
+            <span className="text-lg font-extrabold text-[#0D9488]">
+              +Rp {projectedExtraMonthlyProfit.toLocaleString("id-ID")}
+            </span>
+          </div>
+        </div>
+        )}
+
+        {/* Produk Terlaris */}
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
+          <h2 className="font-bold text-base text-[#0F2942]">
+            Barang Terlaris Hari Ini
+          </h2>
+          {report.topProducts.length > 0 ? (
+            <div className="divide-y divide-slate-100">
+              {report.topProducts.map((p, idx) => (
+                <div
+                  key={p.name}
+                  className="py-2.5 flex items-center justify-between"
+                >
+                  <span className="font-semibold text-sm">
+                    {idx + 1}. {p.name} ({p.qty} terjual)
+                  </span>
+                  <span className="font-bold text-sm text-[#0D9488]">
+                    Rp {p.revenue.toLocaleString("id-ID")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-slate-500">
+              Belum ada penjualan tercatat hari ini.
+            </p>
+          )}
+        </div>
+
+        <div className="print-only break-inside-avoid mt-10 grid grid-cols-2 gap-10 text-center">
+          <div>
+            <p>Mengetahui,</p>
+            <div className="h-20" />
+            <p className="border-t border-slate-400 pt-2">Pemilik Usaha</p>
+          </div>
+          <div>
+            <p>Petugas Kasir,</p>
+            <div className="h-20" />
+            <p className="border-t border-slate-400 pt-2">Nama dan Tanda Tangan</p>
+          </div>
+        </div>
+      </div>
+    </AppShell>
+  );
+}

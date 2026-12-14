@@ -1,0 +1,226 @@
+# Arsitektur Kara (Kasir Suara)
+
+Dokumen ini memetakan implementasi nyata Kara untuk use case, domain MongoDB, alur kasir, storefront, transaksi offline, dan lifecycle kasbon.
+
+## 1. Use Case Diagram
+
+```mermaid
+flowchart LR
+    Pemilik["Pemilik Warung"]
+    Kasir["Kasir / Staf Warung"]
+    Pembeli["Pembeli Etalase QR"]
+    Gemini["Gemini 2.5 Flash API"]
+    WhatsApp["WhatsApp"]
+
+    Kasir --> UC1["Penjualan Tunai Suara atau Ketik"]
+    Kasir --> UC2["Penjualan Kasbon Split Payment"]
+    Kasir --> UC3["Konfirmasi Kartu Wajib"]
+    Kasir --> UC4["Kulakan Suara dan Kalibrasi HPP"]
+    Kasir --> UC5["Antrean Offline"]
+    Pemilik --> UC3
+    Pemilik --> UC6["Buku Kasbon dan Pengingat WA"]
+    Pemilik --> UC7["Laporan Untung dan Rekap PDF"]
+    Pemilik --> UC8["Mode PIN Pemilik"]
+    Pemilik --> UC9["Etalase QR Publik"]
+    Pembeli --> UC10["Pemesanan QR dan WhatsApp"]
+    UC1 --> Gemini
+    UC2 --> Gemini
+    UC4 --> Gemini
+    UC6 --> WhatsApp
+    UC10 --> WhatsApp
+```
+
+## 2. Class Diagram MongoDB Domain
+
+```mermaid
+classDiagram
+    class Shop {
+        +ObjectId _id
+        +String name
+        +String slug
+        +String tagline
+        +String whatsappNumber
+        +Number dailyTarget
+        +String ownerPinHash
+        +ObjectId ownerId
+        +Boolean isDemo
+        +Date createdAt
+    }
+    class User {
+        +ObjectId _id
+        +String email
+        +String passwordHash
+        +ObjectId shopId
+        +owner_demo role
+        +Date createdAt
+    }
+    class Product {
+        +ObjectId _id
+        +ObjectId shopId
+        +String name
+        +String[] aliases
+        +Number price
+        +Number cost
+        +Number stock
+        +String unit
+        +Number lowStockThreshold
+        +Boolean isPublic
+        +Date createdAt
+    }
+    class Customer {
+        +ObjectId _id
+        +ObjectId shopId
+        +String name
+        +String phoneMasked
+        +Date createdAt
+    }
+    class Transaction {
+        +ObjectId _id
+        +ObjectId shopId
+        +sale_sale_credit_restock type
+        +Object[] items
+        +Number total
+        +ObjectId customerId
+        +String customerName
+        +Number paidAmount
+        +voice_typed source
+        +String rawTranscript
+        +gemini_rule_fallback parserSource
+        +Boolean wasEdited
+        +Number durationMs
+        +String idempotencyKey
+        +Date createdAt
+    }
+    class LedgerEntry {
+        +ObjectId _id
+        +ObjectId shopId
+        +ObjectId customerId
+        +debt_payment type
+        +Number amount
+        +ObjectId transactionId
+        +String note
+        +Date createdAt
+    }
+
+    Shop "1" --> "many" User : shopId
+    Shop "1" --> "many" Product : shopId
+    Shop "1" --> "many" Customer : shopId
+    Shop "1" --> "many" Transaction : shopId
+    Shop "1" --> "many" LedgerEntry : shopId
+    Customer "1" --> "many" LedgerEntry : customerId
+    Transaction "0..1" --> "1" Customer : customerId
+    LedgerEntry "0..1" --> "1" Transaction : transactionId
+```
+
+## 3. Sequence Diagram: Voice and Text Cashier
+
+```mermaid
+sequenceDiagram
+    actor Owner as Pemilik atau Staf
+    participant Voice as VoiceCashier
+    participant Parse as POST api parse
+    participant Normal as normalizer ts
+    participant Gemini as Gemini 2.5 Flash
+    participant Rules as parseWithRules
+    participant Fuzzy as fuzzy ts
+    participant Tx as POST api transactions
+    participant DB as MongoDB Transaction
+    participant Receipt as DigitalReceiptModal
+
+    Owner->>Voice: Bicara atau ketik
+    Voice->>Parse: transcript dan session
+    Parse->>Normal: normalizeUtterance
+    Normal-->>Parse: normalizedText dan ambiguities
+    Parse->>Gemini: nama produk dan pelanggan saja
+    Gemini-->>Parse: JSON terstruktur
+    alt Gemini tidak tersedia atau timeout
+        Parse->>Rules: parser fallback
+        Rules-->>Parse: intent dan items
+    end
+    Parse->>Fuzzy: cocokkan nama produk dan pelanggan
+    Fuzzy-->>Parse: kandidat dan confidence
+    Parse-->>Voice: draft hasil tafsir
+    Voice->>Owner: kartu konfirmasi wajib
+    Owner->>Voice: edit atau setujui
+    Voice->>Tx: idempotencyKey dan source
+    Tx->>DB: runWithOptionalTransaction
+    DB-->>Tx: commit atau fallback standalone
+    Tx-->>Voice: transaksi tersimpan
+    Voice->>Receipt: data struk
+    Receipt-->>Owner: WhatsApp share
+```
+
+## 4. Sequence Diagram: Storefront and Kasbon Payment
+
+```mermaid
+sequenceDiagram
+    actor Buyer as Pembeli
+    actor Owner as Pemilik
+    participant Store as toko slug
+    participant Public as GET api storefront slug
+    participant WA as WhatsApp
+    participant Pay as POST api debts payments
+    participant Ledger as LedgerEntry
+    participant DB as MongoDB
+
+    Buyer->>Store: pindai QR dan buka katalog
+    Store->>Public: slug toko
+    Public->>DB: ambil produk public dan data toko
+    Public-->>Store: tanpa cost dan field sensitif
+    Buyer->>Store: isi keranjang dan rincian
+    Store->>WA: pesan pesanan WhatsApp
+    Owner->>Pay: customerId dan nominal bayar
+    Pay->>Ledger: buat ledger payment
+    Ledger->>DB: payment tersimpan tenant scoped
+    Pay-->>Owner: pembayaran dicatat
+    Owner->>Store: hitung saldo dari debt minus payment
+```
+
+## 5. Activity Diagram
+
+```mermaid
+flowchart TD
+    Start([Mulai Kasir]) --> Input{Suara atau ketik}
+    Input -->|Suara| Mic[Web Speech API dan audio meter]
+    Input -->|Ketik| Typed[Input teks]
+    Mic --> Parse[POST api parse]
+    Typed --> Parse
+    Parse --> Ambigu{Ambiguitas atau confidence rendah}
+    Ambigu -->|Ya| Confirm[Kartu Konfirmasi]
+    Ambigu -->|Tidak| Confirm
+    Confirm --> Edit{Pemilik mengedit}
+    Edit -->|Ya| Mark[wasEdited true]
+    Edit -->|Tidak| Save
+    Mark --> Save{Apakah online}
+    Save -->|Offline| Queue[localStorage kara_offline_tx_queue_v1]
+    Queue --> Wait[Menunggu koneksi]
+    Wait --> Reconnect{Terkoneksi kembali}
+    Reconnect -->|Ya| Sync[Sinkron idempotencyKey]
+    Reconnect -->|Tidak| Wait
+    Save -->|Online| Tx[POST api transactions]
+    Sync --> Tx
+    Tx --> ACID{MongoDB transaction tersedia}
+    ACID -->|Replica set| Commit[TersimpanACID]
+    ACID -->|Standalone| Fallback[Simpan work null]
+    Commit --> Receipt[DigitalReceiptModal]
+    Fallback --> Receipt
+```
+
+## 6. State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> MerekamUcapan
+    MerekamUcapan --> Menafsirkan: onresult atau submit text
+    Menafsirkan --> MenungguKonfirmasi: draft hasil tersedia
+    Menafsirkan --> MerekamUcapan: unknown atau dibatalkan
+    MenungguKonfirmasi --> AntreanOffline: user menyimpan saat offline
+    MenungguKonfirmasi --> TersimpanACID: user menyimpan saat online
+    AntreanOffline --> TersimpanACID: sinkron idempotencyKey
+    TersimpanACID --> KasbonAktif: sale_credit menyisakan utang
+    TersimpanACID --> [*]: sale tunai atau restock
+    KasbonAktif --> CicilanSebagian: payment lebih kecil dari saldo
+    CicilanSebagian --> Lunas: payment mencapai saldo
+    KasbonAktif --> Lunas: payment mencapai saldo
+    Lunas --> [*]
+```
