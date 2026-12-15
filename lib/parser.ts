@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { normalizeUtterance } from "./normalizer";
+import {
+  extractMarketSlangAmounts,
+  normalizeUtterance,
+} from "./normalizer";
 import { calculateLineTotal } from "./money";
 import {
   CatalogCandidate,
@@ -65,9 +68,11 @@ export interface EnrichedParseResult {
 export function parseWithRules(
   normalizedText: string,
   catalog: CatalogCandidate[],
-  customers: CustomerCandidate[]
+  customers: CustomerCandidate[],
+  rawTranscript = normalizedText
 ): LLMOutput {
   const text = normalizedText.toLowerCase();
+  const currencyAmounts = new Set(extractMarketSlangAmounts(rawTranscript));
   const notes: string[] = ["Diproses dengan parser aturan cadangan"];
 
   if (
@@ -165,18 +170,26 @@ export function parseWithRules(
       const qtyAfter = new RegExp(`${escaped}\\s*(\\d+(?:\\.\\d+)?)`, "i");
       const mBefore = text.match(qtyBefore);
       const mAfter = text.match(qtyAfter);
+      const beforeQty =
+        mBefore && !currencyAmounts.has(Number(mBefore[1]))
+          ? Number(mBefore[1])
+          : null;
+      const afterQty =
+        mAfter && !currencyAmounts.has(Number(mAfter[1]))
+          ? Number(mAfter[1])
+          : null;
 
-      if (mBefore) {
+      if (beforeQty !== null) {
         items.push({
           name: prod.name,
-          qty: Number(mBefore[1]) || 1,
+          qty: beforeQty || 1,
           unit_price: null,
         });
         break;
-      } else if (mAfter) {
+      } else if (afterQty !== null) {
         items.push({
           name: prod.name,
-          qty: Number(mAfter[1]) || 1,
+          qty: afterQty || 1,
           unit_price: null,
         });
         break;
@@ -218,9 +231,12 @@ export function parseWithRules(
       !items.some((item) => item.name.toLowerCase() === prod.name.toLowerCase())
     ) {
       const qtyMatch = text.match(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(?:porsi|gelas|bungkus|kg|kilo|pcs|buah|biji|potong|liter|botol)?\\s*(?:${words.join("|")})`, "i"));
+      const qty = qtyMatch && !currencyAmounts.has(Number(qtyMatch[1]))
+        ? Number(qtyMatch[1])
+        : null;
       items.push({
         name: prod.name,
-        qty: qtyMatch ? Number(qtyMatch[1]) || 1 : 1,
+        qty: qty || 1,
         unit_price: null,
       });
     }
@@ -391,7 +407,12 @@ export async function parseTranscript(
   let parserSource: "gemini" | "rule_fallback" = "gemini";
 
   if (!structured) {
-    structured = parseWithRules(normalizedText, catalog, customers);
+    structured = parseWithRules(
+      normalizedText,
+      catalog,
+      customers,
+      rawTranscript
+    );
     parserSource = "rule_fallback";
   }
 

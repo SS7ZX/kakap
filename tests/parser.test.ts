@@ -210,7 +210,7 @@ test("blind utterance set contains 30 cases and is not used to tune rules", () =
 test("parser entity cases preserve products, quantities, amounts, and customers", () => {
   for (const fixture of entityUtterances) {
     const text = normalizeUtterance(fixture.utterance).normalizedText;
-    const parsed = parseWithRules(text, catalog, customers);
+    const parsed = parseWithRules(text, catalog, customers, fixture.utterance);
     const sortItems = (items: Array<{ name: string; qty: number }>) =>
       items
         .map((item) => ({ name: item.name.toLowerCase(), qty: item.qty }))

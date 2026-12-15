@@ -93,7 +93,12 @@ function sortedQuantities(items: Array<{ name: string; qty: number }>) {
 
 for (const fixture of entityFixtures) {
   const normalized = normalizeUtterance(fixture.utterance).normalizedText;
-  const parsed = parseWithRules(normalized, catalog, customers);
+  const parsed = parseWithRules(
+    normalized,
+    catalog,
+    customers,
+    fixture.utterance
+  );
   const actualProducts = sortedProducts(parsed.items);
   const expectedProducts = sortedProducts(fixture.items);
   const actualQuantities = sortedQuantities(parsed.items);

@@ -158,5 +158,29 @@
     "amount": null,
     "paidAmount": null,
     "customer": null
+  },
+  {
+    "utterance": "jual nasi goreng goceng",
+    "intent": "sale",
+    "items": [{ "name": "Nasi Goreng", "qty": 1 }],
+    "amount": null,
+    "paidAmount": null,
+    "customer": null
+  },
+  {
+    "utterance": "gocap nasi goreng",
+    "intent": "sale",
+    "items": [{ "name": "Nasi Goreng", "qty": 1 }],
+    "amount": null,
+    "paidAmount": null,
+    "customer": null
+  },
+  {
+    "utterance": "jual gorengan cepek",
+    "intent": "sale",
+    "items": [{ "name": "Gorengan", "qty": 1 }],
+    "amount": null,
+    "paidAmount": null,
+    "customer": null
   }
 ]

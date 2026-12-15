@@ -20,7 +20,7 @@ const UNIT_WORDS: Record<string, number> = {
   sebelas: 11,
 };
 
-const SLANG_WORDS: Record<string, number> = {
+export const MARKET_SLANG_CURRENCY: Readonly<Record<string, number>> = {
   cepek: 100,
   gopek: 500,
   goceng: 5000,
@@ -28,13 +28,20 @@ const SLANG_WORDS: Record<string, number> = {
   gocap: 50000,
 };
 
+export function extractMarketSlangAmounts(text: string): number[] {
+  const words = text.match(/\b(?:cepek|gopek|goceng|ceban|gocap|seceng)\b/gi);
+  return words?.map((word) => MARKET_SLANG_CURRENCY[word.toLowerCase()]) ?? [];
+}
+
 const FILLERS = /\b(eh|ehm|emm|anu|gitu|dong|deh|sih|nih|ya|kan|tadi)\b/gi;
 
 function parseIndonesianNumberPhrase(phrase: string): number | null {
   const clean = phrase.trim().toLowerCase();
   if (!clean) return null;
   if (/^\d+$/.test(clean)) return parseInt(clean, 10);
-  if (SLANG_WORDS[clean] !== undefined) return SLANG_WORDS[clean];
+  if (MARKET_SLANG_CURRENCY[clean] !== undefined) {
+    return MARKET_SLANG_CURRENCY[clean];
+  }
 
   let total = 0;
   let current = 0;
@@ -106,7 +113,7 @@ export function normalizeUtterance(rawTranscript: string): NormalizationResult {
 
   text = text.replace(FILLERS, " ").replace(/\s+/g, " ").trim();
 
-  for (const [slang, num] of Object.entries(SLANG_WORDS)) {
+  for (const [slang, num] of Object.entries(MARKET_SLANG_CURRENCY)) {
     const regex = new RegExp(`\\b${slang}\\b`, "gi");
     text = text.replace(regex, String(num));
   }
