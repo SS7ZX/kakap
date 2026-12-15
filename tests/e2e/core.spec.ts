@@ -1942,6 +1942,119 @@ test("parallel sale, restock, and debt-payment retries have one effect", async (
   expect(closeDayResult.invalidStatus).toBe(400);
 });
 
+test("randomized sale, restock, and void stock mutations preserve the stock invariant", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const setup = await page.evaluate(async () => {
+    const owner = await fetch("/api/shop/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "verify", pin: "1234" }),
+    });
+    if (!owner.ok) return { status: owner.status, product: null };
+    const response = await fetch("/api/products", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: `Stock Property ${Date.now()}`,
+        price: 1000,
+        cost: 500,
+        stock: 100,
+        unit: "pcs",
+      }),
+    });
+    const data = await response.json();
+    return {
+      status: response.status,
+      product: data.product
+        ? {
+            id: data.product._id as string,
+            name: data.product.name as string,
+            price: data.product.price as number,
+          }
+        : null,
+    };
+  });
+  expect(setup.status).toBe(201);
+  if (setup.status !== 201 || !setup.product) {
+    throw new Error("Failed to prepare an isolated product for stock testing.");
+  }
+
+  const result = await page.evaluate(async (product) => {
+    let seed = 947;
+    const random = () => {
+      seed = (seed * 48271) % 2147483647;
+      return seed / 2147483647;
+    };
+    let expectedStock = 100;
+
+    for (let index = 0; index < 80; index++) {
+      const type = random() < 0.45 ? "restock" : "sale";
+      const qty = (1 + Math.floor(random() * 100)) / 100;
+      const response = await fetch("/api/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type,
+          items: [{
+            productId: product.id,
+            name: product.name,
+            qty,
+            unitPrice: product.price,
+            unitCost: 500,
+          }],
+          paidAmount: type === "sale" ? Math.round(qty * product.price) : 0,
+          idempotencyKey: `stock-property-${Date.now()}-${index}`,
+          source: "typed",
+          parserSource: "rule_fallback",
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        return { status: response.status, step: index, error: data.error };
+      }
+
+      expectedStock += type === "restock" ? qty : -qty;
+      if (index % 5 === 0) {
+        const voidResponse = await fetch(
+          `/api/transactions/${data.transaction._id}/void`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reason: "Uji invariant stok" }),
+          }
+        );
+        if (!voidResponse.ok) {
+          return { status: voidResponse.status, step: index, error: "Void failed" };
+        }
+        expectedStock += type === "restock" ? -qty : qty;
+      }
+
+      const productResponse = await fetch(
+        `/api/products?${new URLSearchParams({
+          search: product.name,
+          pageSize: "1",
+        })}`
+      );
+      const products = await productResponse.json();
+      const actualStock = products.products[0]?.stock as number | undefined;
+      if (
+        typeof actualStock !== "number" ||
+        actualStock < 0 ||
+        Math.abs(actualStock - expectedStock) > 0.000001
+      ) {
+        return { status: 409, step: index, actualStock, expectedStock };
+      }
+    }
+
+    return { status: 200, expectedStock };
+  }, setup.product);
+  expect(result.status).toBe(200);
+  expect(result.expectedStock).toBeGreaterThanOrEqual(0);
+});
+
 test("owner PIN lockout is shared and returns Retry-After", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
