@@ -164,6 +164,12 @@ Perubahan dan bukti terbaru pada branch ini:
 - `docs/manual-checklist.md` memuat validasi CSV formula-safety serta tabel kosong untuk lima pemilik warung dengan tugas, waktu, kesalahan/bantuan, dan komentar; tidak ada hasil manusia yang direka.
 - `docs/design-system.md` kini memakai token warna, target sentuh, dan spacing yang diminta. Rasio kontras dihitung; pasangan amber text `#92400E` pada amber fill `#F59E0B` hanya 3.30:1 dan dinyatakan tidak boleh dipakai untuk teks normal. Audit kontras semua state komponen pada perangkat nyata masih terbuka.
 - CTA landing, tombol Proses, dan aksi Simpan kasir kini minimum 56 px; E2E mengukur tinggi CTA, tombol Proses, Simpan, serta mikrofon (minimal 80 px bila Web Speech tersedia) dan lulus pada Chromium mobile.
+
+### Lighthouse mobile seluruh rute utama
+
+- Audit Lighthouse awal pada `/kasbon` mendapat Accessibility 96 karena tombol WhatsApp memakai teks putih pada emerald-600 (kontras 3.65:1). Tombol WhatsApp kasbon, etalase, dan struk kini menggunakan teal aksi yang memenuhi kontras; revisi production memperoleh Accessibility 100 pada seluruh rute berikut.
+- Skor Lighthouse Performance / Accessibility / Best Practices: `/` 99/100/100; `/login` 100/100/100; `/kasir` 94/100/100; `/kasbon` 99/100/100; `/katalog` 100/100/100; `/laporan` 99/100/100; `/pengaturan` 100/100/100; `/toko/warung-bu-sari` 99/100/100.
+- Pengukuran memakai build production, Chromium mobile emulasi, sesi demo pemilik terisolasi untuk halaman privat, dan MongoDB replica set in-memory. Ini bukan uji perangkat Android nyata atau uji zoom browser 200%.
 - Blind set tetap 24/30 intent. Aturannya tidak dituning menggunakan blind set; set blind saat ini hanya memiliki label intent, sehingga metrik produk/qty/nominal/pelanggan belum tersedia untuk data blind. Enam mismatch tetap dicatat sebagai risiko.
 - Verifikasi terbaru setelah perubahan parser: `npm test -- --test-concurrency=1` 52/52; `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm run evaluate:parser`; `npm run e2e` 35/35 pada build production dan MongoDB replica set in-memory.
 

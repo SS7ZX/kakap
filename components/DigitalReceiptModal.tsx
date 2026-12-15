@@ -136,7 +136,7 @@ export function DigitalReceiptModal({
           <button
             type="button"
             onClick={shareWhatsApp}
-            className="flex-1 min-h-[48px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2"
+            className="flex-1 min-h-[48px] px-4 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-bold text-sm flex items-center justify-center gap-2"
           >
             <MessageCircle className="w-4 h-4" />
             <span>Kirim Struk WA</span>

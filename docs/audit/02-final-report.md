@@ -1,122 +1,70 @@
-# Laporan Akhir Audit Kara
+# Laporan Audit Kara
 
-## Pembaruan Verifikasi Ulang V2
+Tanggal verifikasi: 2026-12-15
+Branch: `audit/catalog-pagination-v4`
+Status: **belum dinyatakan siap lomba** — pengujian manusia, perangkat nyata, dan deployment masih terbuka.
 
-Hasil verifikasi ulang pada 2026-12-15:
+## Ringkasan
 
-- 13 test unit/integrasi lulus.
-- 20 permintaan identik paralel menghasilkan satu transaksi pada database in-memory.
-- Replica-set in-memory membuktikan rollback stok dan ledger.
-- Dua ledger kasbon tanpa kunci idempoten lulus pada toko yang sama.
-- Login/register/demo tidak lagi membuka mode pemilik otomatis.
-- Build produksi uji mulai di port 3002.
-- Service worker aktif dan reload `/` lulus saat offline pada Chromium.
-- `npm start` menolak konfigurasi production tanpa `MONGODB_URI` dan `JWT_SECRET`.
-- 360 px dan 390 px lulus pemeriksaan tanpa overflow.
-- 768 px, 1280 px, dan 1920 px lulus pemeriksaan tanpa overflow.
-- Parser aturan 60/60 corpus lulus pada katalog demo.
-- Playwright produksi: 4 test mobile lulus.
-- Lighthouse mobile: Performance 99; Accessibility 98; Best Practices 100.
-- Clone bersih dari Git: `npm ci`, 15 test, TypeScript, dan build lulus.
+Audit meliputi alur transaksi dan kasbon, isolasi tenant, autentikasi, parser, antrean offline, export CSV, UI utama, dan dokumentasi kesiapan lomba. Temuan yang direproduksi dengan tes diperbaiki secara terarah. Pengujian finansial memakai MongoDB replica set in-memory; tidak ada database pengguna, MongoDB Atlas, atau layanan AI berbayar yang digunakan.
 
-Tanggal: 2026-12-15
+## Bukti verifikasi terbaru
 
-Branch: `upgrade/full-audit`
-
-## Ringkasan Eksekusi
-
-| Pemeriksaan | Status |
+| Pemeriksaan | Hasil |
 |---|---|
-| `npm install` | TERBUKTI |
-| `npm test` | TERBUKTI — 15 test lulus |
-| `npx tsc --noEmit` | TERBUKTI |
-| `npm run lint` | TERBUKTI |
-| `npm run build` | TERBUKTI |
-| `npm audit` | TERBUKTI — 0 kerentanan |
-| MongoDB in-memory integration | TERBUKTI |
-| Browser landing page | TERBUKTI |
-| P0 API integration paralel | TERBUKTI pada Mongo in-memory |
-| Uji dua toko via HTTP | BELUM DIUJI |
-| Lighthouse mobile | TERBUKTI — 99/98/100 |
-| 360/390/768/1280/1920 | 360, 390, 768, 1280, 1920 terukur; Playwright penuh belum seluruh layar |
+| `npm test -- --test-concurrency=1` | TERBUKTI — 56/56 unit dan integrasi |
+| `npx tsc --noEmit` | TERBUKTI — lulus |
+| `npm run lint` | TERBUKTI — lulus |
+| `npm run build` | TERBUKTI — build production lulus |
+| `npm audit` | TERBUKTI — 0 vulnerability |
+| `npm run evaluate:parser` | TERBUKTI — intent 100/100 pada corpus pengembangan; entitas 24/24 pada set pengembangan kecil; blind 24/30 |
+| `npm run e2e` | TERBUKTI — 37/37 pada build production dan MongoDB replica set in-memory |
+| Lighthouse mobile production | TERBUKTI — semua 8 rute di bawah memenuhi Performance ≥90, Accessibility ≥95, Best Practices ≥95 |
+| Viewport Playwright | TERBUKTI — 8 rute pada lebar 320, 360, 390, 640, 768, 1280, dan 1920 px tidak overflow horizontal |
 
-## Perubahan Utama
+### Skor Lighthouse Performance / Accessibility / Best Practices
 
-### Keamanan dan sesi
+| Rute | Skor |
+|---|---|
+| `/` | 99 / 100 / 100 |
+| `/login` | 100 / 100 / 100 |
+| `/kasir` | 94 / 100 / 100 |
+| `/kasbon` | 99 / 100 / 100 |
+| `/katalog` | 100 / 100 / 100 |
+| `/laporan` | 99 / 100 / 100 |
+| `/pengaturan` | 100 / 100 / 100 |
+| `/toko/warung-bu-sari` | 99 / 100 / 100 |
 
-- JWT production tidak memakai fallback.
-- Cookie mode pemilik ditambahkan dan disahkan server.
-- Mode kasir menghapus cookie mode pemilik.
-- API katalog, laporan, pengaturan, perubahan PIN, dan reset demo dibatasi oleh mode pemilik.
-- Logout menghapus cookie sesi dan cookie mode pemilik.
+Pengukuran memakai Chromium mobile emulasi; rute privat memakai sesi demo pemilik terisolasi. Skor bukan hasil perangkat Android nyata atau uji zoom browser 200%.
 
-### Integritas transaksi
+## Temuan yang diperbaiki
 
-- Ditambah index unik gabungan `shopId + idempotencyKey`.
-- Ditambah batas qty, harga, pembayaran, dan angka finite.
-- Produk tidak dikenal ditolak untuk penjualan.
-- Penurunan stok menolak stok kurang.
-- Pembayaran kasbon ditolak jika melebihi saldo.
-- Pembayaran kasbon mendukung idempotensi.
+- **Parsing slang nominal:** reproduksi merah menunjukkan `jual nasi goreng goceng` menghasilkan qty 5.000. Parser fallback kini membedakan nilai slang dari jumlah; jumlah eksplisit sesudah slang juga diuji.
+- **Ekspor CSV:** ekspor lama hanya memuat 10 transaksi terbaru dan tidak menetralkan formula spreadsheet. Ekspor baru mengalirkan seluruh transaksi tanggal Jakarta yang dipilih, menyertakan status void, memeriksa sesi dan Mode Pemilik, membatasi kueri pada tenant, serta menetralkan formula dari teks tidak tepercaya.
+- **Kontras kasbon:** Lighthouse menemukan teks putih pada tombol WhatsApp memiliki rasio kontras 3.65:1. Tombol aksi terkait kini memakai warna teal yang memenuhi ambang; skor Accessibility kasbon menjadi 100.
+- **Ukuran aksi utama:** CTA landing, Proses, dan Simpan kasir minimum 56 px; mic memenuhi 80 px bila Web Speech tersedia. Ukuran aktual diuji otomatis di Chromium.
+- **Dokumentasi:** jawaban juri berisi 25 pertanyaan dengan batas klaim; checklist lima pemilik menyediakan tugas dan kolom hasil kosong; design system mencatat pasangan warna dan rasio kontras.
 
-### Offline
+## Cakupan keamanan dan integritas yang sudah diuji
 
-- Antrean dipisahkan dengan `shopId`.
-- Payload antrean menyimpan `shopId`.
-- Service worker produksi menyimpan shell dasar.
+- Uji JWT bertanda tangan invalid menolak 19 request terlindungi.
+- Uji tenant silang HTTP mencakup katalog, pelanggan/ledger/pembayaran, transaksi/void, laporan, profil toko, PIN, parser, tutup hari, dan CSV. Ini belum pembuktian formal semua route dan semua variasi input.
+- Transaksi, restock, pembayaran, serta void menggunakan operasi atomik/replica transaction sesuai alur; uji paralel 20 request idempoten menghasilkan satu efek.
+- Property test menguji saldo utang pada 500 urutan mutasi integer; E2E acak memeriksa invariant stok.
+- Pembatasan ukuran body JSON, rate limit persisten, lockout PIN/login, header keamanan, dan pemisahan tenant demo diuji otomatis.
+- Gemini tidak diuji dengan layanan hidup. Tes stub memeriksa data dan prompt yang dikirim; nomor telepon, HPP, serta stok tidak dikirim.
 
-### Zona waktu
+## Hal yang belum terbukti
 
-- Rentang hari laporan dan query hari ini menggunakan Asia/Jakarta.
-- Unit test rentang WIB 00.00-23.59.999 lulus.
+- Lima pemilik warung sungguhan belum menjalankan skenario; tabel observasi sengaja dibiarkan kosong.
+- Chrome Android, mic fisik di ruang bising, perangkat HP nyata, zoom browser 200%, dan navigasi keyboard manual penuh belum diuji.
+- MongoDB Atlas/replica set deployment, migrasi indeks pada data lama nyata, serta gangguan jaringan/storage pada perangkat nyata belum diuji.
+- Aturan resmi TechComFest 2027 mengenai bantuan AI/API harus dikonfirmasi ke panitia.
+- Blind parser tetap 24/30 dan tidak dipakai menyetel aturan; enam mismatch perlu evaluasi produk/validasi manusia.
+- CSV saat ini mencadangkan transaksi untuk satu tanggal terpilih; **bukan backup penuh** katalog, profil, pelanggan, dan ledger.
+- Lighthouse mengukur delapan rute utama; browser, jaringan, dan perangkat lain dapat menghasilkan skor berbeda.
+- E2E server menampilkan peringatan deprecasi Mongoose untuk opsi `new` pada `findOneAndUpdate`; ini belum ditangani.
 
-### Privasi pelanggan
+## Keputusan rilis
 
-- Model pelanggan mendukung `phone` dan tetap kompatibel dengan `phoneMasked` lama.
-- Nomor pelanggan tidak dikirim ke Gemini.
-- Sumber WhatsApp hanya memakai nomor pelanggan milik toko.
-
-### UI publik
-
-- Judul dan CTA landing disederhanakan.
-- Nama section ditautkan dari navbar.
-- Simulasi menampilkan total Rp35.000.
-- Tombol Ubah dan Simpan contoh ditambahkan.
-- Klaim offline, gratis, dan privasi diperjelas.
-- Jargon teknis pada bagian keamanan dihapus.
-
-## Bukti Test
-
-Test yang lulus:
-
-- Normalisasi angka Indonesia.
-- Normalisasi slang pasar.
-- Parser aturan penjualan.
-- Parser kasbon sebagian.
-- Parser kulakan.
-- Parser pembayaran kasbon.
-- Rentang waktu Jakarta.
-- Corpus minimal 60 ucapan.
-- Index idempotensi unik dalam MongoDB in-memory.
-
-## P0 yang Masih Terbuka
-
-- Uji dua toko secara HTTP belum dijalankan.
-- Migrasi index lama pada database skema lama nyata belum dijalankan.
-- Rollback standalone tidak didukung pada production dan belum diuji pada Mongo standalone nyata.
-
-## P1 yang Masih Terbuka
-
-- Demo tetap berbagi satu toko data; sandbox per sesi belum dibangun.
-- Sinkron offline antar dua tab dan storage penuh belum diuji penuh.
-- Ketepatan mic pada Chrome/Android belum diuji.
-- Semua layar belum diuji end-to-end pada semua viewport.
-
-## Rekomendasi Sebelum Deployment
-
-1. Berikan `MONGODB_URI` lokal uji.
-2. Jalankan 10 permintaan paralel.
-3. Uji stok, kasbon, dan rollback dengan replica set serta standalone.
-4. Uji dua toko untuk semua endpoint.
-5. Jalankan Lighthouse dan audit WCAG.
-6. Mulai mode production hanya dengan `JWT_SECRET` kuat.
+Gunakan hasil ini sebagai bukti pengujian lokal, bukan sertifikasi produksi atau klaim bahwa audit semua kemungkinan selesai. Jangan deploy ke data nyata sebelum operator memverifikasi konfigurasi MongoDB replica set, secret production, backup database, dan hasil uji manusia/perangkat yang masih kosong.

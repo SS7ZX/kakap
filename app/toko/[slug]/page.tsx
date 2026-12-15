@@ -289,7 +289,7 @@ export default function PublicStorefrontPage({
               <button
                 type="button"
                 onClick={handleOrderWhatsApp}
-                className="w-full min-h-[48px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center gap-2"
+                className="w-full min-h-[48px] px-5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-bold flex items-center justify-center gap-2"
               >
                 <ShoppingBag className="w-4 h-4" />
                 <span>

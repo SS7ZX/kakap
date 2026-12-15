@@ -245,7 +245,7 @@ export default function KasbonPage() {
 
                 {customer.balance > 0 && (
                   <div className="flex flex-wrap gap-2">
-                    <a href={buildReminderUrl(customer)} target="_blank" rel="noopener noreferrer" className="min-h-[48px] px-4 rounded-xl bg-emerald-600 text-white text-sm font-bold flex items-center gap-2"><MessageCircle className="w-4 h-4" />Tagih Sopan via WA</a>
+                    <a href={buildReminderUrl(customer)} target="_blank" rel="noopener noreferrer" className="min-h-[48px] px-4 rounded-xl bg-[#0F766E] text-white text-sm font-bold flex items-center gap-2"><MessageCircle className="w-4 h-4" />Tagih Sopan via WA</a>
                     <a href={buildLedgerUrl(customer)} target="_blank" rel="noopener noreferrer" className="min-h-[48px] px-4 rounded-xl border border-slate-300 text-sm font-bold flex items-center gap-2"><FileText className="w-4 h-4" />Kirim Rincian Mutasi</a>
                     <button type="button" onClick={() => { setPayingId(customer._id); setPayAmount(String(customer.balance)); }} className="min-h-[48px] px-4 rounded-xl bg-[#0F2942] text-white text-sm font-bold flex items-center gap-2"><CheckCircle2 className="w-4 h-4" />Catat Bayar</button>
                   </div>

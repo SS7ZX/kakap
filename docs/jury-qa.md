@@ -90,7 +90,7 @@ Pagination dan agregasi diuji dengan fixture in-memory 1.000 produk, 500 pelangg
 
 ## 23. Apakah Kara memenuhi aksesibilitas dan performa lomba?
 
-Axe dan viewport otomatis lulus pada cakupan yang dicatat; Lighthouse landing production mendapat Performance 99, Accessibility 100, Best Practices 100. Lighthouse tersebut hanya landing, dan zoom browser 200% nyata serta semua perangkat belum diuji.
+Axe dan Lighthouse mobile production diuji pada landing, login, kasir, kasbon, katalog, laporan, pengaturan, dan etalase. Skor tiap rute memenuhi ambang 90/95/95; skor kasir terendah adalah 94/100/100. Zoom browser 200% nyata dan perangkat fisik tetap belum diuji.
 
 ## 24. Apakah aplikasi sudah dicoba lima pemilik warung?
 
