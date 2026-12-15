@@ -7,11 +7,29 @@ export interface LedgerTotals {
   paid: number;
 }
 
+export interface LedgerDateRange {
+  start: Date;
+  end: Date;
+}
+
 export async function getLedgerTotals(
-  shopId: mongoose.Types.ObjectId
+  shopId: mongoose.Types.ObjectId,
+  dateRange?: LedgerDateRange
 ): Promise<LedgerTotals> {
   const rows = await LedgerEntry.aggregate<{ _id: "debt" | "payment"; total: number }>([
-    { $match: { shopId } },
+    {
+      $match: {
+        shopId,
+        ...(dateRange
+          ? {
+              createdAt: {
+                $gte: dateRange.start,
+                $lte: dateRange.end,
+              },
+            }
+          : {}),
+      },
+    },
     {
       $lookup: {
         from: Transaction.collection.name,

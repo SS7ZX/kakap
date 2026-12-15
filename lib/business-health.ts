@@ -5,8 +5,7 @@ export interface HealthInput {
   totalReceivable: number;
   lowStockCount: number;
   totalProducts: number;
-  soldProductNames7Days: Set<string>;
-  allProductNames: string[];
+  slowMovingProductNames: string[];
 }
 
 export interface BusinessHealthReport {
@@ -75,9 +74,7 @@ export function evaluateBusinessHealth(input: HealthInput): BusinessHealthReport
   );
   const disciplineScore = Math.round((bookkeepingDisciplinePct / 100) * 15);
 
-  const slowMovingProducts = input.allProductNames.filter(
-    (name) => !input.soldProductNames7Days.has(name)
-  );
+  const slowMovingProducts = input.slowMovingProductNames;
 
   if (slowMovingProducts.length > 0) {
     advice.push(
