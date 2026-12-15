@@ -5,8 +5,10 @@ import { getSession, getOwnerMode } from "@/lib/auth";
 import { Transaction } from "@/models/Transaction";
 import { LedgerEntry } from "@/models/LedgerEntry";
 import { DayClose } from "@/models/DayClose";
+import type { IDayClose } from "@/models/DayClose";
 import { getJakartaDayRange } from "@/lib/date";
 import { sanitizeNoSQL, toObjectId } from "@/lib/security";
+import { calculateCloseAmounts } from "@/lib/close-day";
 
 const CloseDaySchema = z.object({
   dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -29,9 +31,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Data tutup hari tidak valid" }, { status: 400 });
   }
 
+  let range: ReturnType<typeof getJakartaDayRange>;
+  try {
+    range = getJakartaDayRange(parsed.data.dateKey);
+  } catch {
+    return NextResponse.json({ error: "Tanggal tutup hari tidak valid" }, { status: 400 });
+  }
+
   await connectDB();
   const shopId = toObjectId(session.shopId);
-  const range = getJakartaDayRange(parsed.data.dateKey);
   const isSameCloseRequest = (close: {
     openingCash: number;
     closingCash: number;
@@ -40,6 +48,15 @@ export async function POST(req: Request) {
     close.openingCash === parsed.data.openingCash &&
     close.closingCash === parsed.data.closingCash &&
     (close.note || "") === (parsed.data.note || "");
+  const withCashFlowStatus = <
+    T extends { cashOut?: number; cashFlowComplete?: boolean },
+  >(close: T) => ({
+    ...close,
+    cashOut:
+      typeof close.cashOut === "number" ? close.cashOut : null,
+    cashFlowComplete:
+      close.cashFlowComplete === true && typeof close.cashOut === "number",
+  });
 
   const existingClose = await DayClose.findOne({
     shopId,
@@ -52,54 +69,49 @@ export async function POST(req: Request) {
         { status: 409 }
       );
     }
-    return NextResponse.json({ ok: true, close: existingClose, duplicate: true });
+    return NextResponse.json({
+      ok: true,
+      close: withCashFlowStatus(existingClose),
+      duplicate: true,
+    });
   }
 
-  let close;
+  let close: IDayClose | null = null;
   try {
     await runWithOptionalTransaction(async (dbSession) => {
-      const [transactions, ledger] = await Promise.all([
-        Transaction.find({
-          shopId,
-          createdAt: { $gte: range.start, $lte: range.end },
-        })
-          .session(dbSession)
-          .lean(),
-        LedgerEntry.find({
-          shopId,
-          createdAt: { $gte: range.start, $lte: range.end },
-        })
-          .session(dbSession)
-          .lean(),
-      ]);
-
-      const cashIn = transactions
-        .filter((tx) => tx.type === "sale" || tx.type === "sale_credit")
-        .reduce((sum, tx) => sum + tx.paidAmount, 0);
-      const debtNew = transactions
-        .filter(
-          (tx) => tx.type === "sale_credit" && !tx.voidedAt
-        )
-        .reduce((sum, tx) => sum + Math.max(0, tx.total - tx.paidAmount), 0);
-      const debtPaid = ledger
-        .filter((entry) =>
-          entry.type === "payment" &&
-          !(entry.idempotencyKey || "").startsWith("void:")
-        )
-        .reduce((sum, entry) => sum + entry.amount, 0);
-      const expectedCash = parsed.data.openingCash + cashIn + debtPaid;
-      const difference = parsed.data.closingCash - expectedCash;
+      const transactions = await Transaction.find({
+        shopId,
+        createdAt: { $gte: range.start, $lte: range.end },
+      })
+        .session(dbSession)
+        .lean();
+      const voidedTransactions = await Transaction.find({
+        shopId,
+        voidedAt: { $gte: range.start, $lte: range.end },
+      })
+        .session(dbSession)
+        .lean();
+      const ledger = await LedgerEntry.find({
+        shopId,
+        createdAt: { $gte: range.start, $lte: range.end },
+      })
+        .session(dbSession)
+        .lean();
+      const amounts = calculateCloseAmounts({
+        openingCash: parsed.data.openingCash,
+        closingCash: parsed.data.closingCash,
+        transactions,
+        voidedTransactions,
+        ledger,
+      });
 
       const [saved] = await DayClose.create(
         [{
           shopId,
           dateKey: parsed.data.dateKey,
           openingCash: parsed.data.openingCash,
-          cashIn,
-          debtNew,
-          debtPaid,
+          ...amounts,
           closingCash: parsed.data.closingCash,
-          difference,
           note: parsed.data.note,
         }],
         { session: dbSession }
@@ -121,11 +133,21 @@ export async function POST(req: Request) {
             { status: 409 }
           );
         }
-        return NextResponse.json({ ok: true, close: duplicate, duplicate: true });
+        return NextResponse.json({
+          ok: true,
+          close: withCashFlowStatus(duplicate),
+          duplicate: true,
+        });
       }
     }
     throw error;
   }
 
-  return NextResponse.json({ ok: true, close });
+  if (!close) {
+    throw new Error("Tutup hari tidak menghasilkan catatan tersimpan.");
+  }
+  return NextResponse.json({
+    ok: true,
+    close: withCashFlowStatus(close),
+  });
 }

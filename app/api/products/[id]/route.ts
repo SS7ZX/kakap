@@ -41,9 +41,13 @@ export async function PATCH(
   }
 
   await connectDB();
+  const update = {
+    $set: parsed.data,
+    ...(parsed.data.cost !== undefined ? { $inc: { costRevision: 1 } } : {}),
+  };
   const updated = await Product.findOneAndUpdate(
     { _id: toObjectId(id), shopId: toObjectId(session.shopId) },
-    { $set: parsed.data },
+    update,
     { new: true }
   ).lean();
 

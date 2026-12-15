@@ -9,6 +9,7 @@ import { Customer } from "@/models/Customer";
 import { Transaction } from "@/models/Transaction";
 import { LedgerEntry } from "@/models/LedgerEntry";
 import { ensureDebtBalance } from "@/lib/debt-balance";
+import { calculateLineTotal } from "@/lib/money";
 import {
   escapeRegex,
   isValidObjectId,
@@ -96,6 +97,7 @@ export async function POST(req: Request) {
       for (const item of parsed.data.items) {
         let productDoc = null;
         let previousCost: number | undefined;
+        let costRevisionAfter: number | undefined;
 
         if (item.productId && isValidObjectId(item.productId)) {
           const productQuery = Product.findOne({
@@ -122,7 +124,9 @@ export async function POST(req: Request) {
             throw new Error(`Produk "${item.name}" belum ada di katalog dan tidak dapat dijual.`);
           }
           const defaultCost =
-            item.unitCost ?? Math.round(item.unitPrice * 0.7);
+            parsed.data.type === "restock"
+              ? item.unitPrice
+              : item.unitCost ?? Math.round(item.unitPrice * 0.7);
           const created = await Product.create(
             [
               {
@@ -146,6 +150,8 @@ export async function POST(req: Request) {
             productDoc.stock += item.qty;
             if (item.unitPrice > 0) {
               productDoc.cost = item.unitPrice;
+              productDoc.costRevision += 1;
+              costRevisionAfter = productDoc.costRevision;
             }
           } else {
             const stockQuery = Product.findOneAndUpdate(
@@ -181,7 +187,7 @@ export async function POST(req: Request) {
           parsed.data.type === "restock"
             ? item.unitPrice
             : productDoc.price;
-        const lineTotal = item.qty * resolvedUnitPrice;
+        const lineTotal = calculateLineTotal(item.qty, resolvedUnitPrice);
         computedTotal += lineTotal;
 
         processedItems.push({
@@ -191,7 +197,7 @@ export async function POST(req: Request) {
           unitPrice: resolvedUnitPrice,
           unitCost,
           ...(parsed.data.type === "restock"
-            ? { previousCost }
+            ? { previousCost, costRevisionAfter }
             : {}),
         });
       }
@@ -252,7 +258,7 @@ export async function POST(req: Request) {
           ? computedTotal
           : parsed.data.type === "sale_credit"
             ? Math.min(computedTotal, parsed.data.paidAmount ?? 0)
-            : 0;
+            : computedTotal;
 
       if (
         parsed.data.type === "sale_credit" &&

@@ -7,6 +7,7 @@ export interface ITransactionItem {
   unitPrice: number;
   unitCost: number;
   previousCost?: number;
+  costRevisionAfter?: number;
 }
 
 export interface ITransaction extends Document {
@@ -36,6 +37,7 @@ const TransactionItemSchema = new Schema<ITransactionItem>(
     unitPrice: { type: Number, required: true, min: 0 },
     unitCost: { type: Number, required: true, min: 0 },
     previousCost: { type: Number, min: 0 },
+    costRevisionAfter: { type: Number, min: 0 },
   },
   { _id: false }
 );

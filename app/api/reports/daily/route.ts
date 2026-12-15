@@ -8,7 +8,9 @@ import { LedgerEntry } from "@/models/LedgerEntry";
 import { Product } from "@/models/Product";
 import { evaluateBusinessHealth } from "@/lib/business-health";
 import { toObjectId } from "@/lib/security";
-import { getJakartaDayRange } from "@/lib/date";
+import { getJakartaDateKey, getJakartaDayRange } from "@/lib/date";
+import { calculateLineTotal } from "@/lib/money";
+import { getLedgerTotals } from "@/lib/ledger-summary";
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -18,19 +20,24 @@ export async function GET(req: Request) {
 
   const { searchParams } = new URL(req.url);
   const dateParam = searchParams.get("date");
-  const { start: startOfDay, end: endOfDay } =
-    getJakartaDayRange(dateParam || undefined);
+  let dayRange: ReturnType<typeof getJakartaDayRange>;
+  try {
+    dayRange = getJakartaDayRange(dateParam || undefined);
+  } catch {
+    return NextResponse.json({ error: "Tanggal laporan tidak valid" }, { status: 400 });
+  }
+  const { start: startOfDay, end: endOfDay } = dayRange;
 
   const sevenDaysAgo = new Date(startOfDay);
-  sevenDaysAgo.setDate(startOfDay.getDate() - 6);
+  sevenDaysAgo.setUTCDate(startOfDay.getUTCDate() - 6);
 
   const thirtyDaysAgo = new Date(startOfDay);
-  thirtyDaysAgo.setDate(startOfDay.getDate() - 29);
+  thirtyDaysAgo.setUTCDate(startOfDay.getUTCDate() - 29);
 
   await connectDB();
   const shopObjId = toObjectId(session.shopId);
 
-  const [shop, todayTransactions, todayLedger, monthTransactions, monthAllTransactions, allLedger, allProducts] =
+  const [shop, todayTransactions, todayLedger, monthTransactions, monthAllTransactions, allProducts] =
     await Promise.all([
       Shop.findById(shopObjId).lean(),
       Transaction.find({
@@ -55,9 +62,9 @@ export async function GET(req: Request) {
         voidedAt: { $exists: false },
         createdAt: { $gte: thirtyDaysAgo, $lte: endOfDay },
       }).lean(),
-      LedgerEntry.find({ shopId: shopObjId }).lean(),
       Product.find({ shopId: shopObjId }).lean(),
     ]);
+  const ledgerTotals = await getLedgerTotals(shopObjId);
 
   let revenue = 0;
   let grossProfit = 0;
@@ -72,14 +79,16 @@ export async function GET(req: Request) {
       saleCount += 1;
       revenue += tx.total;
       for (const item of tx.items) {
-        grossProfit += (item.unitPrice - item.unitCost) * item.qty;
+        grossProfit +=
+          calculateLineTotal(item.qty, item.unitPrice) -
+          calculateLineTotal(item.qty, item.unitCost);
         const prev = productCounts.get(item.name) || {
           name: item.name,
           qty: 0,
           revenue: 0,
         };
         prev.qty += item.qty;
-        prev.revenue += item.unitPrice * item.qty;
+        prev.revenue += calculateLineTotal(item.qty, item.unitPrice);
         productCounts.set(item.name, prev);
       }
     }
@@ -89,11 +98,25 @@ export async function GET(req: Request) {
     .sort((a, b) => b.qty - a.qty)
     .slice(0, 5);
 
+  const activeCreditTransactionIds = new Set(
+    todayTransactions
+      .filter((tx) => tx.type === "sale_credit")
+      .map((tx) => String(tx._id))
+  );
   const newDebt = todayLedger
-    .filter((l) => l.type === "debt")
+    .filter(
+      (entry) =>
+        entry.type === "debt" &&
+        (!entry.transactionId ||
+          activeCreditTransactionIds.has(String(entry.transactionId)))
+    )
     .reduce((acc, l) => acc + l.amount, 0);
   const paidDebt = todayLedger
-    .filter((l) => l.type === "payment")
+    .filter(
+      (entry) =>
+        entry.type === "payment" &&
+        !entry.idempotencyKey?.startsWith("void:")
+    )
     .reduce((acc, l) => acc + l.amount, 0);
 
   // Agregasi 7 hari & 30 hari
@@ -103,10 +126,14 @@ export async function GET(req: Request) {
   >();
   for (let i = 6; i >= 0; i--) {
     const d = new Date(startOfDay);
-    d.setDate(startOfDay.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
+    d.setUTCDate(startOfDay.getUTCDate() - i);
+    const key = getJakartaDateKey(d);
     trendMap.set(key, {
-      date: d.toLocaleDateString("id-ID", { weekday: "short", day: "numeric" }),
+      date: d.toLocaleDateString("id-ID", {
+        timeZone: "Asia/Jakarta",
+        weekday: "short",
+        day: "numeric",
+      }),
       revenue: 0,
       profit: 0,
     });
@@ -126,14 +153,16 @@ export async function GET(req: Request) {
 
   for (const tx of monthTransactions) {
     const txDate = new Date(tx.createdAt);
-    const key = txDate.toISOString().slice(0, 10);
+    const key = getJakartaDateKey(txDate);
     revenue30Days += tx.total;
     totalDurationMs += tx.durationMs || 4000;
     if (!tx.wasEdited) uneditedCount += 1;
 
     let txProfit = 0;
     for (const item of tx.items) {
-      txProfit += (item.unitPrice - item.unitCost) * item.qty;
+      txProfit +=
+        calculateLineTotal(item.qty, item.unitPrice) -
+        calculateLineTotal(item.qty, item.unitCost);
     }
     grossProfit30Days += txProfit;
 
@@ -163,13 +192,10 @@ export async function GET(req: Request) {
     if (tx.source === "typed") typedTxCount += 1;
   }
 
-  const totalDebtAll = allLedger
-    .filter((l) => l.type === "debt")
-    .reduce((acc, l) => acc + l.amount, 0);
-  const totalPaidAll = allLedger
-    .filter((l) => l.type === "payment")
-    .reduce((acc, l) => acc + l.amount, 0);
-  const totalReceivable = Math.max(0, totalDebtAll - totalPaidAll);
+  const totalReceivable = Math.max(
+    0,
+    ledgerTotals.debt - ledgerTotals.paid
+  );
 
   const lowStockProducts = allProducts
     .filter((p) => p.stock <= p.lowStockThreshold)
@@ -209,6 +235,7 @@ export async function GET(req: Request) {
 
   const ownerMode = await getOwnerMode(session.shopId);
   const baseResponse = {
+    ownerMode,
     shopMeta: {
       name: shop?.name || session.shopName,
       slug: shop?.slug || session.shopSlug,
@@ -249,7 +276,9 @@ export async function GET(req: Request) {
       grossProfit30Days,
       txCount30Days: monthTransactions.length,
       debtRecoveryPct:
-        totalDebtAll > 0 ? Math.round((totalPaidAll / totalDebtAll) * 100) : 100,
+        ledgerTotals.debt > 0
+          ? Math.round((ledgerTotals.paid / ledgerTotals.debt) * 100)
+          : 100,
       avgRecordSeconds,
       zeroEditAccuracyPct,
       voiceTxCount,

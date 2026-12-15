@@ -6,6 +6,7 @@ export interface IProduct extends Document {
   aliases: string[];
   price: number;
   cost: number;
+  costRevision: number;
   stock: number;
   unit: string;
   lowStockThreshold: number;
@@ -19,6 +20,7 @@ const ProductSchema = new Schema<IProduct>({
   aliases: { type: [String], default: [] },
   price: { type: Number, required: true, min: 0 },
   cost: { type: Number, required: true, min: 0 },
+  costRevision: { type: Number, default: 0, min: 0 },
   stock: { type: Number, required: true, default: 0 },
   unit: { type: String, default: "pcs", maxlength: 20 },
   lowStockThreshold: { type: Number, default: 5, min: 0 },

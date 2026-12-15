@@ -5,6 +5,8 @@ export interface IDayClose extends Document {
   dateKey: string;
   openingCash: number;
   cashIn: number;
+  cashOut?: number;
+  cashFlowComplete?: boolean;
   debtNew: number;
   debtPaid: number;
   closingCash: number;
@@ -18,6 +20,8 @@ const DayCloseSchema = new Schema<IDayClose>({
   dateKey: { type: String, required: true },
   openingCash: { type: Number, required: true, min: 0 },
   cashIn: { type: Number, required: true, min: 0 },
+  cashOut: { type: Number, min: 0 },
+  cashFlowComplete: { type: Boolean },
   debtNew: { type: Number, required: true, min: 0 },
   debtPaid: { type: Number, required: true, min: 0 },
   closingCash: { type: Number, required: true, min: 0 },
