@@ -60,6 +60,53 @@ test("production security headers use a restrictive content policy", async ({ pa
   expect(headers["content-security-policy"]).not.toContain("'unsafe-eval'");
 });
 
+test("protected API routes reject a JWT with an invalid signature", async ({ page }) => {
+  await page.goto("/login");
+  await page.context().addCookies([{
+    name: "kara_session",
+    value: "invalid.signature.token",
+    domain: "localhost",
+    path: "/",
+    httpOnly: true,
+    sameSite: "Lax",
+  }]);
+
+  const statuses = await page.evaluate(async () => {
+    const productId = "507f1f77bcf86cd799439011";
+    const customerId = "507f1f77bcf86cd799439012";
+    const transactionId = "507f1f77bcf86cd799439013";
+    const post = (url: string, body: object) =>
+      fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const responses = await Promise.all([
+      fetch("/api/auth/me"),
+      fetch("/api/products"),
+      post("/api/products", { name: "Test", price: 100, cost: 50, stock: 1 }),
+      fetch(`/api/products/${productId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{}" }),
+      fetch(`/api/products/${productId}`, { method: "DELETE" }),
+      fetch("/api/customers"),
+      post("/api/customers", { name: "Test" }),
+      fetch(`/api/customers/${customerId}/ledger`),
+      post("/api/transactions", {}),
+      post(`/api/transactions/${transactionId}/void`, {}),
+      post("/api/debts/payments", {}),
+      fetch("/api/reports/daily"),
+      post("/api/reports/close-day", {}),
+      fetch("/api/shop"),
+      fetch("/api/shop", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{}" }),
+      post("/api/shop/pin", {}),
+      post("/api/auth/owner-mode", {}),
+      post("/api/parse", {}),
+    ]);
+    return responses.map((response) => response.status);
+  });
+  expect(statuses).toHaveLength(18);
+  expect(statuses.every((status) => status === 401)).toBe(true);
+});
+
 test("PWA manifest exposes required app icons and offline shell assets", async ({ page }) => {
   await page.goto("/");
   const appAssets = await page.evaluate(async () => {
