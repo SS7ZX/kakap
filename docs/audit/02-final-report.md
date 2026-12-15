@@ -17,6 +17,7 @@ Hasil verifikasi ulang pada 2026-12-15:
 - Parser aturan 60/60 corpus lulus pada katalog demo.
 - Playwright produksi: 4 test mobile lulus.
 - Lighthouse mobile: Performance 99; Accessibility 98; Best Practices 100.
+- Clone bersih dari Git: `npm ci`, 15 test, TypeScript, dan build lulus.
 
 Tanggal: 2026-12-15
 
