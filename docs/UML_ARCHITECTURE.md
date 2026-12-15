@@ -19,7 +19,7 @@ flowchart LR
     Kasir --> UC5["Antrean Offline"]
     Pemilik --> UC3
     Pemilik --> UC6["Buku Kasbon dan Pengingat WA"]
-    Pemilik --> UC7["Laporan Untung dan Ekspor CSV Harian"]
+    Pemilik --> UC7["Laporan Untung, Cetak Rekap, dan Ekspor CSV Harian"]
     Pemilik --> UC8["Mode PIN Pemilik"]
     Pemilik --> UC9["Etalase QR Publik"]
     Pembeli --> UC10["Pemesanan QR dan WhatsApp"]
