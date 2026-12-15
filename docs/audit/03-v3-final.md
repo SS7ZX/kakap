@@ -29,7 +29,7 @@
 
 - 35 test unit/integrasi lulus pada verifikasi lanjutan.
 - 100 corpus utama lulus; 30 blind uji terpisah menghasilkan 24/30.
-- 13 test Playwright production lulus; termasuk pagination katalog/kasbon, Mode Kasir, dan matriks tanpa overflow.
+- 14 test Playwright production lulus; termasuk axe tanpa temuan pada rute utama/pendaftaran/laporan pemilik, pagination katalog/kasbon, Mode Kasir, dan matriks tanpa overflow.
 - Lighthouse terakhir yang tercatat pada audit V3: Performance 100, Accessibility 98, Best Practices 100. Belum diukur ulang setelah perubahan lanjutan.
 - TypeScript, lint, build, dan npm audit lulus.
 
@@ -51,11 +51,11 @@ Pemeriksaan lanjutan memperbaiki inisialisasi saldo pelanggan lama dari ledger, 
 - `npx tsc --noEmit`, `npm run lint`, dan `npm run build`: lulus.
 - `npm audit`: 0 vulnerability.
 - `npm run evaluate:parser`: 100/100 corpus utama; blind 24/30 (6 mismatch belum dituning).
-- E2E pada production build dan MongoDB in-memory: 13/13 lulus. Termasuk pagination kasbon/katalog, pencarian alias, penyembunyian HPP Mode Kasir, uji 8 rute pada lebar 320–1920 px, laporan kasbon void, detail laporan tertutup di tab lain setelah mode dikunci, uji paralel 20 request untuk sale/restock/payment, serta persaingan pembayaran atas saldo terbatas.
+- E2E pada production build dan MongoDB in-memory: 14/14 lulus. Termasuk axe tanpa temuan pada 8 rute utama plus form daftar dan laporan pemilik, pagination kasbon/katalog, pencarian alias, penyembunyian HPP Mode Kasir, uji 8 rute pada lebar 320–1920 px, laporan kasbon void, detail laporan tertutup di tab lain setelah mode dikunci, uji paralel 20 request untuk sale/restock/payment, serta persaingan pembayaran atas saldo terbatas.
 - Benchmark MongoDB in-memory (bukan Atlas): 500 pelanggan/20.000 mutasi ledger, fetch halaman 25 pelanggan beserta saldo dan 5 mutasi terbaru terukur 399 ms saat test terisolasi (685–746 ms dalam test suite paralel).
 - Fixture 1.000 produk menguji pagination 25/barang, filter stok, pencarian alias, total/low-stock/nilai modal, serta agregasi produk laporan; helper katalog sekitar 10–25 ms pada MongoDB in-memory. Metrik laporan 20.000 transaksi teragregasi sekitar 254–519 ms dalam uji in-memory yang bervariasi bebannya.
 - `git diff --check`: lulus.
-- Aksesibilitas E2E tetap terbatas ke landing dan hanya memeriksa dampak axe serius/kritis. Matriks overflow membuktikan lebar rute, bukan keyboard, zoom 200%, reduced motion, atau layout visual menyeluruh.
+- Axe tidak menemukan pelanggaran pada rute/keadaan yang diuji; keyboard manual, zoom browser 200%, reduced motion, dan pemeriksaan visual penuh belum dilakukan. Matriks overflow hanya membuktikan lebar rute, bukan keseluruhan WCAG.
 
 ### Residual terbuka
 

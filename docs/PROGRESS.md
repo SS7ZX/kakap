@@ -65,7 +65,7 @@ Perubahan dan bukti terbaru pada branch ini:
 | `npm run build` | TERBUKTI — build produksi lulus |
 | `npm audit` | TERBUKTI — 0 vulnerability |
 | `npm run evaluate:parser` | TERBUKTI — corpus utama 100/100; blind 24/30 |
-| `npm run e2e:production` + `npm run e2e` | TERBUKTI — 13/13 browser test lulus terhadap build produksi dan MongoDB in-memory; termasuk kasbon/katalog paginasi, pencarian alias, penyembunyian HPP Mode Kasir, 8 rute pada 320/360/390/768/1280/1920 px tanpa overflow horizontal, lock lintas-tab, laporan kasbon void, serta uji paralel sale/restock/payment |
+| `npm run e2e:production` + `npm run e2e` | TERBUKTI — 14/14 browser test lulus terhadap build produksi dan MongoDB in-memory; termasuk tanpa pelanggaran axe pada 8 rute utama, form daftar, dan laporan pemilik; pagination katalog/kasbon, pencarian alias, penyembunyian HPP Mode Kasir, 8 rute pada 320/360/390/768/1280/1920 px tanpa overflow horizontal, lock lintas-tab, serta uji paralel sale/restock/payment |
 | `git diff --check` | TERBUKTI — tidak ada whitespace error |
 
 ### Koreksi arus kas, void, dan laporan
@@ -93,6 +93,6 @@ Perubahan dan bukti terbaru pada branch ini:
 - Belum diuji terhadap MongoDB non-lokal, migrasi/index pada data lama nyata, dua tenant HTTP terpisah, atau gangguan jaringan/storage penuh.
 - Arus balik void memakai nominal pembayaran yang tercatat; aplikasi tidak dapat membuktikan uang benar-benar dikembalikan secara fisik. Data restock lama tanpa `paidAmount` diperkirakan dari total dan ditandai perlu rekonsiliasi.
 - Untuk penjualan kasbon dengan cicilan sebelumnya, alokasi pembayaran ke transaksi tertentu belum tersedia; void otomatis ditolak dan koreksi perlu rekonsiliasi manual.
-- E2E aksesibilitas axe masih hanya memeriksa landing untuk pelanggaran serius/kritis; seluruh halaman, keyboard/zoom 200%, dan reduced motion belum diuji ulang. Matriks overflow horizontal 320–1920 px kini lulus untuk delapan rute utama, tetapi bukan pengganti pemeriksaan visual penuh.
+- Axe kini tidak menemukan pelanggaran pada delapan rute utama, form daftar, dan laporan pemilik. Keyboard manual, zoom browser 200%, reduced motion, serta audit visual penuh tetap belum diuji.
 - Benchmark HTTP end-to-end/Atlas untuk 1.000 produk dan 20.000 transaksi, Lighthouse terbaru setelah perubahan, perangkat mic di ruang bising, serta uji lima pemilik warung belum dijalankan. Benchmark katalog dan laporan di atas memakai helper langsung pada MongoDB in-memory, bukan Atlas/produksi. Uji ledger 500 pelanggan/20.000 mutasi hanya mencakup endpoint kasbon pada MongoDB in-memory.
 - Gemini hidup tidak diuji; verifikasi parser memakai fallback lokal agar tidak memakai layanan berbayar atau mengirim data uji keluar.
