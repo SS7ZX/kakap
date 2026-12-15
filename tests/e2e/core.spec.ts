@@ -60,6 +60,42 @@ test("production security headers use a restrictive content policy", async ({ pa
   expect(headers["content-security-policy"]).not.toContain("'unsafe-eval'");
 });
 
+test("PWA manifest exposes required app icons and offline shell assets", async ({ page }) => {
+  await page.goto("/");
+  const appAssets = await page.evaluate(async () => {
+    const manifest = await fetch("/manifest.json").then((response) => response.json());
+    const dimensions = await Promise.all(
+      manifest.icons.map((icon: { src: string }) =>
+        new Promise<{ src: string; width: number; height: number }>((resolve, reject) => {
+          const image = new Image();
+          image.onload = () => resolve({
+            src: icon.src,
+            width: image.naturalWidth,
+            height: image.naturalHeight,
+          });
+          image.onerror = () => reject(new Error(`Icon failed to load: ${icon.src}`));
+          image.src = icon.src;
+        })
+      )
+    );
+    await navigator.serviceWorker.ready;
+    const cache = await caches.open("kara-shell-v3");
+    const shellAssets = await Promise.all(
+      ["/", "/manifest.json", ...manifest.icons.map((icon: { src: string }) => icon.src)]
+        .map(async (url) => Boolean(await cache.match(url)))
+    );
+    return { manifest, dimensions, shellAssets };
+  });
+
+  expect(appAssets.manifest.display).toBe("standalone");
+  expect(appAssets.dimensions).toEqual(expect.arrayContaining([
+    { src: "/icon-192.png", width: 192, height: 192 },
+    { src: "/icon-512.png", width: 512, height: 512 },
+    { src: "/icon-maskable-512.png", width: 512, height: 512 },
+  ]));
+  expect(appAssets.shellAssets.every(Boolean)).toBe(true);
+});
+
 test("main application routes have no axe violations", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();

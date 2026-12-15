@@ -1,5 +1,11 @@
-const CACHE_NAME = "kara-shell-v2";
-const SHELL_URLS = ["/", "/manifest.json"];
+const CACHE_NAME = "kara-shell-v3";
+const SHELL_URLS = [
+  "/",
+  "/manifest.json",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/icon-maskable-512.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
