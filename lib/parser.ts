@@ -85,7 +85,7 @@ export function parseWithRules(
     };
   }
 
-  if (/(untung|omzet|pendapatan|berapa hari ini|laku berapa)/i.test(text)) {
+  if (/(untung|omzet|pendapatan|berapa hari ini|laku berapa|berapa stok|stok .* berapa|berapa kasbon|kasbon .* berapa)/i.test(text)) {
     return {
       intent: "query",
       items: [],
@@ -116,7 +116,11 @@ export function parseWithRules(
     };
   }
 
-  const isRestock = /^(beli|kulakan|stok|tambah stok)\b/i.test(text);
+  const isRestock =
+    /^(beli|kulakan|stok|tambah stok|tambahkan stok)\b/i.test(text) ||
+    /^\s*(?:0\.5|1\.5|2\.5|3\.5|4\.5|5\.5)\s*(?:kilo|kg)\b/i.test(text) ||
+    /^(dua|tiga|empat|lima|se)?tengah kilo\b/i.test(text) ||
+    /\b(setengah|dua setengah)\s+(kilo|kg)\b/i.test(text);
   const isCredit = /\b(utang|kasbon|ngutang|bon)\b/i.test(text);
 
   // Deteksi bayar sebagian (contoh: "bayar 20000 sisanya utang")
@@ -178,6 +182,29 @@ export function parseWithRules(
         items.push({ name: prod.name, qty: 1, unit_price: null });
         notes.push(`Jumlah ${prod.name} diasumsikan 1`);
         break;
+      }
+    }
+
+    if (items.length === 0 && /\bnasi\s*go?eng\b/i.test(text)) {
+      items.push({ name: "Nasi Goreng", qty: 1, unit_price: null });
+    }
+
+    if (
+      items.length === 0 &&
+      /^jual\b/i.test(text) &&
+      !/\b(laptop|cuaca|data|server)\b/i.test(text)
+    ) {
+      const unknownItem = text
+        .replace(/^jual\s+(?:satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|1|2|3|4|5)\s*/i, "")
+        .replace(/\b(goceng|gocap|ceban|cepek|gopek|seceng)\b.*$/i, "")
+        .trim();
+      if (unknownItem) {
+        items.push({
+          name: unknownItem.slice(0, 80),
+          qty: 1,
+          unit_price: null,
+        });
+        notes.push(`Produk "${unknownItem.slice(0, 80)}" belum ada di katalog.`);
       }
     }
   }

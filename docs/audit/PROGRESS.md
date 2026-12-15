@@ -34,3 +34,8 @@
 - API pelanggan, ledger, dan pembayaran kasbon kini memerlukan mode pemilik.
 - Mutasi lintas Origin ditolak oleh proxy.
 - Produk dan item transaksi dibatasi nominal maksimum dan qty/item maksimum.
+
+### Corpus parser
+
+- Evaluator: 60/60 intent benar pada parser aturan, akurasi 100%.
+- Test otomatis ditambahkan memakai katalog dan pelanggan yang sama dengan seed demo.

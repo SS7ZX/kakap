@@ -572,7 +572,7 @@ export function VoiceCashier({
               isListening
                 ? "bg-rose-50 text-rose-700 border border-rose-200"
                 : "bg-teal-50 text-[#0D9488] border border-teal-200"
-            }`}>
+            }`} aria-live="polite">
               {isListening
                 ? "Sedang Mendengarkan"
                 : "Tekan Mikrofon untuk Bicara"}
@@ -929,7 +929,7 @@ export function VoiceCashier({
                       />
                       {item.isNewProduct && (
                         <span className="text-[11px] text-amber-700 font-semibold">
-                          + Tambah barang baru ke katalog
+                          Barang belum ada di katalog; pilih barang lain atau tambahkan dari Katalog
                         </span>
                       )}
                     </div>

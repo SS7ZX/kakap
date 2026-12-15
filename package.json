@@ -8,7 +8,8 @@
     "start": "next start",
     "prestart": "tsx scripts/check-production-env.ts",
     "lint": "eslint",
-    "test": "tsx --test tests/**/*.test.ts"
+    "test": "tsx --test tests/**/*.test.ts",
+    "evaluate:parser": "tsx scripts/evaluate-parser.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

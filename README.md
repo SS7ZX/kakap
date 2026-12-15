@@ -89,6 +89,7 @@ npx tsc --noEmit
 npm run lint
 npm run build
 npm audit
+npm run evaluate:parser
 ```
 
 ## Status Offline
