@@ -224,6 +224,12 @@ test("production security headers use a restrictive content policy", async ({ pa
   expect(headers["content-security-policy"]).not.toContain("'unsafe-eval'");
 });
 
+test("health endpoint reports readiness without exposing configuration", async ({ page }) => {
+  const response = await page.request.get("/api/health");
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toEqual({ status: "ok" });
+});
+
 test("protected API routes reject a JWT with an invalid signature", async ({ page }) => {
   await page.goto("/login");
   await page.context().addCookies([{
