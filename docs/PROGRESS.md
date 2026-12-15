@@ -4,7 +4,7 @@ Tanggal: 2026-12-15
 
 ## Basis
 
-- Branch: `audit/full-product-v3`
+- Branch: `audit/catalog-pagination-v4`
 - Commit awal: `72ab8f4`
 - Status awal: working tree bersih
 
@@ -39,7 +39,7 @@ Screenshot V3 disimpan pada docs/audit.
 - 22 test lulus.
 - Corpus 100/100 lulus.
 - 6 Playwright mobile lulus.
-- Lighthouse V3 100/98/100.
+- Lighthouse landing production terbaru: Performance 99, Accessibility 100, Best Practices 100; hasil hanya mewakili landing page.
 - Build/lint/type/audit lulus.
 
 ## Bagian G — Putaran independen
@@ -65,7 +65,8 @@ Perubahan dan bukti terbaru pada branch ini:
 | `npm run build` | TERBUKTI — build produksi lulus |
 | `npm audit` | TERBUKTI — 0 vulnerability |
 | `npm run evaluate:parser` | TERBUKTI — corpus utama 100/100; blind 24/30 |
-| `npm run e2e:production` + `npm run e2e` | TERBUKTI — 14/14 browser test lulus terhadap build produksi dan MongoDB in-memory; termasuk tanpa pelanggaran axe pada 8 rute utama, form daftar, dan laporan pemilik; pagination katalog/kasbon, pencarian alias, penyembunyian HPP Mode Kasir, 8 rute pada 320/360/390/768/1280/1920 px tanpa overflow horizontal, lock lintas-tab, serta uji paralel sale/restock/payment |
+| `npm run e2e:production` + `npm run e2e` | TERBUKTI — 16/16 browser test lulus terhadap build produksi dan MongoDB in-memory. Mencakup tanpa pelanggaran axe pada 8 rute utama, form daftar, laporan pemilik dan dialog PIN; pagination katalog/kasbon, pencarian alias, penyembunyian HPP Mode Kasir, 8 rute pada 320/360/390/640/768/1280/1920 px tanpa overflow horizontal, lock lintas-tab, uji paralel sale/restock/payment, fokus keyboard dialog, Escape, pemulihan fokus, dan reduced motion. |
+| `npx lighthouse http://localhost:3003 --chrome-flags='--headless' --form-factor=mobile --only-categories=performance,accessibility,best-practices` | TERBUKTI — landing production: Performance 99, Accessibility 100, Best Practices 100; memenuhi ambang lomba, tetapi skor ini hanya mengukur landing dan tidak mewakili semua rute/perangkat. |
 | `git diff --check` | TERBUKTI — tidak ada whitespace error |
 
 ### Koreksi arus kas, void, dan laporan
@@ -74,7 +75,7 @@ Perubahan dan bukti terbaru pada branch ini:
 - Regresi E2E membuktikan pagination, saldo, filter, halaman kedua pada UI, dan riwayat ledger; benchmark in-memory 500 pelanggan/20.000 mutasi ledger mengukur fetch 25 pelanggan dalam 399 ms secara terisolasi dan 685–746 ms saat test suite paralel. Ini bukan benchmark Atlas/produksi.
 - Katalog kini mengambil 25 barang per halaman (maksimum API 100), mendukung pencarian nama/alias dengan jeda 250 ms dan filter di database; ringkasan total barang, stok menipis, dan nilai modal dihitung di MongoDB, bukan dari halaman yang sedang tampil.
 - Laporan harian tidak lagi memuat semua dokumen produk ke Node.js: MongoDB menghitung jumlah produk/stok menipis dan memilih barang stok menipis, sementara nama barang lambat diambil maksimal tiga.
-- Uji viewport produksi menemukan dan memperbaiki overflow di headline landing mobile, input kasir berlebar intrinsik, kontrol pagination kasbon, dan navigasi desktop yang muncul terlalu awal pada 768 px. Matriks 8 rute × 6 lebar kini lulus tanpa overflow.
+- Uji viewport produksi menemukan dan memperbaiki overflow di headline landing mobile, input kasir berlebar intrinsik, kontrol pagination kasbon, dan navigasi desktop yang muncul terlalu awal pada 768 px. Matriks 8 rute × 7 lebar (320, 360, 390, 640, 768, 1280, 1920 px) kini lulus tanpa overflow; 640 px adalah proxy reflow, bukan verifikasi browser zoom 200%.
 - Bentuk lama `GET /api/products` tanpa parameter tetap tersedia untuk pemanggil VoiceCashier, sementara katalog memakai endpoint paginated. Dalam Mode Kasir API tidak mengirim HPP/nilai modal dan UI hanya menampilkan data baca.
 - Fixture MongoDB in-memory berisi 1.000 produk membuktikan hasil 25 per halaman, 40 halaman, 100 stok menipis, ringkasan modal Rp450.000, filter stok, serta pencarian alias. Helper memerlukan 10–25 ms dalam beberapa run test; ini bukan benchmark Atlas atau pengukuran HTTP end-to-end.
 - Laporan 20.000 transaksi kini menggunakan agregasi MongoDB; helper metrik memerlukan 255–519 ms pada test in-memory (variasi dipengaruhi beban suite paralel), lalu endpoint hanya mengambil maksimal 10 transaksi terbaru untuk rincian.
@@ -85,6 +86,8 @@ Perubahan dan bukti terbaru pada branch ini:
 - Laporan memakai tanggal Asia/Jakarta untuk bucket tren dan membulatkan nilai per baris sesuai Rupiah integer.
 - Tanggal kalender tidak valid pada endpoint laporan harian dan tutup hari ditolak dengan HTTP 400 (diverifikasi E2E).
 - Kunci Mode Kasir disinkronkan lintas-tab melalui `BroadcastChannel`; tab lain menutup laporan pemilik dan memuat ulang setelah mode dikunci/dibuka. Browser tanpa dukungan channel menampilkan peringatan untuk menutup tab Kara lain.
+- Dialog PIN pemilik mengembalikan fokus ke pemicu, fokus awal ke kolom PIN, menjebak Tab/Shift+Tab di dialog, dan menutup lewat Escape; E2E keyboard dan axe untuk dialog lulus.
+- Grafik laporan dan indikator target kasir meniadakan transisi CSS saat `prefers-reduced-motion: reduce`; E2E memeriksa computed style dan lulus.
 
 ### Belum terbukti / batas yang tersisa
 
@@ -93,6 +96,6 @@ Perubahan dan bukti terbaru pada branch ini:
 - Belum diuji terhadap MongoDB non-lokal, migrasi/index pada data lama nyata, dua tenant HTTP terpisah, atau gangguan jaringan/storage penuh.
 - Arus balik void memakai nominal pembayaran yang tercatat; aplikasi tidak dapat membuktikan uang benar-benar dikembalikan secara fisik. Data restock lama tanpa `paidAmount` diperkirakan dari total dan ditandai perlu rekonsiliasi.
 - Untuk penjualan kasbon dengan cicilan sebelumnya, alokasi pembayaran ke transaksi tertentu belum tersedia; void otomatis ditolak dan koreksi perlu rekonsiliasi manual.
-- Axe kini tidak menemukan pelanggaran pada delapan rute utama, form daftar, dan laporan pemilik. Keyboard manual, zoom browser 200%, reduced motion, serta audit visual penuh tetap belum diuji.
-- Benchmark HTTP end-to-end/Atlas untuk 1.000 produk dan 20.000 transaksi, Lighthouse terbaru setelah perubahan, perangkat mic di ruang bising, serta uji lima pemilik warung belum dijalankan. Benchmark katalog dan laporan di atas memakai helper langsung pada MongoDB in-memory, bukan Atlas/produksi. Uji ledger 500 pelanggan/20.000 mutasi hanya mencakup endpoint kasbon pada MongoDB in-memory.
+- Axe kini tidak menemukan pelanggaran pada delapan rute utama, form daftar, laporan pemilik, dan dialog PIN. Keyboard manual penuh, zoom browser 200% nyata, serta audit visual penuh tetap belum diuji; respons pada lebar 640 px hanya proxy reflow. Reduced motion sudah diuji otomatis pada elemen yang bertransisi.
+- Benchmark HTTP end-to-end/Atlas untuk 1.000 produk dan 20.000 transaksi, Lighthouse rute selain landing, perangkat mic di ruang bising, serta uji lima pemilik warung belum dijalankan. Benchmark katalog dan laporan di atas memakai helper langsung pada MongoDB in-memory, bukan Atlas/produksi. Uji ledger 500 pelanggan/20.000 mutasi hanya mencakup endpoint kasbon pada MongoDB in-memory.
 - Gemini hidup tidak diuji; verifikasi parser memakai fallback lokal agar tidak memakai layanan berbayar atau mengirim data uji keluar.
