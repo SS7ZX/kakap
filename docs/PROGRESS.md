@@ -39,7 +39,7 @@ Screenshot V3 disimpan pada docs/audit.
 - 22 test lulus.
 - Corpus 100/100 lulus.
 - 6 Playwright mobile lulus.
-- Lighthouse landing production terbaru: Performance 100, Accessibility 100, Best Practices 100; hasil hanya mewakili landing page.
+- Lighthouse landing production terbaru: Performance 99, Accessibility 100, Best Practices 100; hasil hanya mewakili landing page.
 - Build/lint/type/audit lulus.
 
 ## Bagian G — Putaran independen
@@ -69,7 +69,7 @@ Perubahan dan bukti terbaru pada branch ini:
 | `npm audit` | TERBUKTI — 0 vulnerability |
 | `npm run evaluate:parser` | TERBUKTI — corpus utama 100/100; blind 24/30 |
 | `npm run e2e:production` + `npm run e2e` | TERBUKTI — 22/22 browser test lulus terhadap build produksi dan MongoDB in-memory. Mencakup ikon/manifest/cache PWA, header CSP production, setup PIN pemilik baru, isolasi dua tenant pada katalog, pelanggan, ledger/pembayaran, transaksi/void, dan laporan; tanpa pelanggaran axe pada 8 rute utama, form daftar, laporan pemilik dan dialog PIN; pagination katalog/kasbon, pencarian alias, penyembunyian HPP Mode Kasir, 8 rute pada 320/360/390/640/768/1280/1920 px tanpa overflow horizontal, lock lintas-tab, uji paralel sale/restock/payment, lockout login/PIN dan `Retry-After`, fokus keyboard dialog, Escape, pemulihan fokus, dan reduced motion. |
-| `npx lighthouse http://localhost:3003 --chrome-flags='--headless' --form-factor=mobile --only-categories=performance,accessibility,best-practices` | TERBUKTI — final build, landing production: Performance 100, Accessibility 100, Best Practices 100; memenuhi ambang lomba, tetapi skor ini hanya mengukur landing dan tidak mewakili semua rute/perangkat. |
+| `npx lighthouse http://localhost:3003 --chrome-flags='--headless' --form-factor=mobile --only-categories=performance,accessibility,best-practices` | TERBUKTI — final PWA build, landing production: Performance 99, Accessibility 100, Best Practices 100; memenuhi ambang lomba, tetapi skor ini hanya mengukur landing dan tidak mewakili semua rute/perangkat. |
 | `git diff --check` | TERBUKTI — tidak ada whitespace error |
 
 ### Koreksi arus kas, void, dan laporan

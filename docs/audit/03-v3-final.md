@@ -30,7 +30,7 @@
 - 35 test unit/integrasi lulus pada verifikasi lanjutan.
 - 100 corpus utama lulus; 30 blind uji terpisah menghasilkan 24/30.
 - Suite Playwright production lulus 22/22, termasuk PWA manifest/ikon/cache shell, security-header CSP production, isolasi tenant, setup PIN pemilik baru, regresi lockout login/PIN, keyboard dialog PIN, axe pada dialog, dan reduced motion.
-- Lighthouse production mobile pada final build landing page: Performance 100, Accessibility 100, Best Practices 100. Rute lainnya belum diukur dengan Lighthouse.
+- Lighthouse production mobile pada final PWA build landing page: Performance 99, Accessibility 100, Best Practices 100. Rute lainnya belum diukur dengan Lighthouse.
 - TypeScript, lint, build, dan npm audit lulus.
 
 ## BELUM DIUJI
@@ -55,7 +55,7 @@ Pemeriksaan lanjutan memperbaiki inisialisasi saldo pelanggan lama dari ledger, 
 - Rate limit login/PIN/demo/pendaftaran/parser memakai bucket MongoDB dengan upsert atomik, unique index dan TTL; 20 operasi konkuren menghasilkan tepat 12 kuota yang diizinkan, dan tes reconnect membuktikan kuota tersimpan di database. Batas: login 15/email per 15 menit plus 300 global per menit; PIN 12/toko per 15 menit; demo 30/menit; pendaftaran 10/email per menit plus 100 global per jam; parser 40/toko per menit. Fixed-window menghitung semua permintaan, termasuk yang sukses; proxy/IP throttling belum tersedia karena header tidak dipercaya.
 - CSP production tidak memakai `unsafe-eval`, mengatur `object-src 'none'`, dan E2E memverifikasi kebijakan serta header keamanan utama.
 - PWA manifest menyajikan PNG 192×192, 512×512, dan maskable 512×512; service worker cache shell hanya berisi halaman publik, manifest, dan ikon. Android nyata belum diuji dan transaksi offline penuh belum dibuktikan.
-- Lighthouse production mobile landing page pada final build: Performance 100, Accessibility 100, Best Practices 100. Ini membuktikan target pada landing saja; belum mewakili semua layar.
+- Lighthouse production mobile landing page pada final PWA build: Performance 99, Accessibility 100, Best Practices 100. Ini membuktikan target pada landing saja; belum mewakili semua layar.
 - Benchmark MongoDB in-memory (bukan Atlas): 500 pelanggan/20.000 mutasi ledger, fetch halaman 25 pelanggan beserta saldo dan 5 mutasi terbaru terukur 399 ms saat test terisolasi (685–746 ms dalam test suite paralel).
 - Fixture 1.000 produk menguji pagination 25/barang, filter stok, pencarian alias, total/low-stock/nilai modal, serta agregasi produk laporan; helper katalog sekitar 10–25 ms pada MongoDB in-memory. Metrik laporan 20.000 transaksi teragregasi sekitar 254–519 ms dalam uji in-memory yang bervariasi bebannya.
 - `git diff --check`: lulus.
