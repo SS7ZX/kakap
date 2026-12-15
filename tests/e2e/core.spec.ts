@@ -912,6 +912,37 @@ test("failed offline payments show the server reason and require confirmation to
   await expect(page.getByRole("button", { name: "Sinkronkan" })).toHaveCount(0);
 });
 
+test("full device storage keeps the cashier draft and explains that it was not saved", async ({ page, context }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+  await page.getByPlaceholder("Atau ketik transaksi di sini...").fill("jual satu nasi goreng");
+  await page.getByRole("button", { name: "Proses" }).click();
+  await expect(page.getByText("Konfirmasi Hasil Tafsir")).toBeVisible();
+
+  await context.setOffline(true);
+  await page.evaluate(() => {
+    const originalSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith("kara_offline_tx_queue_v1_")) {
+        throw new DOMException("Quota exceeded", "QuotaExceededError");
+      }
+      return originalSetItem.call(this, key, value);
+    };
+  });
+  try {
+    await page.getByRole("button", { name: "Simpan Transaksi" }).click();
+    await expect(
+      page.getByText(
+        "Penyimpanan perangkat penuh. Transaksi belum tersimpan; kosongkan ruang lalu coba lagi. Draf tetap tersedia."
+      )
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Simpan Transaksi" })).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
 test("offline reload returns the cached landing page", async ({ page, context }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Bilang saja/ })).toBeVisible();

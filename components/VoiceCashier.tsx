@@ -515,8 +515,14 @@ export function VoiceCashier({
         setTranscript("");
         onTransactionSaved();
       }
-    } catch {
-      setErrorMsg("Terjadi kesalahan jaringan saat menyimpan.");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "QuotaExceededError") {
+        setErrorMsg(
+          "Penyimpanan perangkat penuh. Transaksi belum tersimpan; kosongkan ruang lalu coba lagi. Draf tetap tersedia."
+        );
+      } else {
+        setErrorMsg("Terjadi kesalahan jaringan atau penyimpanan saat menyimpan.");
+      }
     } finally {
       setIsSaving(false);
     }
