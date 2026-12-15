@@ -36,6 +36,13 @@ export interface QueuedPaymentPayload {
 
 const PAYMENT_QUEUE_KEY = "kara_offline_payment_queue_v1";
 
+export class OfflineQueueError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "OfflineQueueError";
+  }
+}
+
 export interface OfflineQueueFailure {
   type: "transaction" | "payment";
   idempotencyKey: string;
@@ -56,18 +63,118 @@ async function getSyncError(response: Response): Promise<string> {
   return `Server menolak sinkronisasi (HTTP ${response.status}).`;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || typeof value === "string";
+}
+
+function isQueuedTransaction(
+  value: unknown,
+  shopId: string
+): value is QueuedTransactionPayload {
+  if (!isRecord(value) || value.shopId !== shopId || !Array.isArray(value.items)) {
+    return false;
+  }
+  return (
+    ["sale", "sale_credit", "restock"].includes(String(value.type)) &&
+    value.items.length > 0 &&
+    value.items.every((item) =>
+      isRecord(item) &&
+      (item.productId === null || typeof item.productId === "string") &&
+      typeof item.name === "string" &&
+      typeof item.qty === "number" &&
+      Number.isFinite(item.qty) &&
+      item.qty > 0 &&
+      Number.isInteger(item.qty * 100) &&
+      typeof item.unitPrice === "number" &&
+      Number.isSafeInteger(item.unitPrice) &&
+      item.unitPrice >= 0 &&
+      typeof item.unitCost === "number" &&
+      Number.isSafeInteger(item.unitCost) &&
+      item.unitCost >= 0
+    ) &&
+    (value.customerId === null || typeof value.customerId === "string") &&
+    (value.customerName === null || typeof value.customerName === "string") &&
+    Number.isSafeInteger(value.paidAmount) &&
+    Number(value.paidAmount) >= 0 &&
+    (value.source === "voice" || value.source === "typed") &&
+    typeof value.rawTranscript === "string" &&
+    (value.parserSource === "gemini" || value.parserSource === "rule_fallback") &&
+    typeof value.wasEdited === "boolean" &&
+    Number.isSafeInteger(value.durationMs) &&
+    Number(value.durationMs) >= 0 &&
+    typeof value.idempotencyKey === "string" &&
+    value.idempotencyKey.length > 0 &&
+    typeof value.queuedAt === "string" &&
+    !Number.isNaN(Date.parse(value.queuedAt)) &&
+    isOptionalString(value.syncError)
+  );
+}
+
+function isQueuedPayment(
+  value: unknown,
+  shopId: string
+): value is QueuedPaymentPayload {
+  return (
+    isRecord(value) &&
+    value.shopId === shopId &&
+    (value.customerId === undefined || typeof value.customerId === "string") &&
+    (value.customerName === undefined || typeof value.customerName === "string") &&
+    Number.isSafeInteger(value.amount) &&
+    Number(value.amount) > 0 &&
+    isOptionalString(value.note) &&
+    typeof value.idempotencyKey === "string" &&
+    value.idempotencyKey.length > 0 &&
+    typeof value.queuedAt === "string" &&
+    !Number.isNaN(Date.parse(value.queuedAt)) &&
+    isOptionalString(value.syncError)
+  );
+}
+
+function readQueue<T>(
+  shopId: string,
+  key: string,
+  isQueueItem: (value: unknown, shopId: string) => value is T
+): T[] {
+  let raw: string | null;
+  try {
+    raw = window.localStorage.getItem(`${key}_${shopId}`);
+  } catch {
+    throw new OfflineQueueError(
+      "Penyimpanan antrean offline tidak dapat dibaca. Data transaksi belum berubah."
+    );
+  }
+  if (raw === null) return [];
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new OfflineQueueError(
+      "Data antrean offline tidak valid. Data asli tetap tersimpan; jangan hapus penyimpanan browser."
+    );
+  }
+  if (!Array.isArray(parsed) || !parsed.every((item) => isQueueItem(item, shopId))) {
+    throw new OfflineQueueError(
+      "Data antrean offline tidak valid atau berasal dari toko lain. Data asli tetap tersimpan; jangan hapus penyimpanan browser."
+    );
+  }
+  return parsed;
+}
+
 export function getOfflinePaymentQueue(shopId: string): QueuedPaymentPayload[] {
   if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(`${PAYMENT_QUEUE_KEY}_${shopId}`);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
+  return readQueue(shopId, PAYMENT_QUEUE_KEY, isQueuedPayment);
 }
 
 export function enqueueOfflinePayment(item: QueuedPaymentPayload): void {
   if (typeof window === "undefined") return;
+  if (!isQueuedPayment(item, item.shopId)) {
+    throw new OfflineQueueError("Data pembayaran offline tidak valid; pembayaran belum disimpan.");
+  }
   const current = getOfflinePaymentQueue(item.shopId);
   current.push(item);
   window.localStorage.setItem(
@@ -163,16 +270,14 @@ export function getOfflineQueue(): QueuedTransactionPayload[] {
 
 export function getOfflineQueueForShop(shopId: string): QueuedTransactionPayload[] {
   if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(`${QUEUE_KEY}_${shopId}`);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
+  return readQueue(shopId, QUEUE_KEY, isQueuedTransaction);
 }
 
 export function enqueueOfflineTransaction(item: QueuedTransactionPayload): void {
   if (typeof window === "undefined") return;
+  if (!isQueuedTransaction(item, item.shopId)) {
+    throw new OfflineQueueError("Data transaksi offline tidak valid; transaksi belum disimpan.");
+  }
   const current = getOfflineQueueForShop(item.shopId);
   current.push(item);
   window.localStorage.setItem(`${QUEUE_KEY}_${item.shopId}`, JSON.stringify(current));

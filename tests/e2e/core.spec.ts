@@ -1018,6 +1018,41 @@ test("failed offline payments show the server reason and require confirmation to
   await expect(page.getByRole("button", { name: "Sinkronkan" })).toHaveCount(0);
 });
 
+test("corrupt offline storage is reported and retained without discarding the cashier draft", async ({ page, context }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const shopId = await page.evaluate(async () => {
+    const response = await fetch("/api/auth/me");
+    const data = await response.json();
+    return data.session.shopId as string;
+  });
+  const queueKey = `kara_offline_tx_queue_v1_${shopId}`;
+  await page.evaluate(
+    ({ queueKey }) => localStorage.setItem(queueKey, "{broken"),
+    { queueKey }
+  );
+  await page.reload();
+  await expect(
+    page.getByText(/Data antrean offline tidak valid\. Data asli tetap tersimpan/)
+  ).toBeVisible();
+  expect(await page.evaluate((key) => localStorage.getItem(key), queueKey)).toBe("{broken");
+
+  await page.getByPlaceholder("Atau ketik transaksi di sini...").fill("jual satu nasi goreng");
+  await page.getByRole("button", { name: "Proses" }).click();
+  await expect(page.getByText("Konfirmasi Hasil Tafsir")).toBeVisible();
+  await context.setOffline(true);
+  try {
+    await page.getByRole("button", { name: "Simpan Transaksi" }).click();
+    await expect(page.getByText(/Draf tetap tersedia; transaksi belum tersimpan/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Simpan Transaksi" })).toBeVisible();
+    expect(await page.evaluate((key) => localStorage.getItem(key), queueKey)).toBe("{broken");
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
 test("full device storage keeps the cashier draft and explains that it was not saved", async ({ page, context }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();

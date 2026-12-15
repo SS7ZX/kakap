@@ -25,6 +25,7 @@ import {
   getOfflinePaymentQueue,
   getOfflineQueueFailures,
   removeFailedOfflineQueueItem,
+  OfflineQueueError,
   type OfflineQueueFailure,
 } from "@/lib/offline-queue";
 import { DigitalReceiptModal, ReceiptData } from "./DigitalReceiptModal";
@@ -94,16 +95,28 @@ export function VoiceCashier({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [offlineCount, setOfflineCount] = useState(0);
   const [offlineFailures, setOfflineFailures] = useState<OfflineQueueFailure[]>([]);
+  const [offlineQueueError, setOfflineQueueError] = useState<string | null>(null);
   const [inputSource, setInputSource] = useState<"voice" | "typed">("typed");
   const [audioBars, setAudioBars] = useState<number[]>([3, 3, 3, 3, 3, 3, 3]);
   const [showDemoGuide, setShowDemoGuide] = useState(isDemo);
 
   const refreshOfflineQueue = useCallback(() => {
-    setOfflineCount(
-      getOfflineQueueForShop(shopId).length +
-      getOfflinePaymentQueue(shopId).length
-    );
-    setOfflineFailures(getOfflineQueueFailures(shopId));
+    try {
+      setOfflineCount(
+        getOfflineQueueForShop(shopId).length +
+        getOfflinePaymentQueue(shopId).length
+      );
+      setOfflineFailures(getOfflineQueueFailures(shopId));
+      setOfflineQueueError(null);
+    } catch (error) {
+      setOfflineCount(0);
+      setOfflineFailures([]);
+      setOfflineQueueError(
+        error instanceof OfflineQueueError
+          ? error.message
+          : "Antrean offline tidak dapat dibaca. Data di perangkat tidak diubah."
+      );
+    }
   }, [shopId]);
 
   const [draft, setDraft] = useState<ParseResponse | null>(null);
@@ -130,14 +143,25 @@ export function VoiceCashier({
   useEffect(() => {
     refreshOfflineQueue();
     const syncNow = async () => {
-      const synced = await flushOfflineQueue(shopId);
-      const paymentsSynced = await flushOfflinePayments(shopId);
-      refreshOfflineQueue();
-      if (synced > 0 || paymentsSynced > 0) {
-        setSuccessMsg(
-          `${synced + paymentsSynced} item offline berhasil disinkronkan ke server.`
+      try {
+        getOfflineQueueForShop(shopId);
+        getOfflinePaymentQueue(shopId);
+        const synced = await flushOfflineQueue(shopId);
+        const paymentsSynced = await flushOfflinePayments(shopId);
+        refreshOfflineQueue();
+        if (synced > 0 || paymentsSynced > 0) {
+          setSuccessMsg(
+            `${synced + paymentsSynced} item offline berhasil disinkronkan ke server.`
+          );
+          onTransactionSaved();
+        }
+      } catch (error) {
+        refreshOfflineQueue();
+        setOfflineQueueError(
+          error instanceof Error
+            ? error.message
+            : "Sinkronisasi gagal. Data antrean offline tetap tersimpan."
         );
-        onTransactionSaved();
       }
     };
     window.addEventListener("online", syncNow);
@@ -520,6 +544,9 @@ export function VoiceCashier({
         setErrorMsg(
           "Penyimpanan perangkat penuh. Catatan belum tersimpan; kosongkan ruang lalu coba lagi. Draf tetap tersedia."
         );
+      } else if (error instanceof OfflineQueueError) {
+        setErrorMsg(`${error.message} Draf tetap tersedia; transaksi belum tersimpan.`);
+        refreshOfflineQueue();
       } else {
         setErrorMsg("Terjadi kesalahan jaringan atau penyimpanan saat menyimpan.");
       }
@@ -531,6 +558,15 @@ export function VoiceCashier({
   return (
     <div className="space-y-4">
       <DigitalReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
+
+      {offlineQueueError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+        >
+          {offlineQueueError}
+        </div>
+      )}
 
       {isDemo && showDemoGuide && (
         <div className="bg-white border border-[#0D9488] rounded-2xl p-4 space-y-3">
@@ -567,14 +603,25 @@ export function VoiceCashier({
             <button
               type="button"
               onClick={async () => {
-                const synced = await flushOfflineQueue(shopId);
-                const paymentsSynced = await flushOfflinePayments(shopId);
-                refreshOfflineQueue();
-                if (synced > 0 || paymentsSynced > 0) {
-                  setSuccessMsg(
-                    `${synced + paymentsSynced} item offline berhasil disinkronkan ke server.`
+                try {
+                  getOfflineQueueForShop(shopId);
+                  getOfflinePaymentQueue(shopId);
+                  const synced = await flushOfflineQueue(shopId);
+                  const paymentsSynced = await flushOfflinePayments(shopId);
+                  refreshOfflineQueue();
+                  if (synced > 0 || paymentsSynced > 0) {
+                    setSuccessMsg(
+                      `${synced + paymentsSynced} item offline berhasil disinkronkan ke server.`
+                    );
+                    onTransactionSaved();
+                  }
+                } catch (error) {
+                  refreshOfflineQueue();
+                  setOfflineQueueError(
+                    error instanceof Error
+                      ? error.message
+                      : "Sinkronisasi gagal. Data antrean offline tetap tersimpan."
                   );
-                  onTransactionSaved();
                 }
               }}
               className="min-h-[48px] rounded-lg bg-amber-700 px-3 py-2 text-xs font-bold text-white"
