@@ -267,9 +267,13 @@ test("tenant-owned API resources cannot be accessed across shops", async ({ brow
       });
       const transactionBody = await transactionResponse.json();
       if (!transactionResponse.ok) return { setupStatus: transactionResponse.status };
+      const shopResponse = await fetch("/api/shop");
+      const shopBody = await shopResponse.json();
 
       return {
         setupStatus: 200,
+        shopId: shopBody.shop._id,
+        shopName: shopBody.shop.name,
         productId: productBody.product._id,
         productName: productBody.product.name,
         customerId: customerBody.customer._id,
@@ -308,7 +312,7 @@ test("tenant-owned API resources cannot be accessed across shops", async ({ brow
     if (pinSetup !== 200) return;
 
     const attempts = await tenantB.evaluate(async (foreign) => {
-      const [productsResponse, customersResponse, reportResponse, patchResponse, deleteResponse, ledgerResponse, paymentResponse, voidResponse, saleResponse] =
+      const [productsResponse, customersResponse, reportResponse, patchResponse, deleteResponse, ledgerResponse, paymentResponse, voidResponse, saleResponse, shopResponse, shopPatchResponse, closeDayResponse, parseResponse] =
         await Promise.all([
           fetch("/api/products"),
           fetch("/api/customers?search=" + encodeURIComponent(foreign.customerName)),
@@ -350,7 +354,39 @@ test("tenant-owned API resources cannot be accessed across shops", async ({ brow
               parserSource: "rule_fallback",
             }),
           }),
+          fetch("/api/shop"),
+          fetch("/api/shop", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: "Tenant B Own Shop",
+              shopId: foreign.shopId,
+            }),
+          }),
+          fetch("/api/reports/close-day", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              dateKey: new Intl.DateTimeFormat("en-CA", {
+                timeZone: "Asia/Jakarta",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+              }).format(new Date()),
+              openingCash: 0,
+              closingCash: 0,
+            }),
+          }),
+          fetch("/api/parse", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ transcript: `jual 1 ${foreign.productName}` }),
+          }),
         ]);
+      const shop = await shopResponse.json();
+      const shopPatch = await shopPatchResponse.json();
+      const closeDay = await closeDayResponse.json();
+      const parsed = await parseResponse.json();
       return {
         products: await productsResponse.json(),
         customers: await customersResponse.json(),
@@ -361,6 +397,13 @@ test("tenant-owned API resources cannot be accessed across shops", async ({ brow
         paymentStatus: paymentResponse.status,
         voidStatus: voidResponse.status,
         saleStatus: saleResponse.status,
+        shop,
+        shopPatchStatus: shopPatchResponse.status,
+        shopPatch,
+        closeDayStatus: closeDayResponse.status,
+        closeDay,
+        parseStatus: parseResponse.status,
+        parsed,
       };
     }, tenantAData);
 
@@ -370,6 +413,18 @@ test("tenant-owned API resources cannot be accessed across shops", async ({ brow
     expect(attempts.paymentStatus).toBe(404);
     expect(attempts.voidStatus).toBe(404);
     expect(attempts.saleStatus).toBe(400);
+    expect(attempts.shop.shop._id).not.toBe(tenantAData.shopId);
+    expect(attempts.shop.shop.name).not.toBe(tenantAData.shopName);
+    expect(attempts.shopPatchStatus).toBe(200);
+    expect(attempts.shopPatch.shop._id).toBe(attempts.shop.shop._id);
+    expect(attempts.closeDayStatus).toBe(200);
+    expect(attempts.closeDay.close.cashIn).toBe(0);
+    expect(attempts.closeDay.close.debtNew).toBe(0);
+    expect(attempts.closeDay.close.debtPaid).toBe(0);
+    expect(attempts.parseStatus).toBe(200);
+    expect(attempts.parsed.items.every(
+      (item: { productId: string | null }) => item.productId !== tenantAData.productId
+    )).toBe(true);
     expect(attempts.products.products.some(
       (product: { _id: string }) => product._id === tenantAData.productId
     )).toBe(false);
@@ -380,12 +435,14 @@ test("tenant-owned API resources cannot be accessed across shops", async ({ brow
     expect(attempts.report.recentTransactions).toHaveLength(0);
 
     const tenantAState = await tenantA.evaluate(async (foreign) => {
-      const [productsResponse, customersResponse] = await Promise.all([
+      const [productsResponse, customersResponse, shopResponse] = await Promise.all([
         fetch("/api/products"),
         fetch("/api/customers?search=" + encodeURIComponent(foreign.customerName)),
+        fetch("/api/shop"),
       ]);
       const products = await productsResponse.json();
       const customers = await customersResponse.json();
+      const shop = await shopResponse.json();
       return {
         product: products.products.find(
           (item: { _id: string }) => item._id === foreign.productId
@@ -393,10 +450,12 @@ test("tenant-owned API resources cannot be accessed across shops", async ({ brow
         customer: customers.customers.find(
           (item: { _id: string }) => item._id === foreign.customerId
         ),
+        shop: shop.shop,
       };
     }, tenantAData);
     expect(tenantAState.product.stock).toBe(9);
     expect(tenantAState.customer.balance).toBe(400);
+    expect(tenantAState.shop.name).toBe(tenantAData.shopName);
   } finally {
     await tenantAContext.close();
     await tenantBContext.close();
