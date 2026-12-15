@@ -358,6 +358,62 @@ test("tenant-owned API resources cannot be accessed across shops", async ({ brow
     expect(pinSetup).toBe(200);
     if (pinSetup !== 200) return;
 
+    const tenantBWriteResults = await tenantB.evaluate(async (foreign) => {
+      const shopResponse = await fetch("/api/shop");
+      const ownShop = await shopResponse.json();
+      const productResponse = await fetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shopId: foreign.shopId,
+          name: `Cross Tenant Product ${foreign.suffix}`,
+          price: 600,
+          cost: 300,
+          stock: 2,
+          unit: "pcs",
+        }),
+      });
+      const productBody = await productResponse.json();
+      const customerResponse = await fetch("/api/customers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shopId: foreign.shopId,
+          name: `Cross Tenant Customer ${foreign.suffix}`,
+        }),
+      });
+      const customerBody = await customerResponse.json();
+      const pinResponse = await fetch("/api/shop/pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "verify",
+          pin: "5678",
+          shopId: foreign.shopId,
+        }),
+      });
+      const pinBody = await pinResponse.json();
+      return {
+        ownShopId: ownShop.shop._id,
+        productStatus: productResponse.status,
+        productId: productBody.product?._id,
+        productShopId: productBody.product?.shopId,
+        customerStatus: customerResponse.status,
+        customerId: customerBody.customer?._id,
+        customerShopId: customerBody.customer?.shopId,
+        pinStatus: pinResponse.status,
+        pinValid: pinBody.valid,
+        customerName: `Cross Tenant Customer ${foreign.suffix}`,
+      };
+    }, { shopId: tenantAData.shopId, suffix });
+    expect(tenantBWriteResults.productStatus).toBe(201);
+    expect(tenantBWriteResults.customerStatus).toBe(201);
+    expect(tenantBWriteResults.productShopId).toBe(tenantBWriteResults.ownShopId);
+    expect(tenantBWriteResults.customerShopId).toBe(tenantBWriteResults.ownShopId);
+    expect(tenantBWriteResults.ownShopId).not.toBe(tenantAData.shopId);
+    expect(tenantBWriteResults.pinStatus).toBe(200);
+    expect(tenantBWriteResults.pinValid).toBe(true);
+
     const attempts = await tenantB.evaluate(async (foreign) => {
       const [productsResponse, customersResponse, reportResponse, patchResponse, deleteResponse, ledgerResponse, paymentResponse, voidResponse, saleResponse, shopResponse, shopPatchResponse, closeDayResponse, parseResponse] =
         await Promise.all([
@@ -482,26 +538,41 @@ test("tenant-owned API resources cannot be accessed across shops", async ({ brow
     expect(attempts.report.recentTransactions).toHaveLength(0);
 
     const tenantAState = await tenantA.evaluate(async (foreign) => {
-      const [productsResponse, customersResponse, shopResponse] = await Promise.all([
+      const [productsResponse, customersResponse, foreignCustomerResponse, shopResponse] = await Promise.all([
         fetch("/api/products"),
         fetch("/api/customers?search=" + encodeURIComponent(foreign.customerName)),
+        fetch("/api/customers?search=" + encodeURIComponent(foreign.newCustomerName)),
         fetch("/api/shop"),
       ]);
       const products = await productsResponse.json();
       const customers = await customersResponse.json();
+      const foreignCustomers = await foreignCustomerResponse.json();
       const shop = await shopResponse.json();
       return {
         product: products.products.find(
           (item: { _id: string }) => item._id === foreign.productId
         ),
+        foreignProduct: products.products.find(
+          (item: { _id: string }) => item._id === foreign.newProductId
+        ),
         customer: customers.customers.find(
           (item: { _id: string }) => item._id === foreign.customerId
         ),
+        foreignCustomer: foreignCustomers.customers.find(
+          (item: { _id: string }) => item._id === foreign.newCustomerId
+        ),
         shop: shop.shop,
       };
-    }, tenantAData);
+    }, {
+      ...tenantAData,
+      newProductId: tenantBWriteResults.productId,
+      newCustomerId: tenantBWriteResults.customerId,
+      newCustomerName: tenantBWriteResults.customerName,
+    });
     expect(tenantAState.product.stock).toBe(9);
     expect(tenantAState.customer.balance).toBe(400);
+    expect(tenantAState.foreignProduct).toBeUndefined();
+    expect(tenantAState.foreignCustomer).toBeUndefined();
     expect(tenantAState.shop.name).toBe(tenantAData.shopName);
   } finally {
     await tenantAContext.close();
