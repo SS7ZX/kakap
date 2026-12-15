@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   enqueueOfflineTransaction,
+  flushOfflinePayments,
+  flushOfflineQueue,
   getOfflinePaymentQueue,
   getOfflineQueueForShop,
   type QueuedTransactionPayload,
@@ -80,4 +82,93 @@ test("payment queue rejects non-array and cross-shop records", () => {
     );
     assert.throws(() => getOfflinePaymentQueue("shop-a"), /antrean offline/i);
   });
+});
+
+test("queue flush retains transactions and payments added while requests are in flight", async () => {
+  const entries = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => entries.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      entries.set(key, value);
+    },
+  };
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const originalFetch = globalThis.fetch;
+  const shopId = "shop-a";
+  const transactionKey = `kara_offline_tx_queue_v1_${shopId}`;
+  const paymentKey = `kara_offline_payment_queue_v1_${shopId}`;
+  const transaction = (idempotencyKey: string): QueuedTransactionPayload => ({
+    shopId,
+    type: "sale",
+    items: [{
+      productId: "product-1",
+      name: "Nasi Goreng",
+      qty: 1,
+      unitPrice: 500,
+      unitCost: 200,
+    }],
+    customerId: null,
+    customerName: null,
+    paidAmount: 500,
+    source: "typed",
+    rawTranscript: "jual nasi goreng",
+    parserSource: "rule_fallback",
+    wasEdited: false,
+    durationMs: 1500,
+    idempotencyKey,
+    queuedAt: new Date().toISOString(),
+  });
+  const payment = (idempotencyKey: string) => ({
+    shopId,
+    customerName: "Budi",
+    amount: 100,
+    idempotencyKey,
+    queuedAt: new Date().toISOString(),
+  });
+  const originalTransaction = transaction("transaction-original");
+  const addedTransaction = transaction("transaction-added-during-flush");
+  const originalPayment = payment("payment-original");
+  const addedPayment = payment("payment-added-during-flush");
+  storage.setItem(transactionKey, JSON.stringify([originalTransaction]));
+  storage.setItem(paymentKey, JSON.stringify([originalPayment]));
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { localStorage: storage },
+  });
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { onLine: true },
+  });
+  globalThis.fetch = async (input) => {
+    const key = String(input).includes("/api/transactions") ? transactionKey : paymentKey;
+    const added = key === transactionKey ? addedTransaction : addedPayment;
+    storage.setItem(
+      key,
+      JSON.stringify([...JSON.parse(storage.getItem(key) || "[]"), added])
+    );
+    return Response.json({ ok: true });
+  };
+
+  try {
+    await Promise.all([
+      flushOfflineQueue(shopId),
+      flushOfflinePayments(shopId),
+    ]);
+
+    assert.deepEqual(getOfflineQueueForShop(shopId), [addedTransaction]);
+    assert.deepEqual(getOfflinePaymentQueue(shopId), [addedPayment]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalWindow) {
+      Object.defineProperty(globalThis, "window", originalWindow);
+    } else {
+      Reflect.deleteProperty(globalThis, "window");
+    }
+    if (originalNavigator) {
+      Object.defineProperty(globalThis, "navigator", originalNavigator);
+    } else {
+      Reflect.deleteProperty(globalThis, "navigator");
+    }
+  }
 });

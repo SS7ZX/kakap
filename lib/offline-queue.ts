@@ -256,9 +256,12 @@ export async function flushOfflinePayments(shopId: string): Promise<number> {
       });
     }
   }
-  window.localStorage.setItem(
-    `${PAYMENT_QUEUE_KEY}_${shopId}`,
-    JSON.stringify(remaining)
+  persistQueueAfterFlush(
+    shopId,
+    PAYMENT_QUEUE_KEY,
+    queue,
+    remaining,
+    getOfflinePaymentQueue
   );
   return synced;
 }
@@ -271,6 +274,26 @@ export function getOfflineQueue(): QueuedTransactionPayload[] {
 export function getOfflineQueueForShop(shopId: string): QueuedTransactionPayload[] {
   if (typeof window === "undefined") return [];
   return readQueue(shopId, QUEUE_KEY, isQueuedTransaction);
+}
+
+function persistQueueAfterFlush<T extends { idempotencyKey: string }>(
+  shopId: string,
+  key: string,
+  snapshot: T[],
+  remaining: T[],
+  readLatest: (shopId: string) => T[]
+): void {
+  const snapshotByKey = new Map(snapshot.map((item) => [item.idempotencyKey, item]));
+  const remainingByKey = new Map(remaining.map((item) => [item.idempotencyKey, item]));
+  const latest = readLatest(shopId);
+  const merged = latest.flatMap((item) => {
+    const original = snapshotByKey.get(item.idempotencyKey);
+    if (!original) return [item];
+    const failed = remainingByKey.get(item.idempotencyKey);
+    if (!failed) return [];
+    return [JSON.stringify(item) === JSON.stringify(original) ? failed : item];
+  });
+  window.localStorage.setItem(`${key}_${shopId}`, JSON.stringify(merged));
 }
 
 export function enqueueOfflineTransaction(item: QueuedTransactionPayload): void {
@@ -311,6 +334,12 @@ export async function flushOfflineQueue(shopId: string): Promise<number> {
     }
   }
 
-  window.localStorage.setItem(`${QUEUE_KEY}_${shopId}`, JSON.stringify(remaining));
+  persistQueueAfterFlush(
+    shopId,
+    QUEUE_KEY,
+    queue,
+    remaining,
+    getOfflineQueueForShop
+  );
   return syncedCount;
 }
