@@ -38,6 +38,19 @@ export async function connectDB(): Promise<typeof mongoose> {
 export async function runWithOptionalTransaction<T>(
   work: (session: mongoose.ClientSession | null) => Promise<T>
 ): Promise<T> {
+  if (process.env.NODE_ENV === "production") {
+    const session = await mongoose.startSession();
+    try {
+      let result: T;
+      await session.withTransaction(async () => {
+        result = await work(session);
+      });
+      return result!;
+    } finally {
+      await session.endSession();
+    }
+  }
+
   const session = await mongoose.startSession();
   try {
     let result: T;

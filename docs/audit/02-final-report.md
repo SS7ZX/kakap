@@ -1,5 +1,20 @@
 # Laporan Akhir Audit Kara
 
+## Pembaruan Verifikasi Ulang V2
+
+Hasil verifikasi ulang pada 2026-12-15:
+
+- 13 test unit/integrasi lulus.
+- 20 permintaan identik paralel menghasilkan satu transaksi pada database in-memory.
+- Replica-set in-memory membuktikan rollback stok dan ledger.
+- Dua ledger kasbon tanpa kunci idempoten lulus pada toko yang sama.
+- Login/register/demo tidak lagi membuka mode pemilik otomatis.
+- Build produksi uji mulai di port 3002.
+- Service worker aktif dan reload `/` lulus saat offline pada Chromium.
+- `npm start` menolak konfigurasi production tanpa `MONGODB_URI` dan `JWT_SECRET`.
+- 360 px dan 390 px lulus pemeriksaan tanpa overflow.
+- 768 px, 1280 px, dan 1920 px lulus pemeriksaan tanpa overflow.
+
 Tanggal: 2026-12-15
 
 Branch: `upgrade/full-audit`

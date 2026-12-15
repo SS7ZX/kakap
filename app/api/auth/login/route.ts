@@ -5,7 +5,7 @@ import { z } from "zod";
 import { connectDB } from "@/lib/db";
 import { User } from "@/models/User";
 import { Shop } from "@/models/Shop";
-import { setSessionCookie, setOwnerModeCookie } from "@/lib/auth";
+import { setSessionCookie } from "@/lib/auth";
 import { sanitizeNoSQL } from "@/lib/security";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -67,7 +67,6 @@ export async function POST(req: Request) {
       shopSlug: shop.slug || "warung-bu-sari",
       isDemo: shop.isDemo,
     });
-    await setOwnerModeCookie(String(shop._id));
 
     return NextResponse.json({ ok: true, shopName: shop.name });
   } catch {

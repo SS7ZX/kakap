@@ -222,6 +222,10 @@ export default function PengaturanPage() {
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
+    if ("serviceWorker" in navigator) {
+      const registration = await navigator.serviceWorker.ready;
+      registration.active?.postMessage({ type: "KARA_CLEAR_USER_CACHE" });
+    }
     router.push("/");
   };
 

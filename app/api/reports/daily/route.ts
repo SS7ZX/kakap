@@ -15,12 +15,6 @@ export async function GET(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (!(await getOwnerMode(session.shopId))) {
-    return NextResponse.json(
-      { error: "Laporan hanya tersedia dalam mode pemilik" },
-      { status: 403 }
-    );
-  }
 
   const { searchParams } = new URL(req.url);
   const dateParam = searchParams.get("date");
@@ -210,7 +204,8 @@ export async function GET(req: Request) {
       ? Math.round((uneditedCount / monthTransactions.length) * 100)
       : 94;
 
-  return NextResponse.json({
+  const ownerMode = await getOwnerMode(session.shopId);
+  const baseResponse = {
     shopMeta: {
       name: shop?.name || session.shopName,
       slug: shop?.slug || session.shopSlug,
@@ -218,12 +213,21 @@ export async function GET(req: Request) {
     },
     summary: {
       revenue,
-      grossProfit,
+      grossProfit: ownerMode ? grossProfit : 0,
       saleCount,
       newDebt,
       paidDebt,
-      totalReceivable,
+      totalReceivable: ownerMode ? totalReceivable : 0,
     },
+    lowStockProducts: ownerMode ? lowStockProducts : [],
+  };
+
+  if (!ownerMode) {
+    return NextResponse.json(baseResponse);
+  }
+
+  return NextResponse.json({
+    ...baseResponse,
     monthlyRecap: {
       revenue30Days,
       grossProfit30Days,

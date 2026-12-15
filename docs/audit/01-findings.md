@@ -2,6 +2,18 @@
 
 Dokumen ini berisi temuan yang akan dibuktikan atau dibantah dari kode dan hasil eksekusi.
 
+## Status Fase A — Bukti Terkini
+
+| ID | Temuan | Severity | Status | Bukti |
+|---|---|---|---|---|
+| A1 | Sparse ledger index membentur dua entri tanpa idempotencyKey | P0 | TERBUKTI lalu DIPERBAIKI | Test ledger lulus setelah partial index |
+| A2 | Patch model/route tidak tersimpan | P1 | GAGAL | Isi Transaction, LedgerEntry, dan route produk terbukti ada |
+| A3 | Index lama unik global | P0 | BELUM DIUJI PADA DATABASE SKEMA LAMA | Skrip migrasi dry-run/aplikasi ditambahkan |
+| A4 | Secret atau author rusak di riwayat | P0/P2 | TERBUKTI AMAN untuk pola yang dipindai | Hanya `.env.example` pernah ter-track |
+| A5 | Login mengaktifkan mode pemilik | P1 | TERBUKTI lalu DIPERBAIKI | Test owner mode lulus |
+| A6 | Service worker dan reload offline | P1 | TERBUKTI | Build port 3002, cache v2, offline reload `/` lulus |
+| A7 | Secret/DB fallback | P0 | TERBUKTI | `npm start` gagal dengan pesan env belum lengkap |
+
 ## Klaim Publik vs Bukti
 
 | Klaim | Bukti kode | Status |

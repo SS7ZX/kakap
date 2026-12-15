@@ -25,7 +25,10 @@ const LedgerEntrySchema = new Schema<ILedgerEntry>({
 LedgerEntrySchema.index({ shopId: 1, customerId: 1, createdAt: -1 });
 LedgerEntrySchema.index(
   { shopId: 1, idempotencyKey: 1 },
-  { unique: true, sparse: true }
+  {
+    unique: true,
+    partialFilterExpression: { idempotencyKey: { $type: "string" } },
+  }
 );
 
 export const LedgerEntry: Model<ILedgerEntry> =
