@@ -182,5 +182,13 @@
     "amount": null,
     "paidAmount": null,
     "customer": null
+  },
+  {
+    "utterance": "goceng nasi goreng 2",
+    "intent": "sale",
+    "items": [{ "name": "Nasi Goreng", "qty": 2 }],
+    "amount": null,
+    "paidAmount": null,
+    "customer": null
   }
 ]
