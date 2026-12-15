@@ -1,7 +1,7 @@
 // app/api/customers/[id]/ledger/route.ts
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { getSession, getOwnerMode } from "@/lib/auth";
 import { Customer } from "@/models/Customer";
 import { LedgerEntry } from "@/models/LedgerEntry";
 import { isValidObjectId, toObjectId } from "@/lib/security";
@@ -13,6 +13,9 @@ export async function GET(
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!(await getOwnerMode(session.shopId))) {
+    return NextResponse.json({ error: "Aktifkan mode pemilik terlebih dahulu" }, { status: 403 });
   }
 
   const { id } = await context.params;

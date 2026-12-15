@@ -22,6 +22,8 @@ export interface ITransaction extends Document {
   wasEdited: boolean;
   durationMs: number;
   idempotencyKey: string;
+  voidedAt?: Date;
+  voidReason?: string;
   createdAt: Date;
 }
 
@@ -58,6 +60,8 @@ const TransactionSchema = new Schema<ITransaction>({
   wasEdited: { type: Boolean, default: false },
   durationMs: { type: Number, default: 4200, min: 0 },
   idempotencyKey: { type: String, required: true },
+  voidedAt: { type: Date },
+  voidReason: { type: String, maxlength: 200 },
   createdAt: { type: Date, default: Date.now },
 });
 

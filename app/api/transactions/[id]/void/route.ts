@@ -1,0 +1,90 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { connectDB, runWithOptionalTransaction } from "@/lib/db";
+import { getSession, getOwnerMode } from "@/lib/auth";
+import { Transaction } from "@/models/Transaction";
+import { LedgerEntry } from "@/models/LedgerEntry";
+import { Product } from "@/models/Product";
+import { isValidObjectId, sanitizeNoSQL, toObjectId } from "@/lib/security";
+
+const VoidSchema = z.object({
+  reason: z.string().trim().min(1).max(200),
+});
+
+export async function POST(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: "Sesi tidak sah" }, { status: 401 });
+  }
+  if (!(await getOwnerMode(session.shopId))) {
+    return NextResponse.json({ error: "Aktifkan mode pemilik terlebih dahulu" }, { status: 403 });
+  }
+
+  const { id } = await context.params;
+  if (!isValidObjectId(id)) {
+    return NextResponse.json({ error: "Transaksi tidak ditemukan" }, { status: 404 });
+  }
+
+  const parsed = VoidSchema.safeParse(sanitizeNoSQL(await req.json()));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Alasan koreksi wajib diisi" }, { status: 400 });
+  }
+
+  await connectDB();
+  const shopId = toObjectId(session.shopId);
+  const txId = toObjectId(id);
+
+  await runWithOptionalTransaction(async (dbSession) => {
+    const txQuery = Transaction.findOne({
+      _id: txId,
+      shopId,
+      voidedAt: { $exists: false },
+    });
+    const tx = await (dbSession ? txQuery.session(dbSession) : txQuery);
+    if (!tx) {
+      throw new Error("Transaksi tidak ditemukan atau sudah dikoreksi.");
+    }
+
+    for (const item of tx.items) {
+      if (!item.productId) continue;
+      const productQuery = Product.findOne({
+        _id: item.productId,
+        shopId,
+      });
+      const product = await (dbSession
+        ? productQuery.session(dbSession)
+        : productQuery);
+      if (!product) continue;
+      if (tx.type === "restock") {
+        product.stock = Math.max(0, product.stock - item.qty);
+      } else {
+        product.stock += item.qty;
+      }
+      await product.save(dbSession ? { session: dbSession } : undefined);
+    }
+
+    if (tx.type === "sale_credit" && tx.customerId) {
+      await LedgerEntry.create(
+        [{
+          shopId,
+          customerId: tx.customerId,
+          type: "payment",
+          amount: tx.total - tx.paidAmount,
+          transactionId: tx._id,
+          note: `Pembatalan transaksi: ${parsed.data.reason}`,
+          idempotencyKey: `void:${tx.idempotencyKey}`,
+        }],
+        dbSession ? { session: dbSession } : undefined
+      );
+    }
+
+    tx.voidedAt = new Date();
+    tx.voidReason = parsed.data.reason;
+    await tx.save(dbSession ? { session: dbSession } : undefined);
+  });
+
+  return NextResponse.json({ ok: true });
+}

@@ -27,6 +27,7 @@ const SaveTransactionSchema = z.object({
         unitCost: z.number().finite().nonnegative().max(100000000).optional(),
       })
     )
+    .max(100)
     .min(1, "Minimal 1 barang dalam transaksi"),
   customerId: z.string().nullable().optional(),
   customerName: z.string().max(80).nullable().optional(),
@@ -139,14 +140,18 @@ export async function POST(req: Request) {
           parsed.data.type === "restock"
             ? item.unitPrice
             : productDoc.cost;
-        const lineTotal = item.qty * item.unitPrice;
+        const resolvedUnitPrice =
+          parsed.data.type === "restock"
+            ? item.unitPrice
+            : productDoc.price;
+        const lineTotal = item.qty * resolvedUnitPrice;
         computedTotal += lineTotal;
 
         processedItems.push({
           productId: productDoc._id,
           name: productDoc.name,
           qty: item.qty,
-          unitPrice: item.unitPrice,
+          unitPrice: resolvedUnitPrice,
           unitCost,
         });
       }

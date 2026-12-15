@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getSession } from "@/lib/auth";
+import { getSession, getOwnerMode } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import { sanitizeNoSQL, toObjectId } from "@/lib/security";
 import { Customer } from "@/models/Customer";
@@ -16,6 +16,9 @@ export async function GET() {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Sesi tidak sah" }, { status: 401 });
+  }
+  if (!(await getOwnerMode(session.shopId))) {
+    return NextResponse.json({ error: "Aktifkan mode pemilik terlebih dahulu" }, { status: 403 });
   }
 
   await connectDB();
@@ -53,6 +56,9 @@ export async function POST(req: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Sesi tidak sah" }, { status: 401 });
+  }
+  if (!(await getOwnerMode(session.shopId))) {
+    return NextResponse.json({ error: "Aktifkan mode pemilik terlebih dahulu" }, { status: 403 });
   }
 
   const body = sanitizeNoSQL(await req.json());

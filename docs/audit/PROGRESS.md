@@ -27,3 +27,10 @@
 - Menjalankan screenshot 390, 768, 1280, dan 1920.
 - Menyelesaikan matrix API IDOR.
 - Menjalankan E2E yang bergantung pada database demo.
+
+### Fase C/D lanjutan
+
+- Void/pembatalan transaksi ditambahkan sebagai entry pembalik.
+- API pelanggan, ledger, dan pembayaran kasbon kini memerlukan mode pemilik.
+- Mutasi lintas Origin ditolak oleh proxy.
+- Produk dan item transaksi dibatasi nominal maksimum dan qty/item maksimum.

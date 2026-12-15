@@ -9,9 +9,9 @@ import { isValidObjectId, sanitizeNoSQL, toObjectId } from "@/lib/security";
 const UpdateProductSchema = z.object({
   name: z.string().min(1).max(80).optional(),
   aliases: z.array(z.string().max(50)).optional(),
-  price: z.number().nonnegative().optional(),
-  cost: z.number().nonnegative().optional(),
-  stock: z.number().optional(),
+  price: z.number().finite().nonnegative().max(100000000).optional(),
+  cost: z.number().finite().nonnegative().max(100000000).optional(),
+  stock: z.number().finite().nonnegative().max(100000000).optional(),
   unit: z.string().max(20).optional(),
   lowStockThreshold: z.number().nonnegative().optional(),
   isPublic: z.boolean().optional(),

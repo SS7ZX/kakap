@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { connectDB, runWithOptionalTransaction } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { getSession, getOwnerMode } from "@/lib/auth";
 import { Customer } from "@/models/Customer";
 import type { ICustomer } from "@/models/Customer";
 import { LedgerEntry } from "@/models/LedgerEntry";
@@ -24,6 +24,9 @@ export async function POST(req: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!(await getOwnerMode(session.shopId))) {
+    return NextResponse.json({ error: "Aktifkan mode pemilik terlebih dahulu" }, { status: 403 });
   }
 
   const body = sanitizeNoSQL(await req.json());

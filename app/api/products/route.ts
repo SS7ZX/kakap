@@ -9,9 +9,9 @@ import { sanitizeNoSQL, toObjectId } from "@/lib/security";
 const CreateProductSchema = z.object({
   name: z.string().min(1).max(80),
   aliases: z.array(z.string().max(50)).default([]),
-  price: z.number().nonnegative(),
-  cost: z.number().nonnegative().default(0),
-  stock: z.number().default(0),
+  price: z.number().finite().nonnegative().max(100000000),
+  cost: z.number().finite().nonnegative().max(100000000).default(0),
+  stock: z.number().finite().nonnegative().max(100000000).default(0),
   unit: z.string().max(20).default("pcs"),
   lowStockThreshold: z.number().nonnegative().default(5),
   isPublic: z.boolean().default(true),
