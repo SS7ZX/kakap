@@ -48,6 +48,18 @@ test("landing accessibility has no serious axe violations", async ({ page }) => 
   expect(serious).toEqual([]);
 });
 
+test("production security headers use a restrictive content policy", async ({ page }) => {
+  const response = await page.goto("/");
+  if (!response) throw new Error("Landing page did not return an HTTP response.");
+  const headers = response.headers();
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  expect(headers["x-frame-options"]).toBe("DENY");
+  expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+  expect(headers["content-security-policy"]).toContain("object-src 'none'");
+  expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+  expect(headers["content-security-policy"]).not.toContain("'unsafe-eval'");
+});
+
 test("main application routes have no axe violations", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
