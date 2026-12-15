@@ -192,6 +192,93 @@ test("kasbon customer list paginates and preserves aggregated balances", async (
   await expect(page.getByRole("heading", { name: "QA Page 00" })).toHaveCount(0);
 });
 
+test("catalog pagination searches aliases and hides owner data in cashier mode", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const suffix = Date.now();
+  const result = await page.evaluate(async (uniqueSuffix) => {
+    const owner = await fetch("/api/shop/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "verify", pin: "1234" }),
+    });
+    if (!owner.ok) return { status: owner.status };
+
+    for (const index of [1, 2]) {
+      const response = await fetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: `QA Katalog ${uniqueSuffix} ${index}`,
+          aliases: [`alias-katalog-${uniqueSuffix}-${index}`],
+          price: 1000,
+          cost: 400,
+          stock: 5,
+          unit: "pcs",
+          lowStockThreshold: 2,
+          isPublic: true,
+        }),
+      });
+      if (!response.ok) return { status: response.status };
+    }
+
+    const query = new URLSearchParams({
+      page: "1",
+      pageSize: "1",
+      search: `alias-katalog-${uniqueSuffix}`,
+    });
+    const first = await fetch(`/api/products?${query}`);
+    const firstBody = await first.json();
+    const second = await fetch(`/api/products?${new URLSearchParams({
+      ...Object.fromEntries(query),
+      page: "2",
+    })}`);
+    const secondBody = await second.json();
+    const legacy = await fetch("/api/products");
+    const legacyBody = await legacy.json();
+    const locked = await fetch("/api/auth/owner-mode", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "lock" }),
+    });
+    const cashierPage = await fetch(`/api/products?${query}`);
+    const cashierBody = await cashierPage.json();
+    return {
+      status: first.status,
+      firstBody,
+      secondStatus: second.status,
+      secondBody,
+      legacyIsArray: Array.isArray(legacyBody.products),
+      lockedStatus: locked.status,
+      cashierBody,
+    };
+  }, suffix);
+
+  expect(result.status).toBe(200);
+  expect(result.firstBody.total).toBe(2);
+  expect(result.firstBody.products).toHaveLength(1);
+  expect(result.firstBody.products[0].cost).toBe(400);
+  expect(result.secondStatus).toBe(200);
+  expect(result.secondBody.products).toHaveLength(1);
+  expect(result.secondBody.totalPages).toBe(2);
+  expect(result.legacyIsArray).toBe(true);
+  expect(result.lockedStatus).toBe(200);
+  expect(result.cashierBody.inventoryValue).toBeNull();
+  expect(result.cashierBody.products[0]).not.toHaveProperty("cost");
+
+  await page.goto("/katalog");
+  await page.evaluate(() => {
+    sessionStorage.setItem("kara_staff_mode_locked", "1");
+    window.dispatchEvent(new CustomEvent("kara-lock-changed"));
+  });
+  await expect(page.getByText("Mode Kasir Aktif")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ubah" }).first()).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Etalase", exact: true })).toHaveCount(0);
+  await expect(page.getByText(/Modal Rp/)).toHaveCount(0);
+});
+
 test("owner lock hides report details in other tabs", async ({ page, context }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { connectDB } from "@/lib/db";
 import { getSession, getOwnerMode } from "@/lib/auth";
 import { Product } from "@/models/Product";
+import { getProductList } from "@/lib/product-list";
 import { sanitizeNoSQL, toObjectId } from "@/lib/security";
 
 const CreateProductSchema = z.object({
@@ -17,13 +18,45 @@ const CreateProductSchema = z.object({
   isPublic: z.boolean().default(true),
 });
 
-export async function GET() {
+export async function GET(req: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   await connectDB();
   const ownerMode = await getOwnerMode(session.shopId);
+  const { searchParams } = new URL(req.url);
+  if (searchParams.has("page") || searchParams.has("pageSize")) {
+    const pageValue = Number(searchParams.get("page") ?? 1);
+    const pageSizeValue = Number(searchParams.get("pageSize") ?? 25);
+    if (
+      !Number.isInteger(pageValue) ||
+      pageValue < 1 ||
+      pageValue > 100_000 ||
+      !Number.isInteger(pageSizeValue) ||
+      pageSizeValue < 1 ||
+      pageSizeValue > 100
+    ) {
+      return NextResponse.json({ error: "Parameter halaman tidak valid" }, { status: 400 });
+    }
+
+    const filterValue = searchParams.get("filter");
+    const filter = filterValue === "low" || filterValue === "public"
+      ? filterValue
+      : "all";
+    const result = await getProductList(
+      toObjectId(session.shopId),
+      {
+        page: pageValue,
+        pageSize: pageSizeValue,
+        search: (searchParams.get("search") ?? "").trim().slice(0, 80),
+        filter,
+      },
+      ownerMode
+    );
+    return NextResponse.json(result);
+  }
+
   const products = ownerMode
     ? await Product.find({ shopId: toObjectId(session.shopId) })
         .sort({ name: 1 })
