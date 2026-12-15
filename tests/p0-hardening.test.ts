@@ -22,8 +22,11 @@ test("production transaction helper rejects non-atomic standalone fallback", () 
   assert.doesNotMatch(source, /standaloneError[\s\S]*work\(null\)/);
 });
 
-test("public demo reset is disabled unless explicitly enabled", () => {
+test("demo reset replaces only the isolated demo shop after owner authorization", () => {
   const source = read("app/api/demo/reset/route.ts");
-  assert.match(source, /DEMO_RESET_ENABLED/);
-  assert.match(source, /status:\s*403/);
+  assert.match(source, /session\.demoInstanceId/);
+  assert.match(source, /getOwnerMode/);
+  assert.match(source, /createDemoShopSession/);
+  assert.match(source, /removeDemoShopSession/);
+  assert.doesNotMatch(source, /seedDemoShop/);
 });

@@ -21,6 +21,7 @@ export interface SessionPayload {
   shopName: string;
   shopSlug: string;
   isDemo: boolean;
+  demoInstanceId?: string;
 }
 
 export async function signSessionToken(payload: SessionPayload): Promise<string> {
@@ -58,6 +59,8 @@ export async function getSession(): Promise<SessionPayload | null> {
     const secretKey = getSecretKey();
     const { payload } = await jwtVerify(token, secretKey);
     if (!payload.shopId || !payload.userId) return null;
+    const isDemo = Boolean(payload.isDemo);
+    if (isDemo && typeof payload.demoInstanceId !== "string") return null;
 
     return {
       userId: String(payload.userId),
@@ -65,7 +68,8 @@ export async function getSession(): Promise<SessionPayload | null> {
       email: String(payload.email || ""),
       shopName: String(payload.shopName || "Warung Kara"),
       shopSlug: String(payload.shopSlug || "warung-bu-sari"),
-      isDemo: Boolean(payload.isDemo),
+      isDemo,
+      ...(isDemo ? { demoInstanceId: String(payload.demoInstanceId) } : {}),
     };
   } catch {
     return null;

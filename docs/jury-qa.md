@@ -34,7 +34,7 @@ Input menggunakan angka JavaScript dan disimpan sebagai Number di MongoDB. Proye
 
 ## Bisakah mode kasir mengubah pengaturan dengan API langsung?
 
-API sensitif seperti katalog, laporan, shop, pin set, dan reset demo memeriksa cookie mode pemilik selain cookie sesi. Hasil ini perlu diuji ulang dengan browser dan dua toko untuk bukti end-to-end.
+API sensitif seperti katalog, laporan, shop, PIN, dan reset demo memeriksa cookie mode pemilik selain cookie sesi. Reset demo hanya mengganti tenant terisolasi milik sesi tersebut; E2E dua browser memverifikasi perubahan stok dan reset tidak menyeberang tenant.
 
 ## Apa yang masih perlu diselesaikan?
 

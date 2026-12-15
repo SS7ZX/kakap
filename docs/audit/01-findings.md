@@ -135,5 +135,7 @@ Dokumen ini berisi temuan yang akan dibuktikan atau dibantah dari kode dan hasil
 - Cara reproduksi: reset demo sambil sesi demo lain aktif.
 - Hipotesis: semua pengguna demo berbagi satu toko dan satu data.
 - Dampak: satu pengunjung dapat menghapus atau mengubah data pengunjung lain.
-- Status: **TERBUKTI SECARA KODE**
+- Status: **DITANGANI DAN DIVERIFIKASI**
 - Severity: P1
+- Perbaikan: setiap login demo membuat tenant terpisah; token sesi lama tanpa identitas instance ditolak. Reset membuat tenant pengganti untuk pemilik sesi, bukan mereset template bersama.
+- Bukti: E2E `public demo sessions have isolated shop data` mengubah stok pada satu browser, memverifikasi browser kedua tidak berubah, lalu mereset sesi pertama tanpa mengubah tenant kedua.

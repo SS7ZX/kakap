@@ -5,7 +5,7 @@
 | V3-01 | Restock harus mode pemilik | P0 | TERBUKTI | API memeriksa owner mode; test P0 lulus |
 | V3-02 | Report tidak menghitung void | P0 | TERBUKTI | Transaction queries memakai voidedAt false; test lulus |
 | V3-03 | Fallback standalone | P0 | TERBUKTI | Helper tidak memakai work(null); build production dan test lulus |
-| V3-04 | Reset demo publik | P0 | TERBUKTI | Default 403; reset hanya dengan DEMO_RESET_ENABLED=true |
+| V3-04 | Isolasi dan reset demo publik | P0 | TERUJI | Setiap sesi mendapat tenant tersendiri; reset hanya mengganti tenant sesi yang terotorisasi; E2E dua browser lulus |
 | V3-05 | Pembayaran kasbon butuh idempotencyKey | P0 | TERBUKTI | Zod mewajibkan key; voice dan kasbon memakai key |
 | V3-06 | Korupsi stock bersamaan | P0 | TERBUKTI | Sale memakai filter stock >= qty dan $inc |
 | V3-07 | Void atomik | P0 | TERBUKTI | findOneAndUpdate mengklaim void sebelum reversal |

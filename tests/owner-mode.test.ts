@@ -22,3 +22,11 @@ test("owner mode is activated only after successful PIN verification", () => {
   assert.match(pinRoute, /if \(valid\)/);
   assert.match(pinRoute, /setOwnerModeCookie/);
 });
+
+test("legacy shared demo sessions without an isolated instance claim are rejected", () => {
+  const auth = read("lib/auth.ts");
+  assert.match(
+    auth,
+    /if \(isDemo && typeof payload\.demoInstanceId !== "string"\) return null/
+  );
+});

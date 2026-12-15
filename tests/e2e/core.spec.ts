@@ -39,6 +39,170 @@ test("partial credit and store owner PIN gate", async ({ page }) => {
   await expect(page.getByText("Rp 15.000").last()).toBeVisible();
 });
 
+test("public demo sessions have isolated shop data", async ({ browser }) => {
+  const firstContext = await browser.newContext({
+    baseURL: "http://localhost:3003",
+  });
+  const secondContext = await browser.newContext({
+    baseURL: "http://localhost:3003",
+  });
+  try {
+    const firstPage = await firstContext.newPage();
+    const secondPage = await secondContext.newPage();
+    await firstPage.goto("/login");
+    const sharedDemoLoginStatus = await firstPage.evaluate(async () => {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: "demo@kara.id",
+          password: "DemoKara2027!",
+        }),
+      });
+      return response.status;
+    });
+    expect(sharedDemoLoginStatus).toBe(403);
+
+    for (const page of [firstPage, secondPage]) {
+      await page.goto("/login");
+      await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+      await expect(page).toHaveURL(/\/kasir$/);
+    }
+
+    const firstBefore = await firstPage.evaluate(async () => {
+      const sessionResponse = await fetch("/api/auth/me");
+      const sessionData = await sessionResponse.json();
+      const productsResponse = await fetch("/api/products");
+      const productsData = await productsResponse.json();
+      return {
+        shopId: sessionData.session.shopId as string,
+        product: productsData.products.find(
+          (item: { name: string }) => item.name === "Nasi Goreng"
+        ),
+      };
+    });
+    const secondBefore = await secondPage.evaluate(async () => {
+      const sessionResponse = await fetch("/api/auth/me");
+      const sessionData = await sessionResponse.json();
+      const productsResponse = await fetch("/api/products");
+      const productsData = await productsResponse.json();
+      return {
+        shopId: sessionData.session.shopId as string,
+        product: productsData.products.find(
+          (item: { name: string }) => item.name === "Nasi Goreng"
+        ),
+      };
+    });
+    expect(firstBefore.shopId).not.toBe(secondBefore.shopId);
+    expect(firstBefore.product).toBeTruthy();
+    expect(secondBefore.product).toBeTruthy();
+    const clonedDebt = await secondPage.evaluate(async () => {
+      const ownerResponse = await fetch("/api/shop/pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "verify", pin: "1234" }),
+      });
+      if (!ownerResponse.ok) return { status: ownerResponse.status };
+      const customerResponse = await fetch(
+        `/api/customers?${new URLSearchParams({ search: "Pak Budi", pageSize: "1" })}`
+      );
+      const customers = await customerResponse.json();
+      const customer = customers.customers[0];
+      if (!customer) return { status: 404 };
+      const ledgerResponse = await fetch(
+        `/api/customers/${customer._id}/ledger?pageSize=10`
+      );
+      const ledger = await ledgerResponse.json();
+      return {
+        status: ledgerResponse.status,
+        balance: ledger.balance as number,
+        entryCount: ledger.total as number,
+        hasLinkedDebtTransaction: Boolean(
+          ledger.entries.find(
+            (entry: { type: string }) => entry.type === "debt"
+          )?.transactionId
+        ),
+      };
+    });
+    expect(clonedDebt.status).toBe(200);
+    expect(clonedDebt.balance).toBe(30000);
+    expect(clonedDebt.entryCount).toBe(2);
+    expect(clonedDebt.hasLinkedDebtTransaction).toBe(true);
+
+    const saleStatus = await firstPage.evaluate(async (product) => {
+      const response = await fetch("/api/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "sale",
+          items: [{
+            productId: product._id,
+            name: product.name,
+            qty: 1,
+            unitPrice: product.price,
+          }],
+          paidAmount: product.price,
+          idempotencyKey: `isolated-demo-${Date.now()}`,
+          source: "typed",
+          parserSource: "rule_fallback",
+        }),
+      });
+      return response.status;
+    }, firstBefore.product);
+    expect(saleStatus).toBe(200);
+
+    const stocksAfter = await Promise.all([
+      firstPage.evaluate(async () => {
+        const response = await fetch("/api/products");
+        const data = await response.json();
+        return data.products.find(
+          (item: { name: string }) => item.name === "Nasi Goreng"
+        ).stock as number;
+      }),
+      secondPage.evaluate(async () => {
+        const response = await fetch("/api/products");
+        const data = await response.json();
+        return data.products.find(
+          (item: { name: string }) => item.name === "Nasi Goreng"
+        ).stock as number;
+      }),
+    ]);
+    expect(stocksAfter[0]).toBe(firstBefore.product.stock - 1);
+    expect(stocksAfter[1]).toBe(secondBefore.product.stock);
+
+    const resetStatus = await firstPage.evaluate(async () => {
+      const ownerResponse = await fetch("/api/shop/pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "verify", pin: "1234" }),
+      });
+      if (!ownerResponse.ok) return ownerResponse.status;
+      const response = await fetch("/api/demo/reset", { method: "POST" });
+      return response.status;
+    });
+    expect(resetStatus).toBe(200);
+    const resetSession = await firstPage.evaluate(async () => {
+      const sessionResponse = await fetch("/api/auth/me");
+      const sessionData = await sessionResponse.json();
+      const shopResponse = await fetch("/api/shop");
+      const productsResponse = await fetch("/api/products");
+      const productsData = await productsResponse.json();
+      return {
+        shopId: sessionData.session.shopId as string,
+        shopStatus: shopResponse.status,
+        stock: productsData.products.find(
+          (item: { name: string }) => item.name === "Nasi Goreng"
+        ).stock as number,
+      };
+    });
+    expect(resetSession.shopId).not.toBe(firstBefore.shopId);
+    expect(resetSession.shopStatus).toBe(200);
+    expect(resetSession.stock).toBe(secondBefore.product.stock);
+  } finally {
+    await Promise.all([firstContext.close(), secondContext.close()]);
+  }
+});
+
 test("landing accessibility has no serious axe violations", async ({ page }) => {
   await page.goto("/");
   const results = await new AxeBuilder({ page }).analyze();

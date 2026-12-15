@@ -7,6 +7,8 @@ import { Product } from "@/models/Product";
 import { Customer } from "@/models/Customer";
 import { Transaction } from "@/models/Transaction";
 import { LedgerEntry } from "@/models/LedgerEntry";
+import { DayClose } from "@/models/DayClose";
+import { runWithOptionalTransaction } from "@/lib/db";
 
 export async function seedDemoShop(): Promise<{
   shopId: string;
@@ -332,4 +334,205 @@ export async function seedDemoShop(): Promise<{
     shopName: shop.name,
     shopSlug: shop.slug,
   };
+}
+
+export async function removeExpiredDemoShops(
+  templateShopId: mongoose.Types.ObjectId,
+  expiredBefore: Date
+): Promise<void> {
+  const expiredShops = await Shop.find({
+    isDemo: true,
+    _id: { $ne: templateShopId },
+    createdAt: { $lt: expiredBefore },
+  })
+    .select("_id")
+    .lean();
+  if (expiredShops.length === 0) return;
+
+  const shopIds = expiredShops.map((shop) => shop._id);
+  await Promise.all([
+    Product.deleteMany({ shopId: { $in: shopIds } }),
+    Customer.deleteMany({ shopId: { $in: shopIds } }),
+    Transaction.deleteMany({ shopId: { $in: shopIds } }),
+    LedgerEntry.deleteMany({ shopId: { $in: shopIds } }),
+    DayClose.deleteMany({ shopId: { $in: shopIds } }),
+  ]);
+  await Shop.deleteMany({ _id: { $in: shopIds }, isDemo: true });
+}
+
+export async function removeDemoShopSession(
+  shopId: mongoose.Types.ObjectId,
+  templateShopId: mongoose.Types.ObjectId
+): Promise<boolean> {
+  const demoShop = await Shop.findOne({
+    _id: { $eq: shopId, $ne: templateShopId },
+    isDemo: true,
+  })
+    .select("_id")
+    .lean();
+  if (!demoShop) return false;
+
+  await Promise.all([
+    Product.deleteMany({ shopId }),
+    Customer.deleteMany({ shopId }),
+    Transaction.deleteMany({ shopId }),
+    LedgerEntry.deleteMany({ shopId }),
+    DayClose.deleteMany({ shopId }),
+  ]);
+  await Shop.deleteOne({ _id: shopId, isDemo: true });
+  return true;
+}
+
+export async function createDemoShopSession(
+  templateShopId: mongoose.Types.ObjectId,
+  userId: mongoose.Types.ObjectId
+): Promise<{
+  shopId: string;
+  userId: string;
+  email: string;
+  shopName: string;
+  shopSlug: string;
+  demoInstanceId: string;
+}> {
+  const demoInstanceId = uuidv4();
+  const shopSlug = `warung-bu-sari-${demoInstanceId}`;
+
+  return runWithOptionalTransaction(async (dbSession) => {
+    const template = await Shop.findOne({
+      _id: templateShopId,
+      isDemo: true,
+    })
+      .session(dbSession)
+      .lean();
+    if (!template) throw new Error("Demo template shop was not found.");
+
+    const [products, customers, transactions, ledgerEntries] = await Promise.all([
+      Product.find({ shopId: templateShopId }).session(dbSession).lean(),
+      Customer.find({ shopId: templateShopId }).session(dbSession).lean(),
+      Transaction.find({ shopId: templateShopId }).session(dbSession).lean(),
+      LedgerEntry.find({ shopId: templateShopId }).session(dbSession).lean(),
+    ]);
+
+    const shopId = new mongoose.Types.ObjectId();
+    const productIds = new Map(
+      products.map((product) => [
+        String(product._id),
+        new mongoose.Types.ObjectId(),
+      ])
+    );
+    const customerIds = new Map(
+      customers.map((customer) => [
+        String(customer._id),
+        new mongoose.Types.ObjectId(),
+      ])
+    );
+    const transactionIds = new Map(
+      transactions.map((transaction) => [
+        String(transaction._id),
+        new mongoose.Types.ObjectId(),
+      ])
+    );
+
+    await Shop.create(
+      [{
+        _id: shopId,
+        name: template.name,
+        slug: shopSlug,
+        tagline: template.tagline,
+        whatsappNumber: template.whatsappNumber,
+        dailyTarget: template.dailyTarget,
+        ownerPinHash: template.ownerPinHash,
+        ownerId: userId,
+        isDemo: true,
+      }],
+      { session: dbSession }
+    );
+    await Product.insertMany(
+      products.map((product) => ({
+        _id: productIds.get(String(product._id)),
+        shopId,
+        name: product.name,
+        aliases: product.aliases,
+        price: product.price,
+        cost: product.cost,
+        costRevision: product.costRevision,
+        stock: product.stock,
+        unit: product.unit,
+        lowStockThreshold: product.lowStockThreshold,
+        isPublic: product.isPublic,
+        createdAt: product.createdAt,
+      })),
+      { session: dbSession }
+    );
+    await Customer.insertMany(
+      customers.map((customer) => ({
+        _id: customerIds.get(String(customer._id)),
+        shopId,
+        name: customer.name,
+        phoneMasked: customer.phoneMasked,
+        phone: customer.phone,
+        createdAt: customer.createdAt,
+      })),
+      { session: dbSession }
+    );
+    await Transaction.insertMany(
+      transactions.map((transaction) => ({
+        _id: transactionIds.get(String(transaction._id)),
+        shopId,
+        type: transaction.type,
+        items: transaction.items.map((item) => ({
+          ...item,
+          productId: item.productId
+            ? productIds.get(String(item.productId))
+            : undefined,
+        })),
+        total: transaction.total,
+        customerId: transaction.customerId
+          ? customerIds.get(String(transaction.customerId))
+          : undefined,
+        customerName: transaction.customerName,
+        paidAmount: transaction.paidAmount,
+        source: transaction.source,
+        rawTranscript: transaction.rawTranscript,
+        parserSource: transaction.parserSource,
+        wasEdited: transaction.wasEdited,
+        durationMs: transaction.durationMs,
+        idempotencyKey: transaction.idempotencyKey,
+        voidedAt: transaction.voidedAt,
+        voidReason: transaction.voidReason,
+        createdAt: transaction.createdAt,
+      })),
+      { session: dbSession }
+    );
+    await LedgerEntry.insertMany(
+      ledgerEntries.map((entry) => {
+        const customerId = customerIds.get(String(entry.customerId));
+        if (!customerId) {
+          throw new Error("Demo template contains an orphaned ledger entry.");
+        }
+        return {
+          shopId,
+          customerId,
+          type: entry.type,
+          amount: entry.amount,
+          transactionId: entry.transactionId
+            ? transactionIds.get(String(entry.transactionId))
+            : undefined,
+          note: entry.note,
+          idempotencyKey: entry.idempotencyKey,
+          createdAt: entry.createdAt,
+        };
+      }),
+      { session: dbSession }
+    );
+
+    return {
+      shopId: String(shopId),
+      userId: String(userId),
+      email: "demo@kara.id",
+      shopName: template.name,
+      shopSlug,
+      demoInstanceId,
+    };
+  });
 }

@@ -208,6 +208,7 @@ export default function PengaturanPage() {
     setNotice(null);
     try {
       const res = await fetch("/api/demo/reset", { method: "POST" });
+      const data = await res.json();
       if (res.ok) {
         window.sessionStorage.removeItem(STAFF_LOCK_KEY);
         window.dispatchEvent(new CustomEvent("kara-lock-changed"));
@@ -221,9 +222,14 @@ export default function PengaturanPage() {
       } else {
         setNotice({
           type: "error",
-          text: "Reset data hanya diizinkan pada sesi akun demo.",
+          text: data.error || "Data demo tidak berhasil direset.",
         });
       }
+    } catch {
+      setNotice({
+        type: "error",
+        text: "Jaringan bermasalah. Data demo belum berhasil direset.",
+      });
     } finally {
       setResetting(false);
     }

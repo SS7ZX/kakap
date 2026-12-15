@@ -4,9 +4,14 @@ import { connectDB } from "@/lib/db";
 import { Shop } from "@/models/Shop";
 import { User } from "@/models/User";
 import { Product } from "@/models/Product";
-import { seedDemoShop } from "@/lib/seed-data";
-import { setSessionCookie } from "@/lib/auth";
+import {
+  createDemoShopSession,
+  removeExpiredDemoShops,
+  seedDemoShop,
+} from "@/lib/seed-data";
+import { getSession, setSessionCookie } from "@/lib/auth";
 import { checkPersistentRateLimit } from "@/lib/rate-limit";
+import { toObjectId } from "@/lib/security";
 
 export async function POST() {
   try {
@@ -18,25 +23,62 @@ export async function POST() {
         { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
       );
     }
-    const demoUser = await User.findOne({ email: "demo@kara.id" });
-    const demoShop = demoUser ? await Shop.findById(demoUser.shopId) : null;
-    const productCount = demoShop
+
+    const currentSession = await getSession();
+    if (currentSession?.isDemo && currentSession.demoInstanceId) {
+      const currentShop = await Shop.findOne({
+        _id: toObjectId(currentSession.shopId),
+        slug: currentSession.shopSlug,
+        isDemo: true,
+      }).lean();
+      if (currentShop) {
+        await Shop.updateOne(
+          { _id: currentShop._id, isDemo: true },
+          { $set: { createdAt: new Date() } }
+        );
+        await setSessionCookie(currentSession);
+        return NextResponse.json({ ok: true, shopName: currentShop.name });
+      }
+    }
+
+    let demoUser = await User.findOne({ email: "demo@kara.id" });
+    let demoShop = demoUser ? await Shop.findById(demoUser.shopId) : null;
+    let productCount = demoShop
       ? await Product.countDocuments({ shopId: demoShop._id })
       : 0;
 
-    let sessionData;
     if (!demoUser || !demoShop || productCount === 0) {
-      sessionData = await seedDemoShop();
-    } else {
-      sessionData = {
-        userId: String(demoUser._id),
-        shopId: String(demoShop._id),
-        email: demoUser.email,
-        shopName: demoShop.name,
-        shopSlug: demoShop.slug || "warung-bu-sari",
-      };
+      await seedDemoShop();
+      const refreshedUser = await User.findOne({ email: "demo@kara.id" });
+      if (!refreshedUser) throw new Error("Demo user seeding failed.");
+      const refreshedShop = await Shop.findById(refreshedUser.shopId);
+      if (!refreshedShop) throw new Error("Demo shop seeding failed.");
+      demoUser = refreshedUser;
+      demoShop = refreshedShop;
+      productCount = await Product.countDocuments({ shopId: demoShop._id });
     }
 
+    if (!demoUser || !demoShop || productCount === 0) {
+      throw new Error("Demo template is incomplete.");
+    }
+    const expiredBefore = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+    await removeExpiredDemoShops(demoShop._id, expiredBefore);
+    const activeDemoShops = await Shop.countDocuments({
+      isDemo: true,
+      _id: { $ne: demoShop._id },
+      createdAt: { $gte: expiredBefore },
+    });
+    if (activeDemoShops >= 100) {
+      return NextResponse.json(
+        { error: "Demo sedang ramai. Coba lagi beberapa saat." },
+        { status: 503, headers: { "Retry-After": "60" } }
+      );
+    }
+
+    const sessionData = await createDemoShopSession(
+      demoShop._id,
+      demoUser._id
+    );
     await setSessionCookie({
       ...sessionData,
       isDemo: true,

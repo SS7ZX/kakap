@@ -74,6 +74,12 @@ export async function POST(req: Request) {
         { status: 404 }
       );
     }
+    if (shop.isDemo) {
+      return NextResponse.json(
+        { error: "Gunakan tombol masuk demo agar data sesi tetap terisolasi." },
+        { status: 403 }
+      );
+    }
 
     await setSessionCookie({
       userId: String(user._id),
