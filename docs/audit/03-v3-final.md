@@ -29,8 +29,8 @@
 
 - 35 test unit/integrasi lulus pada verifikasi lanjutan.
 - 100 corpus utama lulus; 30 blind uji terpisah menghasilkan 24/30.
-- Suite Playwright production lulus 16/16, termasuk regresi keyboard dialog PIN, axe pada dialog, dan reduced motion.
-- Lighthouse production mobile pada landing page: Performance 99, Accessibility 100, Best Practices 100. Rute lainnya belum diukur dengan Lighthouse.
+- Suite Playwright production lulus 18/18, termasuk regresi lockout login/PIN, keyboard dialog PIN, axe pada dialog, dan reduced motion.
+- Lighthouse production mobile pada final build landing page: Performance 100, Accessibility 100, Best Practices 100. Rute lainnya belum diukur dengan Lighthouse.
 - TypeScript, lint, build, dan npm audit lulus.
 
 ## BELUM DIUJI
@@ -47,12 +47,13 @@ Pemeriksaan lanjutan memperbaiki inisialisasi saldo pelanggan lama dari ledger, 
 
 ### Bukti follow-up
 
-- `npm test`: 35/35 lulus, termasuk MongoDB in-memory replica set, saldo legacy, agregasi ledger void, serta pagination dan ringkasan 1.000 produk.
+- `npm test`: 37/37 lulus, termasuk MongoDB in-memory replica set, saldo legacy, agregasi ledger void, pagination dan ringkasan 1.000 produk, serta limit bucket atomik.
 - `npx tsc --noEmit`, `npm run lint`, dan `npm run build`: lulus.
 - `npm audit`: 0 vulnerability.
 - `npm run evaluate:parser`: 100/100 corpus utama; blind 24/30 (6 mismatch belum dituning).
-- E2E pada production build dan MongoDB in-memory: 16/16 lulus dalam satu run penuh. Cakupan termasuk axe pada 8 rute utama, form daftar, laporan pemilik, dan dialog PIN; pagination kasbon/katalog, pencarian alias, penyembunyian HPP Mode Kasir, matriks overflow 8 rute × 7 lebar 320–1920 px, laporan kasbon void, detail laporan tertutup di tab lain setelah mode dikunci, uji paralel 20 request untuk sale/restock/payment, persaingan pembayaran atas saldo terbatas, fokus dialog/escape/pemulihan fokus, dan reduced motion.
-- Lighthouse production mobile landing page: Performance 99, Accessibility 100, Best Practices 100. Ini membuktikan target pada landing saja; belum mewakili semua layar.
+- E2E pada production build dan MongoDB in-memory: 18/18 lulus dalam satu run penuh. Cakupan termasuk axe pada 8 rute utama, form daftar, laporan pemilik, dan dialog PIN; pagination kasbon/katalog, pencarian alias, penyembunyian HPP Mode Kasir, matriks overflow 8 rute × 7 lebar 320–1920 px, laporan kasbon void, detail laporan tertutup di tab lain setelah mode dikunci, uji paralel 20 request untuk sale/restock/payment, persaingan pembayaran atas saldo terbatas, lockout login/PIN dengan header `Retry-After`, fokus dialog/escape/pemulihan fokus, dan reduced motion.
+- Rate limit login/PIN memakai bucket MongoDB dengan upsert atomik, unique index dan TTL; 20 operasi konkuren terukur menghasilkan tepat 12 kuota yang diizinkan, dan tes reconnect membuktikan kuota tersimpan di database. Login dibatasi 15/email per 15 menit plus 300 global per menit; PIN 12/toko per 15 menit. Demo, pendaftaran dan parser masih memakai limiter in-memory per proses. Bucket fixed-window menghitung semua permintaan, termasuk yang sukses; proxy/IP throttling belum tersedia karena header tidak dipercaya.
+- Lighthouse production mobile landing page pada final build: Performance 100, Accessibility 100, Best Practices 100. Ini membuktikan target pada landing saja; belum mewakili semua layar.
 - Benchmark MongoDB in-memory (bukan Atlas): 500 pelanggan/20.000 mutasi ledger, fetch halaman 25 pelanggan beserta saldo dan 5 mutasi terbaru terukur 399 ms saat test terisolasi (685–746 ms dalam test suite paralel).
 - Fixture 1.000 produk menguji pagination 25/barang, filter stok, pencarian alias, total/low-stock/nilai modal, serta agregasi produk laporan; helper katalog sekitar 10–25 ms pada MongoDB in-memory. Metrik laporan 20.000 transaksi teragregasi sekitar 254–519 ms dalam uji in-memory yang bervariasi bebannya.
 - `git diff --check`: lulus.
@@ -60,4 +61,4 @@ Pemeriksaan lanjutan memperbaiki inisialisasi saldo pelanggan lama dari ledger, 
 
 ### Residual terbuka
 
-Rate limiting masih per-proses; belum ada lockout persisten lintas instance. Arus balik void memakai pembayaran tercatat dan tidak memverifikasi pengembalian uang secara fisik; data restock legacy tanpa `paidAmount` perlu rekonsiliasi. Pembayaran cicilan belum dialokasikan ke transaksi kasbon tertentu, sehingga void sale-credit setelah cicilan ditolak. Belum ada uji database produksi/migrasi, tenant HTTP terisolasi, gangguan storage/jaringan penuh, benchmark HTTP/Atlas skala besar, Lighthouse rute selain landing, mic fisik, atau studi lima pemilik warung.
+Rate limit demo, pendaftaran, dan parser masih per-proses; login/PIN sudah berbagi MongoDB. Arus balik void memakai pembayaran tercatat dan tidak memverifikasi pengembalian uang secara fisik; data restock legacy tanpa `paidAmount` perlu rekonsiliasi. Pembayaran cicilan belum dialokasikan ke transaksi kasbon tertentu, sehingga void sale-credit setelah cicilan ditolak. Belum ada uji database produksi/migrasi, tenant HTTP terisolasi, gangguan storage/jaringan penuh, benchmark HTTP/Atlas skala besar, Lighthouse rute selain landing, mic fisik, atau studi lima pemilik warung.

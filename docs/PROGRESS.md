@@ -39,7 +39,7 @@ Screenshot V3 disimpan pada docs/audit.
 - 22 test lulus.
 - Corpus 100/100 lulus.
 - 6 Playwright mobile lulus.
-- Lighthouse landing production terbaru: Performance 99, Accessibility 100, Best Practices 100; hasil hanya mewakili landing page.
+- Lighthouse landing production terbaru: Performance 100, Accessibility 100, Best Practices 100; hasil hanya mewakili landing page.
 - Build/lint/type/audit lulus.
 
 ## Bagian G — Putaran independen
@@ -53,20 +53,21 @@ Perubahan dan bukti terbaru pada branch ini:
 - Replay kunci idempotensi transaksi, pembayaran, dan tutup-hari mengembalikan hasil tersimpan; penggunaan ulang kunci pembayaran dengan isi berbeda ditolak.
 - Tutup-hari membaca transaksi dan ledger dalam satu snapshot transaksi. Penerimaan awal DP tetap dihitung walaupun transaksi kemudian voided; utang baru dari transaksi voided dan entri koreksi void tidak dihitung sebagai pembayaran kas.
 - Hasil parser kasir tidak mengirimkan HPP/stok ke pengguna non-owner. Peringatan barang katalog yang keliru pada penjualan multi-barang diperbaiki.
+- Login dan PIN kini memakai bucket MongoDB atomik dengan indeks unik dan TTL, sehingga kuota berlaku lintas proses; identifier disimpan sebagai SHA-256, login juga dibatasi global, dan respons 429 memberi `Retry-After`.
 - Playwright menambahkan uji 20 request HTTP paralel untuk sale, restock, dan pembayaran dengan idempotency key yang sama, serta dua pembayaran berbeda yang bersaing atas saldo terbatas.
 
 ### Verifikasi terbaru
 
 | Perintah / pemeriksaan | Hasil |
 |---|---|
-| `npm test` | TERBUKTI — 35/35 unit dan integrasi lulus |
+| `npm test` | TERBUKTI — 37/37 unit dan integrasi lulus, termasuk quota rate-limit atomik di MongoDB in-memory |
 | `npx tsc --noEmit` | TERBUKTI — lulus |
 | `npm run lint` | TERBUKTI — lulus |
 | `npm run build` | TERBUKTI — build produksi lulus |
 | `npm audit` | TERBUKTI — 0 vulnerability |
 | `npm run evaluate:parser` | TERBUKTI — corpus utama 100/100; blind 24/30 |
-| `npm run e2e:production` + `npm run e2e` | TERBUKTI — 16/16 browser test lulus terhadap build produksi dan MongoDB in-memory. Mencakup tanpa pelanggaran axe pada 8 rute utama, form daftar, laporan pemilik dan dialog PIN; pagination katalog/kasbon, pencarian alias, penyembunyian HPP Mode Kasir, 8 rute pada 320/360/390/640/768/1280/1920 px tanpa overflow horizontal, lock lintas-tab, uji paralel sale/restock/payment, fokus keyboard dialog, Escape, pemulihan fokus, dan reduced motion. |
-| `npx lighthouse http://localhost:3003 --chrome-flags='--headless' --form-factor=mobile --only-categories=performance,accessibility,best-practices` | TERBUKTI — landing production: Performance 99, Accessibility 100, Best Practices 100; memenuhi ambang lomba, tetapi skor ini hanya mengukur landing dan tidak mewakili semua rute/perangkat. |
+| `npm run e2e:production` + `npm run e2e` | TERBUKTI — 18/18 browser test lulus terhadap build produksi dan MongoDB in-memory. Mencakup tanpa pelanggaran axe pada 8 rute utama, form daftar, laporan pemilik dan dialog PIN; pagination katalog/kasbon, pencarian alias, penyembunyian HPP Mode Kasir, 8 rute pada 320/360/390/640/768/1280/1920 px tanpa overflow horizontal, lock lintas-tab, uji paralel sale/restock/payment, lockout login/PIN dan `Retry-After`, fokus keyboard dialog, Escape, pemulihan fokus, dan reduced motion. |
+| `npx lighthouse http://localhost:3003 --chrome-flags='--headless' --form-factor=mobile --only-categories=performance,accessibility,best-practices` | TERBUKTI — final build, landing production: Performance 100, Accessibility 100, Best Practices 100; memenuhi ambang lomba, tetapi skor ini hanya mengukur landing dan tidak mewakili semua rute/perangkat. |
 | `git diff --check` | TERBUKTI — tidak ada whitespace error |
 
 ### Koreksi arus kas, void, dan laporan
@@ -92,7 +93,7 @@ Perubahan dan bukti terbaru pada branch ini:
 ### Belum terbukti / batas yang tersisa
 
 - Blind set tidak diubah untuk mengejar skornya; 6/30 hasil masih salah dan perlu keputusan produk/validasi manusia.
-- Rate limiter masih in-memory per proses, bukan penyimpanan bersama lintas instance; brute-force lockout persisten belum tersedia.
+- Login/PIN memakai limiter berbagi MongoDB (15 login/email per 15 menit, 12 percobaan PIN/toko per 15 menit, dan batas global login 300/menit). Endpoint demo, pendaftaran, dan parser masih memakai limiter in-memory per proses. Tidak ada throttling berbasis IP karena header proxy tidak dipercaya; bucket tetap fixed-window dan menghitung permintaan sukses maupun gagal.
 - Belum diuji terhadap MongoDB non-lokal, migrasi/index pada data lama nyata, dua tenant HTTP terpisah, atau gangguan jaringan/storage penuh.
 - Arus balik void memakai nominal pembayaran yang tercatat; aplikasi tidak dapat membuktikan uang benar-benar dikembalikan secara fisik. Data restock lama tanpa `paidAmount` diperkirakan dari total dan ditandai perlu rekonsiliasi.
 - Untuk penjualan kasbon dengan cicilan sebelumnya, alokasi pembayaran ke transaksi tertentu belum tersedia; void otomatis ditolak dan koreksi perlu rekonsiliasi manual.
