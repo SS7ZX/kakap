@@ -53,7 +53,7 @@ Perubahan dan bukti terbaru pada branch ini:
 - Replay kunci idempotensi transaksi, pembayaran, dan tutup-hari mengembalikan hasil tersimpan; penggunaan ulang kunci pembayaran dengan isi berbeda ditolak.
 - Tutup-hari membaca transaksi dan ledger dalam satu snapshot transaksi. Penerimaan awal DP tetap dihitung walaupun transaksi kemudian voided; utang baru dari transaksi voided dan entri koreksi void tidak dihitung sebagai pembayaran kas.
 - Hasil parser kasir tidak mengirimkan HPP/stok ke pengguna non-owner. Peringatan barang katalog yang keliru pada penjualan multi-barang diperbaiki.
-- Login dan PIN kini memakai bucket MongoDB atomik dengan indeks unik dan TTL, sehingga kuota berlaku lintas proses; identifier disimpan sebagai SHA-256, login juga dibatasi global, dan respons 429 memberi `Retry-After`.
+- Semua endpoint yang sudah membatasi request kini memakai bucket MongoDB atomik dengan indeks unik dan TTL, sehingga kuota berlaku lintas proses; identifier disimpan sebagai SHA-256 dan respons 429 memberi `Retry-After`.
 - Playwright menambahkan uji 20 request HTTP paralel untuk sale, restock, dan pembayaran dengan idempotency key yang sama, serta dua pembayaran berbeda yang bersaing atas saldo terbatas.
 
 ### Verifikasi terbaru
