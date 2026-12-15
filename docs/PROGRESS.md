@@ -128,3 +128,11 @@ Perubahan dan bukti terbaru pada branch ini:
 - Antrean offline menyimpan pesan penolakan server atau masalah jaringan pada masing-masing item. UI menampilkan alasan, menyediakan coba ulang, dan mensyaratkan konfirmasi sebelum menghapus item; E2E membuktikan pembatalan konfirmasi mempertahankan antrean dan persetujuan menghapusnya.
 - Jika antrean tidak dapat ditulis karena `QuotaExceededError`, kasir menyatakan transaksi belum tersimpan dan mempertahankan draft agar dapat dicoba lagi; browser E2E mensimulasikan quota yang penuh.
 - Verifikasi terbaru: `npm test -- --test-concurrency=1` 45/45, `npx tsc --noEmit`, `npm run lint`, `npm run build`, `npm audit` (0 kerentanan), `npm run evaluate:parser` (100/100 corpus; blind 24/30), dan `npm run e2e` 34/34 lulus. E2E memakai build produksi dan MongoDB replica set in-memory yang baru untuk tiap run agar rate-limit state tidak terbawa; mencakup endpoint readiness, isolasi tenant demo, reset sesi demo, 80 mutasi stok acak, dan retry pembayaran kasbon setelah respons commit hilang.
+
+### Batas ukuran body API
+
+- Semua 13 pembacaan JSON pada route API kini menggunakan `readJsonBody`; pemindaian `app/api` tidak menemukan pemanggilan `req.json()` tersisa.
+- Helper membatasi byte aktual yang dibaca (default 64 KiB), menolak `Content-Length` invalid/terlalu besar dan JSON malformed, serta memberi HTTP 413 saat payload melewati batas dan 400 untuk body invalid. Route parser, PIN, mode pemilik, koreksi, dan tutup-hari memakai batas lebih kecil sesuai bentuk input.
+- Helper juga menolak struktur JSON dengan nesting lebih dari 64 tingkat agar payload kecil tetapi sangat dalam tidak memicu stack overflow pada sanitasi rekursif.
+- Unit membuktikan payload valid, payload stream oversized tanpa mengandalkan header, `Content-Length` oversized, JSON malformed, dan JSON terlalu dalam. E2E production membuktikan `POST /api/transactions` menolak body 70 KiB dengan HTTP 413.
+- Verifikasi untuk perubahan ini: `npm test -- --test-concurrency=1` 50/50; `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm run e2e` 35/35 pada build production dan MongoDB replica set in-memory. E2E final dijalankan setelah health check server menyatakan siap.

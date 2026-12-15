@@ -1,5 +1,105 @@
 import mongoose from "mongoose";
 
+export type JsonBodyResult =
+  | { ok: true; value: unknown }
+  | { ok: false; status: 400 | 413; error: string };
+
+function exceedsJsonNestingLimit(text: string, maxDepth: number): boolean {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (const character of text) {
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (character === "\\") {
+        escaped = true;
+      } else if (character === "\"") {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (character === "\"") {
+      inString = true;
+    } else if (character === "{" || character === "[") {
+      depth += 1;
+      if (depth > maxDepth) return true;
+    } else if (character === "}" || character === "]") {
+      depth -= 1;
+    }
+  }
+  return false;
+}
+
+export async function readJsonBody(
+  request: Request,
+  maxBytes = 64 * 1024
+): Promise<JsonBodyResult> {
+  const contentLength = request.headers.get("content-length");
+  if (contentLength !== null) {
+    if (!/^\d+$/.test(contentLength)) {
+      return { ok: false, status: 400, error: "Ukuran permintaan tidak valid." };
+    }
+    const declaredBytes = Number(contentLength);
+    if (!Number.isSafeInteger(declaredBytes)) {
+      return { ok: false, status: 400, error: "Ukuran permintaan tidak valid." };
+    }
+    if (declaredBytes > maxBytes) {
+      return { ok: false, status: 413, error: "Permintaan terlalu besar." };
+    }
+  }
+
+  if (!request.body) {
+    return { ok: false, status: 400, error: "Isi permintaan tidak valid." };
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    totalBytes += value.byteLength;
+    if (totalBytes > maxBytes) {
+      await reader.cancel();
+      return { ok: false, status: 413, error: "Permintaan terlalu besar." };
+    }
+    chunks.push(value);
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch (error) {
+    if (error instanceof TypeError) {
+      return { ok: false, status: 400, error: "Isi permintaan tidak valid." };
+    }
+    throw error;
+  }
+
+  if (exceedsJsonNestingLimit(text, 64)) {
+    return { ok: false, status: 400, error: "Struktur JSON terlalu dalam." };
+  }
+
+  try {
+    return { ok: true, value: JSON.parse(text) };
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return { ok: false, status: 400, error: "JSON permintaan tidak valid." };
+    }
+    throw error;
+  }
+}
+
 export function sanitizeNoSQL<T>(value: T): T {
   if (Array.isArray(value)) {
     return value.map((item) => sanitizeNoSQL(item)) as unknown as T;

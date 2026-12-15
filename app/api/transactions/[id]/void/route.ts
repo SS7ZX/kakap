@@ -7,7 +7,12 @@ import { LedgerEntry } from "@/models/LedgerEntry";
 import { Product } from "@/models/Product";
 import { Customer } from "@/models/Customer";
 import { ensureDebtBalance } from "@/lib/debt-balance";
-import { isValidObjectId, sanitizeNoSQL, toObjectId } from "@/lib/security";
+import {
+  isValidObjectId,
+  readJsonBody,
+  sanitizeNoSQL,
+  toObjectId,
+} from "@/lib/security";
 
 const VoidSchema = z.object({
   reason: z.string().trim().min(1).max(200),
@@ -30,7 +35,11 @@ export async function POST(
     return NextResponse.json({ error: "Transaksi tidak ditemukan" }, { status: 404 });
   }
 
-  const parsed = VoidSchema.safeParse(sanitizeNoSQL(await req.json()));
+  const body = await readJsonBody(req, 16 * 1024);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status });
+  }
+  const parsed = VoidSchema.safeParse(sanitizeNoSQL(body.value));
   if (!parsed.success) {
     return NextResponse.json({ error: "Alasan koreksi wajib diisi" }, { status: 400 });
   }

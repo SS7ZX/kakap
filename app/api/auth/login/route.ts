@@ -6,7 +6,7 @@ import { connectDB } from "@/lib/db";
 import { User } from "@/models/User";
 import { Shop } from "@/models/Shop";
 import { setSessionCookie } from "@/lib/auth";
-import { sanitizeNoSQL } from "@/lib/security";
+import { readJsonBody, sanitizeNoSQL } from "@/lib/security";
 import { checkPersistentRateLimit } from "@/lib/rate-limit";
 
 const LoginSchema = z.object({
@@ -16,7 +16,14 @@ const LoginSchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    const rawBody = sanitizeNoSQL(await req.json());
+    const body = await readJsonBody(req);
+    if (!body.ok) {
+      return NextResponse.json(
+        { error: body.error },
+        { status: body.status }
+      );
+    }
+    const rawBody = sanitizeNoSQL(body.value);
     await connectDB();
     const globalLimit = await checkPersistentRateLimit(
       "login:global",

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { connectDB } from "@/lib/db";
 import { getSession, getOwnerMode, setOwnerModeCookie, clearOwnerModeCookie } from "@/lib/auth";
 import { checkPersistentRateLimit } from "@/lib/rate-limit";
-import { sanitizeNoSQL, toObjectId } from "@/lib/security";
+import { readJsonBody, sanitizeNoSQL, toObjectId } from "@/lib/security";
 import { Shop } from "@/models/Shop";
 
 const PinSchema = z.object({
@@ -31,8 +31,11 @@ export async function POST(req: Request) {
     );
   }
 
-  const body = sanitizeNoSQL(await req.json());
-  const parsed = PinSchema.safeParse(body);
+  const body = await readJsonBody(req, 4 * 1024);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status });
+  }
+  const parsed = PinSchema.safeParse(sanitizeNoSQL(body.value));
   if (!parsed.success) {
     return NextResponse.json(
       { error: "PIN harus terdiri dari 4 angka" },

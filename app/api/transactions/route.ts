@@ -16,6 +16,7 @@ import {
 import {
   escapeRegex,
   isValidObjectId,
+  readJsonBody,
   sanitizeNoSQL,
   toObjectId,
 } from "@/lib/security";
@@ -58,7 +59,11 @@ export async function POST(req: Request) {
   } | null = null;
 
   try {
-    const rawBody = sanitizeNoSQL(await req.json());
+    const body = await readJsonBody(req);
+    if (!body.ok) {
+      return NextResponse.json({ error: body.error }, { status: body.status });
+    }
+    const rawBody = sanitizeNoSQL(body.value);
     const parsed = SaveTransactionSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(

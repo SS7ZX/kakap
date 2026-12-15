@@ -4,7 +4,12 @@ import { z } from "zod";
 import { connectDB } from "@/lib/db";
 import { getSession, getOwnerMode } from "@/lib/auth";
 import { Product } from "@/models/Product";
-import { isValidObjectId, sanitizeNoSQL, toObjectId } from "@/lib/security";
+import {
+  isValidObjectId,
+  readJsonBody,
+  sanitizeNoSQL,
+  toObjectId,
+} from "@/lib/security";
 
 const UpdateProductSchema = z.object({
   name: z.string().min(1).max(80).optional(),
@@ -34,8 +39,11 @@ export async function PATCH(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const body = sanitizeNoSQL(await req.json());
-  const parsed = UpdateProductSchema.safeParse(body);
+  const body = await readJsonBody(req);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status });
+  }
+  const parsed = UpdateProductSchema.safeParse(sanitizeNoSQL(body.value));
   if (!parsed.success) {
     return NextResponse.json({ error: "Input tidak valid" }, { status: 400 });
   }

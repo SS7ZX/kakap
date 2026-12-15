@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession, getOwnerMode } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
-import { sanitizeNoSQL, toObjectId } from "@/lib/security";
+import { readJsonBody, sanitizeNoSQL, toObjectId } from "@/lib/security";
 import { Shop } from "@/models/Shop";
 
 const ShopUpdateSchema = z.object({
@@ -39,8 +39,11 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Aktifkan mode pemilik terlebih dahulu" }, { status: 403 });
   }
 
-  const body = sanitizeNoSQL(await req.json());
-  const parsed = ShopUpdateSchema.safeParse(body);
+  const body = await readJsonBody(req);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status });
+  }
+  const parsed = ShopUpdateSchema.safeParse(sanitizeNoSQL(body.value));
   if (!parsed.success) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message || "Data profil tidak valid" },

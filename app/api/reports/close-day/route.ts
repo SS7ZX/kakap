@@ -7,7 +7,7 @@ import { LedgerEntry } from "@/models/LedgerEntry";
 import { DayClose } from "@/models/DayClose";
 import type { IDayClose } from "@/models/DayClose";
 import { getJakartaDayRange } from "@/lib/date";
-import { sanitizeNoSQL, toObjectId } from "@/lib/security";
+import { readJsonBody, sanitizeNoSQL, toObjectId } from "@/lib/security";
 import { calculateCloseAmounts } from "@/lib/close-day";
 
 const CloseDaySchema = z.object({
@@ -26,7 +26,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Aktifkan mode pemilik terlebih dahulu" }, { status: 403 });
   }
 
-  const parsed = CloseDaySchema.safeParse(sanitizeNoSQL(await req.json()));
+  const body = await readJsonBody(req, 16 * 1024);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status });
+  }
+  const parsed = CloseDaySchema.safeParse(sanitizeNoSQL(body.value));
   if (!parsed.success) {
     return NextResponse.json({ error: "Data tutup hari tidak valid" }, { status: 400 });
   }

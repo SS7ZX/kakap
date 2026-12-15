@@ -8,7 +8,7 @@ import { Customer } from "@/models/Customer";
 import { Transaction } from "@/models/Transaction";
 import { LedgerEntry } from "@/models/LedgerEntry";
 import { parseTranscript } from "@/lib/parser";
-import { sanitizeNoSQL, toObjectId } from "@/lib/security";
+import { readJsonBody, sanitizeNoSQL, toObjectId } from "@/lib/security";
 import { checkPersistentRateLimit } from "@/lib/rate-limit";
 import { getJakartaDayRange } from "@/lib/date";
 import { calculateLineTotal } from "@/lib/money";
@@ -37,8 +37,15 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = sanitizeNoSQL(await req.json());
-    const parsed = ParseRequestSchema.safeParse(body);
+    const body = await readJsonBody(req, 4 * 1024);
+    if (!body.ok) {
+      return NextResponse.json(
+        { error: body.error },
+        { status: body.status }
+      );
+    }
+    const sanitizedBody = sanitizeNoSQL(body.value);
+    const parsed = ParseRequestSchema.safeParse(sanitizedBody);
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message || "Transkrip tidak valid" },

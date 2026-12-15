@@ -230,6 +230,27 @@ test("health endpoint reports readiness without exposing configuration", async (
   expect(await response.json()).toEqual({ status: "ok" });
 });
 
+test("transaction API rejects oversized JSON bodies", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const status = await page.evaluate(async () => {
+    const response = await fetch("/api/transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "sale",
+        items: [],
+        idempotencyKey: "oversized-request-key",
+        padding: "x".repeat(70 * 1024),
+      }),
+    });
+    return response.status;
+  });
+  expect(status).toBe(413);
+});
+
 test("protected API routes reject a JWT with an invalid signature", async ({ page }) => {
   await page.goto("/login");
   await page.context().addCookies([{

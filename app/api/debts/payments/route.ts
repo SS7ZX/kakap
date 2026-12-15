@@ -10,6 +10,7 @@ import { ensureDebtBalance } from "@/lib/debt-balance";
 import {
   escapeRegex,
   isValidObjectId,
+  readJsonBody,
   sanitizeNoSQL,
   toObjectId,
 } from "@/lib/security";
@@ -36,8 +37,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Aktifkan mode pemilik terlebih dahulu" }, { status: 403 });
   }
 
-  const body = sanitizeNoSQL(await req.json());
-  const parsed = DebtPaymentSchema.safeParse(body);
+  const body = await readJsonBody(req);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status });
+  }
+  const parsed = DebtPaymentSchema.safeParse(sanitizeNoSQL(body.value));
   if (!parsed.success) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message || "Data pembayaran tidak valid" },
