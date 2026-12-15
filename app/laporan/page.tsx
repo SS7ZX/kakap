@@ -74,6 +74,8 @@ export default function LaporanPage() {
   const [voidingTransactionId, setVoidingTransactionId] = useState<string | null>(null);
   const [correctionMessage, setCorrectionMessage] = useState<string | null>(null);
   const [showOwnerGate, setShowOwnerGate] = useState(false);
+  const [csvMessage, setCsvMessage] = useState<string | null>(null);
+  const [isDownloadingCsv, setIsDownloadingCsv] = useState(false);
 
   // State Simulasi Untung Bulanan
   const [extraDailySales, setExtraDailySales] = useState(3);
@@ -221,39 +223,34 @@ export default function LaporanPage() {
     }
   };
 
-  const downloadCsv = () => {
-    const csvEscape = (value: string | number) =>
-      `"${String(value).replace(/"/g, '""')}"`;
-    const header = [
-      "Waktu",
-      "Jenis",
-      "Pelanggan",
-      "Barang",
-      "Total",
-      "Dibayar",
-      "Sumber",
-    ];
-    const rows = report.recentTransactions.map((tx) => [
-      new Date(tx.createdAt).toLocaleString("id-ID"),
-      tx.type,
-      tx.customerName || "",
-      tx.items
-        .map((item) => `${item.name} x${item.qty}`)
-        .join("; "),
-      tx.total,
-      tx.paidAmount,
-      tx.source,
-    ]);
-    const csv = "\uFEFF" + [header, ...rows]
-      .map((row) => row.map(csvEscape).join(","))
-      .join("\r\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `laporan-kara-${selectedDate}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+  const downloadCsv = async () => {
+    setCsvMessage(null);
+    setIsDownloadingCsv(true);
+    try {
+      const response = await fetch(
+        `/api/reports/daily/export?date=${encodeURIComponent(selectedDate)}`
+      );
+      if (!response.ok) {
+        setCsvMessage(
+          response.status === 403
+            ? "Buka Mode Pemilik untuk mengunduh CSV."
+            : "CSV belum dapat diunduh."
+        );
+        return;
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `kara-transaksi-${selectedDate}.csv`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      setCsvMessage(`CSV transaksi tanggal ${selectedDate} berhasil diunduh.`);
+    } catch {
+      setCsvMessage("Koneksi terputus. CSV belum diunduh.");
+    } finally {
+      setIsDownloadingCsv(false);
+    }
   };
 
   return (
@@ -318,13 +315,21 @@ export default function LaporanPage() {
             onChange={(event) => setSelectedDate(event.target.value)}
             className="min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white"
           />
-          <button
-            type="button"
-            onClick={downloadCsv}
-            className="no-print min-h-[48px] px-4 rounded-xl border border-slate-300 bg-white text-[#0F2942] text-sm font-bold"
-          >
-            Unduh CSV
-          </button>
+          {report.ownerMode && (
+            <div className="no-print">
+              <button
+                type="button"
+                onClick={downloadCsv}
+                disabled={isDownloadingCsv}
+                className="min-h-[48px] px-4 rounded-xl border border-slate-300 bg-white text-[#0F2942] text-sm font-bold disabled:opacity-60"
+              >
+                {isDownloadingCsv ? "Menyiapkan CSV..." : "Unduh CSV"}
+              </button>
+              <p role="status" className="mt-1 text-xs text-slate-600">
+                {csvMessage || "Semua transaksi pada tanggal yang dipilih."}
+              </p>
+            </div>
+          )}
         </div>
 
         {staffLocked && (

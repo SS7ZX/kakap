@@ -150,6 +150,13 @@ Perubahan dan bukti terbaru pada branch ini:
 - Empat kasus regresi (`jual nasi goreng goceng`, `gocap nasi goreng`, `jual gorengan cepek`, serta qty eksplisit setelah slang pada `goceng nasi goreng 2`) ditambahkan ke set pengembangan entitas. Set blind tidak diubah atau dipakai menyetel aturan.
 - Verifikasi perubahan ini: `npm test -- --test-concurrency=1` 54/54; `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm run evaluate:parser` — corpus intent 100/100, entitas 24/24, blind 24/30 (enam mismatch tetap terbuka); `npm run e2e` 36/36 pada build production dan MongoDB replica set in-memory. `git diff --check` lulus.
 - Catatan: runner production mengeluarkan peringatan deprecasi Mongoose `new` pada `findOneAndUpdate`; tidak terkait perubahan parser dan belum ditangani. Server audit sementara dihentikan setelah browser suite selesai.
+
+### Ekspor CSV laporan
+
+- Audit menemukan CSV sebelumnya hanya dibangun dari `recentTransactions` yang dibatasi 10 baris, sehingga transaksi harian lain tidak ikut terunduh. Selain itu, pembungkus tanda kutip saja tidak mencegah spreadsheet mengeksekusi teks nama barang/pelanggan sebagai formula.
+- Ekspor kini memakai endpoint pemilik terpisah yang memvalidasi tanggal Asia/Jakarta, membatasi kueri ke toko sesi, dan menulis seluruh transaksi tanggal tersebut melalui cursor streaming. CSV menyertakan status dan alasan void, memakai cache `no-store`, serta escape formula dari teks tidak tepercaya. UI menunjukkan state menyiapkan/berhasil/gagal dan hanya menampilkan tombol pada Mode Pemilik.
+- Uji E2E membuat 11 transaksi ketika endpoint laporan biasa tetap mengembalikan 10 transaksi terbaru; ekspor mencakup kesebelasnya, menetralkan formula nama produk, menolak tanggal invalid, mengembalikan 403 saat Mode Pemilik terkunci, mengisolasi tenant, dan berhasil memicu unduhan browser.
+- Verifikasi setelah perubahan: `npm test -- --test-concurrency=1` 56/56; `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm run e2e` 37/37 pada build production dan MongoDB replica set in-memory; `npm audit` 0 vulnerability. Corpus parser intent 100/100, entitas 24/24; blind 24/30 dan tetap tidak diubah.
 - Blind set tetap 24/30 intent. Aturannya tidak dituning menggunakan blind set; set blind saat ini hanya memiliki label intent, sehingga metrik produk/qty/nominal/pelanggan belum tersedia untuk data blind. Enam mismatch tetap dicatat sebagai risiko.
 - Verifikasi terbaru setelah perubahan parser: `npm test -- --test-concurrency=1` 52/52; `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm run evaluate:parser`; `npm run e2e` 35/35 pada build production dan MongoDB replica set in-memory.
 

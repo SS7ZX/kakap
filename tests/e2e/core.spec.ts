@@ -285,6 +285,7 @@ test("protected API routes reject a JWT with an invalid signature", async ({ pag
       post(`/api/transactions/${transactionId}/void`, {}),
       post("/api/debts/payments", {}),
       fetch("/api/reports/daily"),
+      fetch("/api/reports/daily/export?date=2026-01-01"),
       post("/api/reports/close-day", {}),
       fetch("/api/shop"),
       fetch("/api/shop", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{}" }),
@@ -294,7 +295,7 @@ test("protected API routes reject a JWT with an invalid signature", async ({ pag
     ]);
     return responses.map((response) => response.status);
   });
-  expect(statuses).toHaveLength(18);
+  expect(statuses).toHaveLength(19);
   expect(statuses.every((status) => status === 401)).toBe(true);
 });
 
@@ -493,6 +494,136 @@ test("owner PIN opens close-day controls", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Koreksi transaksi" }).first()).toBeVisible();
   await page.getByRole("button", { name: "Mode Pemilik" }).click();
   await expect(page.getByRole("heading", { name: "Laporan pemilik terkunci" })).toBeVisible();
+});
+
+test("CSV export streams every transaction for the selected Jakarta day safely", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const setup = await page.evaluate(async () => {
+    const pin = await fetch("/api/shop/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "verify", pin: "1234" }),
+    });
+    const productName = `=HYPERLINK("https://example.com") ${Date.now()}`;
+    const product = await fetch("/api/products", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: productName,
+        price: 10,
+        cost: 5,
+        stock: 100,
+        unit: "pcs",
+      }),
+    });
+    const productBody = await product.json();
+    return {
+      pinStatus: pin.status,
+      productStatus: product.status,
+      product: productBody.product,
+      date: new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Jakarta",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date()),
+    };
+  });
+  expect(setup.pinStatus).toBe(200);
+  expect(setup.productStatus).toBe(201);
+
+  const sales = await page.evaluate(async ({ product, suffix }) => {
+    const responses = await Promise.all(
+      Array.from({ length: 11 }, (_, index) =>
+        (async () => {
+          const response = await fetch("/api/transactions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              type: "sale",
+              items: [{
+                productId: product._id,
+                name: product.name,
+                qty: 1,
+                unitPrice: 10,
+              }],
+              idempotencyKey: `csv-export-${suffix}-${index}`,
+              source: "typed",
+            }),
+          });
+          const body = await response.json();
+          return { status: response.status, id: body.transaction?._id };
+        })()
+      )
+    );
+    return responses;
+  }, { product: setup.product, suffix: Date.now() });
+  expect(sales.map((sale) => sale.status)).toEqual(Array(11).fill(200));
+  const voidStatus = await page.evaluate(async (id) =>
+    fetch(`/api/transactions/${id}/void`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "Uji CSV" }),
+    }).then((response) => response.status),
+  sales[0].id);
+  expect(voidStatus).toBe(200);
+
+  const reportAndCsv = await page.evaluate(async (date) => {
+    const report = await fetch(`/api/reports/daily?date=${date}`).then((res) => res.json());
+    const response = await fetch(`/api/reports/daily/export?date=${date}`);
+    return {
+      recentCount: report.recentTransactions.length,
+      status: response.status,
+      contentType: response.headers.get("content-type"),
+      disposition: response.headers.get("content-disposition"),
+      csv: await response.text(),
+    };
+  }, setup.date);
+  expect(reportAndCsv.recentCount).toBe(10);
+  expect(reportAndCsv.status).toBe(200);
+  expect(reportAndCsv.contentType).toContain("text/csv");
+  expect(reportAndCsv.disposition).toContain(`kara-transaksi-${setup.date}.csv`);
+  expect(reportAndCsv.csv.match(/'=HYPERLINK/g) || []).toHaveLength(11);
+  expect(reportAndCsv.csv).toContain("Dibatalkan");
+
+  const lock = await page.evaluate(async () =>
+    fetch("/api/auth/owner-mode", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "lock" }),
+    }).then((response) => response.status)
+  );
+  expect(lock).toBe(200);
+  const lockedExport = await page.evaluate((date) =>
+    fetch(`/api/reports/daily/export?date=${date}`).then((response) => response.status),
+  setup.date);
+  expect(lockedExport).toBe(403);
+  const unlock = await page.evaluate(async () =>
+    fetch("/api/shop/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "verify", pin: "1234" }),
+    }).then((response) => response.json())
+  );
+  expect(unlock.valid).toBe(true);
+  const invalidDateExport = await page.evaluate(() =>
+    fetch("/api/reports/daily/export?date=2026-02-31").then(
+      (response) => response.status
+    )
+  );
+  expect(invalidDateExport).toBe(400);
+
+  await page.goto("/laporan");
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Unduh CSV" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe(`kara-transaksi-${setup.date}.csv`);
+  await expect(
+    page.getByText(`CSV transaksi tanggal ${setup.date} berhasil diunduh.`)
+  ).toBeVisible();
 });
 
 test("new shop owner can initialize a PIN and enter owner mode", async ({ page }) => {
@@ -762,6 +893,16 @@ test("tenant-owned API resources cannot be accessed across shops", async ({ brow
       const shopPatch = await shopPatchResponse.json();
       const closeDay = await closeDayResponse.json();
       const parsed = await parseResponse.json();
+      const exportDate = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Jakarta",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date());
+      const exportResponse = await fetch(
+        `/api/reports/daily/export?date=${exportDate}`
+      );
+      const exportCsv = await exportResponse.text();
       return {
         products: await productsResponse.json(),
         customers: await customersResponse.json(),
@@ -779,6 +920,8 @@ test("tenant-owned API resources cannot be accessed across shops", async ({ brow
         closeDay,
         parseStatus: parseResponse.status,
         parsed,
+        exportStatus: exportResponse.status,
+        exportCsv,
       };
     }, tenantAData);
 
@@ -797,6 +940,9 @@ test("tenant-owned API resources cannot be accessed across shops", async ({ brow
     expect(attempts.closeDay.close.debtNew).toBe(0);
     expect(attempts.closeDay.close.debtPaid).toBe(0);
     expect(attempts.parseStatus).toBe(200);
+    expect(attempts.exportStatus).toBe(200);
+    expect(attempts.exportCsv).not.toContain(tenantAData.productName);
+    expect(attempts.exportCsv).not.toContain(tenantAData.customerName);
     expect(attempts.parsed.items.every(
       (item: { productId: string | null }) => item.productId !== tenantAData.productId
     )).toBe(true);
