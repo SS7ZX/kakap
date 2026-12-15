@@ -46,11 +46,35 @@ export async function POST(req: Request) {
   }
 
   if (parsed.data.action === "set") {
-    if (!(await getOwnerMode(session.shopId))) {
+    const ownerMode = await getOwnerMode(session.shopId);
+    const isInitialOwnerSetup =
+      !shop.ownerPinHash && String(shop.ownerId) === session.userId;
+    if (!ownerMode && !isInitialOwnerSetup) {
       return NextResponse.json({ error: "Aktifkan mode pemilik terlebih dahulu." }, { status: 403 });
     }
-    shop.ownerPinHash = await bcrypt.hash(parsed.data.pin, 10);
-    await shop.save();
+
+    const ownerPinHash = await bcrypt.hash(parsed.data.pin, 10);
+    if (isInitialOwnerSetup) {
+      const initialized = await Shop.findOneAndUpdate(
+        {
+          _id: shop._id,
+          ownerId: toObjectId(session.userId),
+          ownerPinHash: { $exists: false },
+        },
+        { $set: { ownerPinHash } },
+        { new: true }
+      );
+      if (!initialized) {
+        return NextResponse.json(
+          { error: "PIN sudah diatur. Verifikasi PIN untuk melanjutkan." },
+          { status: 409 }
+        );
+      }
+      await setOwnerModeCookie(session.shopId);
+    } else {
+      shop.ownerPinHash = ownerPinHash;
+      await shop.save();
+    }
     return NextResponse.json({ ok: true, hasPin: true });
   }
 

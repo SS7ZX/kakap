@@ -128,6 +128,35 @@ test("owner PIN opens close-day controls", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Laporan pemilik terkunci" })).toBeVisible();
 });
 
+test("new shop owner can initialize a PIN and enter owner mode", async ({ page }) => {
+  await page.goto("/login");
+  const registration = await page.evaluate(async () => {
+    const response = await fetch("/api/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        shopName: "Warung QA Setup",
+        email: `owner-setup-${Date.now()}@kara.test`,
+        password: "test-password-123",
+      }),
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  expect(registration.status).toBe(200);
+
+  const result = await page.evaluate(async () => {
+    const setPin = await fetch("/api/shop/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "set", pin: "5678" }),
+    });
+    const shop = await fetch("/api/shop");
+    return { setPinStatus: setPin.status, shopStatus: shop.status };
+  });
+  expect(result.setPinStatus).toBe(200);
+  expect(result.shopStatus).toBe(200);
+});
+
 test("owner PIN dialog supports keyboard focus management", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
