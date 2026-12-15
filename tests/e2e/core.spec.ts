@@ -1119,6 +1119,79 @@ test("offline cash sale is queued and applied once after reconnecting", async ({
   expect(stockBefore - stockAfter).toBe(1);
 });
 
+test("lost sale response after server commit retries through offline queue with the same idempotency key", async ({ page, context }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const shopId = await page.evaluate(async () => {
+    const response = await fetch("/api/auth/me");
+    const data = await response.json();
+    return data.session.shopId as string;
+  });
+  const stockBefore = await page.evaluate(async () => {
+    const response = await fetch("/api/products");
+    const data = await response.json();
+    return data.products.find((product: { name: string }) => product.name === "Nasi Goreng").stock;
+  });
+  let idempotencyKey = "";
+  let committedResponseStatus = 0;
+  await page.route("**/api/transactions", async (route) => {
+    idempotencyKey = route.request().postDataJSON().idempotencyKey;
+    const response = await route.fetch();
+    committedResponseStatus = response.status();
+    await route.abort("failed");
+  });
+
+  await page.getByPlaceholder("Atau ketik transaksi di sini...").fill("jual satu nasi goreng");
+  await page.getByRole("button", { name: "Proses" }).click();
+  await expect(page.getByText("Konfirmasi Hasil Tafsir")).toBeVisible();
+  await page.getByRole("button", { name: "Simpan Transaksi" }).click();
+  await expect(
+    page.getByText("Terjadi kesalahan jaringan atau penyimpanan saat menyimpan.")
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Simpan Transaksi" })).toBeVisible();
+  expect(committedResponseStatus).toBe(200);
+  expect(idempotencyKey.length).toBeGreaterThanOrEqual(8);
+
+  const stockAfterCommit = await page.evaluate(async () => {
+    const response = await fetch("/api/products");
+    const data = await response.json();
+    return data.products.find((product: { name: string }) => product.name === "Nasi Goreng").stock;
+  });
+  expect(stockAfterCommit).toBe(stockBefore - 1);
+
+  await context.setOffline(true);
+  try {
+    await page.getByRole("button", { name: "Simpan Transaksi" }).click();
+    await expect(
+      page.getByText(/Transaksi disimpan di antrean offline/)
+    ).toBeVisible();
+    const queuedKey = await page.evaluate((queueShopId) => {
+      const queue = JSON.parse(
+        localStorage.getItem(`kara_offline_tx_queue_v1_${queueShopId}`) || "[]"
+      );
+      return queue[0]?.idempotencyKey;
+    }, shopId);
+    expect(queuedKey).toBe(idempotencyKey);
+
+    await page.unroute("**/api/transactions");
+    await context.setOffline(false);
+    await expect(
+      page.getByText("1 item offline berhasil disinkronkan ke server.")
+    ).toBeVisible();
+    const stockAfterRetry = await page.evaluate(async () => {
+      const response = await fetch("/api/products");
+      const data = await response.json();
+      return data.products.find((product: { name: string }) => product.name === "Nasi Goreng").stock;
+    });
+    expect(stockAfterRetry).toBe(stockBefore - 1);
+  } finally {
+    await context.setOffline(false);
+    await page.unroute("**/api/transactions");
+  }
+});
+
 test("offline reload returns the cached landing page", async ({ page, context }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Bilang saja/ })).toBeVisible();
