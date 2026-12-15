@@ -16,8 +16,13 @@ const LoginSchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    const ip = req.headers.get("x-forwarded-for") || "local";
-    const limit = checkRateLimit(`login:${ip}`, 15, 60_000);
+    const rawBody = sanitizeNoSQL(await req.json());
+    const parsedForLimit = LoginSchema.safeParse(rawBody);
+    const limitKey =
+      parsedForLimit.success
+        ? `login:${parsedForLimit.data.email.toLowerCase()}`
+        : `login:invalid`;
+    const limit = checkRateLimit(limitKey, 15, 60_000);
     if (!limit.allowed) {
       return NextResponse.json(
         { error: "Terlalu banyak percobaan masuk. Tunggu 1 menit." },
@@ -25,7 +30,6 @@ export async function POST(req: Request) {
       );
     }
 
-    const rawBody = sanitizeNoSQL(await req.json());
     const parsed = LoginSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(

@@ -18,8 +18,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const ip = req.headers.get("x-forwarded-for") || session.shopId;
-  const limit = checkRateLimit(`pin:${session.shopId}:${ip}`, 12, 60_000);
+  const limit = checkRateLimit(`pin:${session.shopId}`, 12, 60_000);
   if (!limit.allowed) {
     return NextResponse.json(
       { error: "Terlalu banyak percobaan PIN. Coba lagi satu menit." },

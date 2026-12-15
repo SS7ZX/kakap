@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { connectDB } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { getSession, getOwnerMode } from "@/lib/auth";
 import { Product } from "@/models/Product";
 import { Customer } from "@/models/Customer";
 import { Transaction } from "@/models/Transaction";
@@ -67,6 +67,15 @@ export async function POST(req: Request) {
       }))
     );
 
+    const ownerMode = await getOwnerMode(session.shopId);
+    if (!ownerMode) {
+      result.items = result.items.map((item) => ({
+        ...item,
+        unitCost: 0,
+        stockAvailable: null,
+      }));
+    }
+
     let queryAnswer: string | null = null;
     if (result.intent === "query") {
       const { start: startOfDay, end: endOfDay } = getJakartaDayRange();
@@ -82,12 +91,16 @@ export async function POST(req: Request) {
       let grossProfit = 0;
       for (const tx of todayTx) {
         revenue += tx.total;
-        for (const it of tx.items) {
-          grossProfit += (it.unitPrice - it.unitCost) * it.qty;
+        if (ownerMode) {
+          for (const it of tx.items) {
+            grossProfit += (it.unitPrice - it.unitCost) * it.qty;
+          }
         }
       }
 
-      queryAnswer = `Hari ini tercatat ${todayTx.length} transaksi dengan omzet Rp ${revenue.toLocaleString("id-ID")} dan perkiraan untung kasar Rp ${grossProfit.toLocaleString("id-ID")}.`;
+      queryAnswer = ownerMode
+        ? `Hari ini tercatat ${todayTx.length} transaksi dengan omzet Rp ${revenue.toLocaleString("id-ID")} dan perkiraan untung kasar Rp ${grossProfit.toLocaleString("id-ID")}.`
+        : `Hari ini tercatat ${todayTx.length} transaksi dengan omzet Rp ${revenue.toLocaleString("id-ID")}.`;
     }
 
     let currentCustomerDebt: number | null = null;
@@ -96,11 +109,15 @@ export async function POST(req: Request) {
         shopId: shopObjId,
         customerId: toObjectId(result.customerId),
       }).lean();
-      currentCustomerDebt = entries.reduce(
+      currentCustomerDebt = ownerMode ? entries.reduce(
         (acc, e) => (e.type === "debt" ? acc + e.amount : acc - e.amount),
         0
-      );
-      if (result.amount && result.amount > currentCustomerDebt) {
+      ) : null;
+      if (
+        result.amount &&
+        currentCustomerDebt !== null &&
+        result.amount > currentCustomerDebt
+      ) {
         result.notes.push(
           `Peringatan: Pembayaran Rp ${result.amount.toLocaleString("id-ID")} melebihi saldo kasbon saat ini (Rp ${currentCustomerDebt.toLocaleString("id-ID")}).`
         );

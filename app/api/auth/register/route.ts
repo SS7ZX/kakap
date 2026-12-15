@@ -17,8 +17,13 @@ const RegisterSchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    const ip = req.headers.get("x-forwarded-for") || "local";
-    const limit = checkRateLimit(`register:${ip}`, 10, 60_000);
+    const rawBody = sanitizeNoSQL(await req.json());
+    const parsedForLimit = RegisterSchema.safeParse(rawBody);
+    const limitKey =
+      parsedForLimit.success
+        ? `register:${parsedForLimit.data.email.toLowerCase()}`
+        : "register:invalid";
+    const limit = checkRateLimit(limitKey, 10, 60_000);
     if (!limit.allowed) {
       return NextResponse.json(
         { error: "Terlalu banyak percobaan. Coba lagi sebentar." },
@@ -26,7 +31,6 @@ export async function POST(req: Request) {
       );
     }
 
-    const rawBody = sanitizeNoSQL(await req.json());
     const parsed = RegisterSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(
