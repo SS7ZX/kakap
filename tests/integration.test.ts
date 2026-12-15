@@ -6,7 +6,54 @@ import { Transaction } from "../models/Transaction";
 import { LedgerEntry } from "../models/LedgerEntry";
 import { Product } from "../models/Product";
 import { Customer } from "../models/Customer";
+import { RateLimitBucket } from "../models/RateLimitBucket";
 import { ensureDebtBalance } from "../lib/debt-balance";
+import { checkPersistentRateLimit } from "../lib/rate-limit";
+
+test("persistent rate limiter enforces one atomic quota across concurrent requests", { concurrency: false }, async (context) => {
+  const mongo = await MongoMemoryServer.create();
+  context.after(async () => {
+    await mongoose.disconnect();
+    await mongo.stop();
+  });
+  await mongoose.connect(mongo.getUri());
+  await RateLimitBucket.syncIndexes();
+
+  const now = Date.now();
+  const results = await Promise.all(
+    Array.from({ length: 20 }, () =>
+      checkPersistentRateLimit("pin:shared-shop", 12, 15 * 60_000, now)
+    )
+  );
+  assert.equal(results.filter((result) => result.allowed).length, 12);
+  assert.equal(results.filter((result) => !result.allowed).length, 8);
+  assert.ok(results.filter((result) => !result.allowed).every(
+    (result) => result.retryAfterSec > 0
+  ));
+  assert.equal(await RateLimitBucket.countDocuments(), 1);
+  const storedBucket = await RateLimitBucket.findOne().lean();
+  assert.match(storedBucket?.keyHash ?? "", /^[a-f0-9]{64}$/);
+  assert.notEqual(storedBucket?.keyHash, "pin:shared-shop");
+
+  await mongoose.disconnect();
+  await mongoose.connect(mongo.getUri());
+  const afterReconnect = await checkPersistentRateLimit(
+    "pin:shared-shop",
+    12,
+    15 * 60_000,
+    now
+  );
+  assert.equal(afterReconnect.allowed, false);
+
+  const nextWindow = await checkPersistentRateLimit(
+    "pin:shared-shop",
+    12,
+    15 * 60_000,
+    now + 15 * 60_000
+  );
+  assert.equal(nextWindow.allowed, true);
+  assert.equal(await RateLimitBucket.countDocuments(), 2);
+});
 
 test("compound transaction idempotency and 20 parallel writes", { concurrency: false }, async (context) => {
   const mongo = await MongoMemoryServer.create();

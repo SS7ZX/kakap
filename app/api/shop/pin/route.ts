@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { connectDB } from "@/lib/db";
 import { getSession, getOwnerMode, setOwnerModeCookie, clearOwnerModeCookie } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkPersistentRateLimit } from "@/lib/rate-limit";
 import { sanitizeNoSQL, toObjectId } from "@/lib/security";
 import { Shop } from "@/models/Shop";
 
@@ -18,11 +18,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const limit = checkRateLimit(`pin:${session.shopId}`, 12, 60_000);
+  await connectDB();
+  const limit = await checkPersistentRateLimit(
+    `pin:${session.shopId}`,
+    12,
+    15 * 60_000
+  );
   if (!limit.allowed) {
     return NextResponse.json(
-      { error: "Terlalu banyak percobaan PIN. Coba lagi satu menit." },
-      { status: 429 }
+      { error: "Terlalu banyak percobaan PIN. Tunggu sebelum mencoba lagi." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
     );
   }
 
@@ -35,7 +40,6 @@ export async function POST(req: Request) {
     );
   }
 
-  await connectDB();
   const shop = await Shop.findOne({ _id: toObjectId(session.shopId) });
   if (!shop) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });

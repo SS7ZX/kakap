@@ -9,7 +9,14 @@ const read = (file: string) =>
 test("PIN limiter does not trust X-Forwarded-For", () => {
   const source = read("app/api/shop/pin/route.ts");
   assert.doesNotMatch(source, /x-forwarded-for/i);
+  assert.match(source, /checkPersistentRateLimit/);
   assert.match(source, /pin:\$\{session\.shopId\}/);
+});
+
+test("login limiter uses the persistent shared store", () => {
+  const source = read("app/api/auth/login/route.ts");
+  assert.match(source, /checkPersistentRateLimit/);
+  assert.match(source, /await connectDB\(\)/);
 });
 
 test("public demo limiter does not trust caller-supplied forwarding headers", () => {

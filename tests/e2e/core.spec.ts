@@ -808,3 +808,61 @@ test("parallel sale, restock, and debt-payment retries have one effect", async (
   expect(closeDayResult.conflictStatus).toBe(409);
   expect(closeDayResult.invalidStatus).toBe(400);
 });
+
+test("owner PIN lockout is shared and returns Retry-After", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const result = await page.evaluate(async () => {
+    for (let attempt = 1; attempt <= 13; attempt += 1) {
+      const response = await fetch("/api/shop/pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "verify", pin: "0000" }),
+      });
+      if (response.status === 429) {
+        return {
+          status: response.status,
+          retryAfter: response.headers.get("Retry-After"),
+          attempt,
+        };
+      }
+      if (!response.ok) return { status: response.status, retryAfter: null, attempt };
+    }
+    return { status: 200, retryAfter: null, attempt: 13 };
+  });
+
+  expect(result.status).toBe(429);
+  expect(Number(result.retryAfter)).toBeGreaterThan(0);
+  expect(result.attempt).toBeLessThanOrEqual(13);
+});
+
+test("login lockout returns Retry-After for repeated account attempts", async ({ page }) => {
+  await page.goto("/login");
+  const result = await page.evaluate(async () => {
+    const email = `rate-limit-${Date.now()}@kara.test`;
+    for (let attempt = 1; attempt <= 16; attempt += 1) {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password: "incorrect-password" }),
+      });
+      if (response.status === 429) {
+        return {
+          status: response.status,
+          retryAfter: response.headers.get("Retry-After"),
+          attempt,
+        };
+      }
+      if (response.status !== 401) {
+        return { status: response.status, retryAfter: null, attempt };
+      }
+    }
+    return { status: 401, retryAfter: null, attempt: 16 };
+  });
+
+  expect(result.status).toBe(429);
+  expect(Number(result.retryAfter)).toBeGreaterThan(0);
+  expect(result.attempt).toBe(16);
+});

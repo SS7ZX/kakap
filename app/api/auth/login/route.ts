@@ -7,7 +7,7 @@ import { User } from "@/models/User";
 import { Shop } from "@/models/Shop";
 import { setSessionCookie } from "@/lib/auth";
 import { sanitizeNoSQL } from "@/lib/security";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkPersistentRateLimit } from "@/lib/rate-limit";
 
 const LoginSchema = z.object({
   email: z.string().max(254).email(),
@@ -17,16 +17,29 @@ const LoginSchema = z.object({
 export async function POST(req: Request) {
   try {
     const rawBody = sanitizeNoSQL(await req.json());
+    await connectDB();
+    const globalLimit = await checkPersistentRateLimit(
+      "login:global",
+      300,
+      60_000
+    );
+    if (!globalLimit.allowed) {
+      return NextResponse.json(
+        { error: "Terlalu banyak percobaan masuk. Tunggu sebelum mencoba lagi." },
+        { status: 429, headers: { "Retry-After": String(globalLimit.retryAfterSec) } }
+      );
+    }
+
     const parsedForLimit = LoginSchema.safeParse(rawBody);
     const limitKey =
       parsedForLimit.success
         ? `login:${parsedForLimit.data.email.toLowerCase()}`
         : `login:invalid`;
-    const limit = checkRateLimit(limitKey, 15, 60_000);
+    const limit = await checkPersistentRateLimit(limitKey, 15, 15 * 60_000);
     if (!limit.allowed) {
       return NextResponse.json(
-        { error: "Terlalu banyak percobaan masuk. Tunggu 1 menit." },
-        { status: 429 }
+        { error: "Terlalu banyak percobaan masuk. Tunggu sebelum mencoba lagi." },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
       );
     }
 
@@ -38,7 +51,6 @@ export async function POST(req: Request) {
       );
     }
 
-    await connectDB();
     const user = await User.findOne({ email: parsed.data.email.toLowerCase() });
     if (!user) {
       return NextResponse.json(
@@ -73,7 +85,11 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ ok: true, shopName: shop.name });
-  } catch {
+  } catch (error) {
+    console.error(
+      "Login request failed",
+      error instanceof Error ? error.name : "UnknownError"
+    );
     return NextResponse.json(
       { error: "Gagal memproses permintaan masuk." },
       { status: 500 }
