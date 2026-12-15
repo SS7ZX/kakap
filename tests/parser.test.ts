@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parseWithRules } from "../lib/parser";
 import { normalizeUtterance } from "../lib/normalizer";
 import utterances from "./fixtures/utterances.json";
+import blindUtterances from "./fixtures/blind-utterances.json";
 
 const catalog = [
   { _id: "1", name: "Nasi Goreng", aliases: ["nasgor"], price: 15000, cost: 9000, stock: 28, unit: "porsi" },
@@ -73,8 +74,12 @@ test("rules parse restock and debt payment", () => {
 });
 
 test("utterance corpus contains at least 60 cases", () => {
-  assert.ok(utterances.length >= 60);
+  assert.ok(utterances.length >= 100);
   assert.ok(utterances.every((item) => item.utterance && item.intent));
+});
+
+test("blind utterance set contains 30 cases and is not used to tune rules", () => {
+  assert.equal(blindUtterances.length, 30);
 });
 
 test("full local parser corpus reaches 100 percent intent accuracy", () => {

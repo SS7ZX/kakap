@@ -38,12 +38,24 @@ export async function POST(
   const txId = toObjectId(id);
 
   await runWithOptionalTransaction(async (dbSession) => {
-    const txQuery = Transaction.findOne({
-      _id: txId,
-      shopId,
-      voidedAt: { $exists: false },
-    });
-    const tx = await (dbSession ? txQuery.session(dbSession) : txQuery);
+    const txQuery = Transaction.findOneAndUpdate(
+      {
+        _id: txId,
+        shopId,
+        voidedAt: { $exists: false },
+      },
+      {
+        $set: {
+          voidedAt: new Date(),
+          voidReason: parsed.data.reason,
+        },
+      },
+      {
+        new: false,
+        ...(dbSession ? { session: dbSession } : {}),
+      }
+    );
+    const tx = await txQuery;
     if (!tx) {
       throw new Error("Transaksi tidak ditemukan atau sudah dikoreksi.");
     }
@@ -60,6 +72,9 @@ export async function POST(
       if (!product) continue;
       if (tx.type === "restock") {
         product.stock = Math.max(0, product.stock - item.qty);
+        if (item.previousCost !== undefined) {
+          product.cost = item.previousCost;
+        }
       } else {
         product.stock += item.qty;
       }
@@ -81,9 +96,6 @@ export async function POST(
       );
     }
 
-    tx.voidedAt = new Date();
-    tx.voidReason = parsed.data.reason;
-    await tx.save(dbSession ? { session: dbSession } : undefined);
   });
 
   return NextResponse.json({ ok: true });

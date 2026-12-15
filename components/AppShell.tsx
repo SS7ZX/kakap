@@ -16,12 +16,13 @@ import {
 import { OwnerPinGate, STAFF_LOCK_KEY } from "./OwnerPinGate";
 
 const NAV_ITEMS = [
-  { href: "/kasir", label: "Kasir", icon: Mic },
-  { href: "/katalog", label: "Katalog", icon: Package },
+  { href: "/kasir", label: "Jual", icon: Mic },
+  { href: "/katalog", label: "Stok", icon: Package },
   { href: "/kasbon", label: "Kasbon", icon: BookOpen },
   { href: "/laporan", label: "Laporan", icon: BarChart3 },
   { href: "/pengaturan", label: "Pengaturan", icon: Settings },
 ];
+const MOBILE_NAV_ITEMS = NAV_ITEMS.filter((item) => item.href !== "/pengaturan");
 
 export function AppShell({
   shopName,
@@ -113,6 +114,7 @@ export function AppShell({
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={active ? "page" : undefined}
                   className={`relative flex min-h-[48px] items-center gap-2 px-3.5 py-2 text-sm font-semibold transition ${
                     active
                       ? "text-white"
@@ -170,14 +172,15 @@ export function AppShell({
       </main>
 
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 px-1 py-1 no-print">
-        <div className="grid grid-cols-5 gap-1">
-          {NAV_ITEMS.map((item) => {
+        <div className="grid grid-cols-4 gap-1">
+        {MOBILE_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 className={`relative min-h-[54px] flex flex-col items-center justify-center rounded-xl text-xs font-semibold transition ${
                   active
                     ? "bg-teal-50 text-[#0D9488]"

@@ -85,7 +85,7 @@ export function parseWithRules(
     };
   }
 
-  if (/(untung|omzet|pendapatan|berapa hari ini|laku berapa|berapa stok|stok .* berapa|berapa kasbon|kasbon .* berapa)/i.test(text)) {
+  if (/(untung|omzet|pendapatan|berapa hari ini|laku berapa|berapa stok|stok .* berapa|berapa kasbon|kasbon .* berapa|siapa .* kasbon|barang .* laris|berapa hari .* habis)/i.test(text)) {
     return {
       intent: "query",
       items: [],
@@ -117,7 +117,8 @@ export function parseWithRules(
   }
 
   const isRestock =
-    /^(beli|kulakan|stok|tambah stok|tambahkan stok)\b/i.test(text) ||
+    /^(beli|kulakan|stok|stock|tambah|tambah stok|tambahkan stok)\b/i.test(text) ||
+    /\b(seperempat|perempat|dua setengah|tiga perempat)\b/i.test(text) ||
     /^\s*(?:0\.5|1\.5|2\.5|3\.5|4\.5|5\.5)\s*(?:kilo|kg)\b/i.test(text) ||
     /^(dua|tiga|empat|lima|se)?tengah kilo\b/i.test(text) ||
     /\b(setengah|dua setengah)\s+(kilo|kg)\b/i.test(text);
@@ -209,6 +210,22 @@ export function parseWithRules(
     }
   }
 
+  for (const prod of catalog) {
+    const words = prod.name.toLowerCase().split(/\s+/).filter(Boolean);
+    if (
+      words.length > 1 &&
+      words.every((word) => text.includes(word)) &&
+      !items.some((item) => item.name.toLowerCase() === prod.name.toLowerCase())
+    ) {
+      const qtyMatch = text.match(new RegExp(`(\\d+)\\s*(?:porsi|gelas|bungkus|kg|kilo|pcs|buah|biji|potong|liter|botol)?\\s*(?:${words.join("|")})`, "i"));
+      items.push({
+        name: prod.name,
+        qty: qtyMatch ? parseInt(qtyMatch[1], 10) || 1 : 1,
+        unit_price: null,
+      });
+    }
+  }
+
   const knownItemNames = new Set(
     catalog.flatMap((prod) =>
       [prod.name, ...(prod.aliases || [])].map((name) => name.toLowerCase())
@@ -248,6 +265,17 @@ export function parseWithRules(
   }
 
   if (items.length === 0 && !totalAmount) {
+    if (isCredit && detectedCustomer) {
+      return {
+        intent: "sale_credit",
+        items,
+        customer_name: detectedCustomer,
+        amount: null,
+        paid_amount: partialPaid,
+        confidence: 0.6,
+        notes: ["Transaksi kasbon dengan pelanggan terdeteksi, tetapi nama barang perlu diperiksa."],
+      };
+    }
     return {
       intent: "unknown",
       items: [],

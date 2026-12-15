@@ -81,7 +81,7 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F2942]">
       <header className="sticky top-0 z-40 bg-[#0F2942] text-white px-4 py-4 border-b border-slate-700 no-print">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto flex min-h-[48px] items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5">
             <span className="w-10 h-10 rounded-xl bg-[#0F766E] flex items-center justify-center font-extrabold text-xl">K</span>
             <span><strong className="block text-xl leading-none">Kara</strong><span className="text-xs text-teal-100">Kasir Suara</span></span>
@@ -100,15 +100,21 @@ export default function LandingPage() {
         </div>
       </header>
 
-      <section className="bg-[#0F2942] text-white px-4 py-12 sm:py-16">
-        <div className="max-w-6xl mx-auto grid lg:grid-cols-[1.08fr_.92fr] gap-10 items-center">
+      <section className="bg-[#0F2942] text-white px-4 py-10 sm:py-14">
+        <div className="max-w-6xl mx-auto grid lg:grid-cols-[1.05fr_.95fr] gap-8 items-center">
           <div className="space-y-6">
-            <span className="inline-flex min-h-[36px] items-center px-3 rounded-full bg-[#F59E0B] text-[#0F2942] text-sm font-extrabold">Kasir suara untuk warung</span>
-            <h1 className="text-4xl sm:text-5xl font-extrabold leading-[1.08]">Catat penjualan sambil melayani pembeli</h1>
-            <p className="text-lg text-slate-200 max-w-xl">Bicara atau ketik satu kalimat untuk mencatat penjualan, stok, kulakan, dan kasbon. Periksa hasilnya sebelum disimpan.</p>
+            <h1 className="max-w-xl text-5xl sm:text-6xl font-extrabold leading-[0.98] tracking-tight">
+              Bilang saja.<br />
+              Langsung<br className="hidden sm:block" />
+              tercatat.
+            </h1>
+            <p className="max-w-lg text-base sm:text-lg text-slate-200 leading-relaxed">
+              Catat belanja, kasbon, dan stok cukup dari suara atau ketik.
+              Kara membuat struk singkat, lalu pemilik mengecek sebelum disimpan.
+            </p>
             <div className="flex flex-col sm:flex-row gap-3">
-              <button type="button" onClick={handleTryDemo} disabled={loadingDemo} className="min-h-[54px] px-6 rounded-xl bg-[#0F766E] hover:bg-[#115E59] font-bold flex items-center justify-center gap-2"><Mic className="w-5 h-5" />{loadingDemo ? "Membuka demo" : "Coba Demo Warung Bu Sari"}</button>
-              <Link href="/login" className="min-h-[54px] px-6 rounded-xl border border-slate-400 text-white font-bold flex items-center justify-center gap-2">Daftarkan Warung <ArrowRight className="w-4 h-4" /></Link>
+              <button type="button" onClick={handleTryDemo} disabled={loadingDemo} className="min-h-[54px] px-6 rounded-xl bg-[#0F766E] hover:bg-[#115E59] font-bold flex items-center justify-center gap-2"><Mic className="w-5 h-5" />{loadingDemo ? "Membuka demo" : "Coba demo gratis"}</button>
+              <Link href="/login" className="min-h-[54px] px-6 rounded-xl border border-slate-400 text-white font-bold flex items-center justify-center gap-2">Daftarkan warung <ArrowRight className="w-4 h-4" /></Link>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {["Bahasa warung sehari-hari", "Antrean saat internet putus", "Etalase WhatsApp tanpa komisi"].map((item) => (
@@ -143,13 +149,16 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section id="cara" className="max-w-6xl mx-auto px-4 py-12">
-        <h2 className="text-2xl sm:text-3xl font-extrabold text-center mb-7">Cara Kerja Kara</h2>
-        <div className="grid md:grid-cols-3 gap-4">
-          {[["1. Bicara atau ketik", "Sebutkan barang, jumlah, pembayaran, dan pelanggan"], ["2. Periksa hasil", "Edit barang, jumlah, harga, atau saldo kasbon"], ["3. Simpan dan bagikan", "Perbarui stok dan kasbon lalu kirim struk digital"]].map(([title, text], index) => (
-            <div key={title} className="bg-white rounded-2xl border border-slate-200 p-5">
-              <span className="w-11 h-11 rounded-xl bg-teal-50 text-[#0D9488] flex items-center justify-center mb-4 font-extrabold">{index + 1}</span>
-              <h3 className="font-extrabold mb-1">{title}</h3><p className="text-sm text-slate-600">{text}</p>
+      <section id="cara" className="bg-[#163554] text-white border-y border-slate-600 px-4">
+        <div className="max-w-6xl mx-auto grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-600">
+          {[
+            ["Bilang", "Bicara atau ketik belanja, kasbon, dan stok."],
+            ["Periksa", "Lihat barang, jumlah, uang masuk, dan utang."],
+            ["Simpan", "Stok dan kasbon berubah sesudah disetujui."],
+          ].map(([title, text]) => (
+            <div key={title} className="py-7 md:px-7">
+              <h2 className="text-base font-extrabold">{title}</h2>
+              <p className="mt-1 text-sm text-slate-200">{text}</p>
             </div>
           ))}
         </div>

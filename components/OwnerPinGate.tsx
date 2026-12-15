@@ -87,11 +87,11 @@ export function OwnerPinGate({
 
       {open && (
         <div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="pin-title" className="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <KeyRound className="w-5 h-5 text-[#0D9488]" />
-                <h2 className="font-extrabold text-[#0F2942]">Masuk Mode Pemilik</h2>
+                <h2 id="pin-title" className="font-extrabold text-[#0F2942]">Masuk Mode Pemilik</h2>
               </div>
               <button type="button" onClick={() => setOpen(false)} className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-xl hover:bg-slate-100" aria-label="Tutup">
                 <X className="w-5 h-5" />

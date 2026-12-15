@@ -5,6 +5,12 @@ import { getSession, getOwnerMode } from "@/lib/auth";
 import { seedDemoShop } from "@/lib/seed-data";
 
 export async function POST() {
+  if (process.env.DEMO_RESET_ENABLED !== "true") {
+    return NextResponse.json(
+      { error: "Reset demo publik dinonaktifkan." },
+      { status: 403 }
+    );
+  }
   const session = await getSession();
   if (!session || !session.isDemo) {
     return NextResponse.json(

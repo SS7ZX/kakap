@@ -20,6 +20,9 @@ import {
   enqueueOfflineTransaction,
   flushOfflineQueue,
   getOfflineQueueForShop,
+  enqueueOfflinePayment,
+  flushOfflinePayments,
+  getOfflinePaymentQueue,
 } from "@/lib/offline-queue";
 import { DigitalReceiptModal, ReceiptData } from "./DigitalReceiptModal";
 
@@ -113,13 +116,20 @@ export function VoiceCashier({
   };
 
   useEffect(() => {
-    setOfflineCount(getOfflineQueueForShop(shopId).length);
+    setOfflineCount(
+      getOfflineQueueForShop(shopId).length +
+      getOfflinePaymentQueue(shopId).length
+    );
     const syncNow = async () => {
       const synced = await flushOfflineQueue(shopId);
-      setOfflineCount(getOfflineQueueForShop(shopId).length);
-      if (synced > 0) {
+      const paymentsSynced = await flushOfflinePayments(shopId);
+      setOfflineCount(
+        getOfflineQueueForShop(shopId).length +
+        getOfflinePaymentQueue(shopId).length
+      );
+      if (synced > 0 || paymentsSynced > 0) {
         setSuccessMsg(
-          `${synced} transaksi offline berhasil disinkronkan ke server.`
+          `${synced + paymentsSynced} item offline berhasil disinkronkan ke server.`
         );
         onTransactionSaved();
       }
@@ -326,6 +336,28 @@ export function VoiceCashier({
     setDraft({ ...draft, items: nextItems, total: nextTotal });
   };
 
+  const saveItemAlias = async (productId: string, alias: string) => {
+    try {
+      const listResponse = await fetch("/api/products");
+      if (!listResponse.ok) return;
+      const list = await listResponse.json();
+      const product = (list.products as Array<{ _id: string; aliases?: string[] }>).find(
+        (item) => item._id === productId
+      );
+      if (!product) return;
+      await fetch(`/api/products/${productId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          aliases: [...new Set([...(product.aliases || []), alias])],
+        }),
+      });
+      setSuccessMsg(`Alias "${alias}" ditawarkan dan disimpan ke katalog.`);
+    } catch {
+      setErrorMsg("Alias belum dapat disimpan.");
+    }
+  };
+
   const addEmptyItem = () => {
     if (!draft) return;
     setWasEdited(true);
@@ -355,6 +387,25 @@ export function VoiceCashier({
 
     try {
       if (draft.intent === "debt_payment") {
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          enqueueOfflinePayment({
+            shopId,
+            customerId: draft.customerId || undefined,
+            customerName: draft.customerName || undefined,
+            amount: Number(draft.amount || draft.total || 0),
+            note: `Via suara: "${draft.rawTranscript}"`,
+            idempotencyKey: idempotencyKey || `payment-${uuidv4()}`,
+            queuedAt: new Date().toISOString(),
+          });
+          setOfflineCount(
+            getOfflineQueueForShop(shopId).length +
+            getOfflinePaymentQueue(shopId).length
+          );
+          setSuccessMsg("Pembayaran kasbon disimpan di antrean offline.");
+          setDraft(null);
+          setTranscript("");
+          return;
+        }
         const res = await fetch("/api/debts/payments", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -363,6 +414,7 @@ export function VoiceCashier({
             customerName: draft.customerName,
             amount: Number(draft.amount || draft.total || 0),
             note: `Via suara: "${draft.rawTranscript}"`,
+            idempotencyKey: idempotencyKey || `payment-${uuidv4()}`,
           }),
         });
         const data = await res.json();
@@ -414,7 +466,10 @@ export function VoiceCashier({
             ...txPayload,
             queuedAt: new Date().toISOString(),
           });
-          setOfflineCount(getOfflineQueueForShop(shopId).length);
+          setOfflineCount(
+            getOfflineQueueForShop(shopId).length +
+            getOfflinePaymentQueue(shopId).length
+          );
           setSuccessMsg(
             "Jaringan sedang terputus. Transaksi disimpan di antrean offline dan akan otomatis terkirim saat sinyal kembali."
           );
@@ -500,7 +555,10 @@ export function VoiceCashier({
             type="button"
             onClick={async () => {
               const synced = await flushOfflineQueue(shopId);
-              setOfflineCount(getOfflineQueueForShop(shopId).length);
+              setOfflineCount(
+                getOfflineQueueForShop(shopId).length +
+                getOfflinePaymentQueue(shopId).length
+              );
               if (synced > 0) onTransactionSaved();
             }}
             className="text-xs font-bold bg-amber-600 text-white px-3 py-1.5 rounded-lg flex items-center gap-1"
@@ -823,6 +881,40 @@ export function VoiceCashier({
                   </select>
                 </div>
 
+                {draft.intent === "sale" && (
+                  <div className="rounded-xl border border-teal-200 bg-teal-50 p-3 space-y-2">
+                    <label className="block text-xs font-bold text-slate-700">Uang diterima</label>
+                    <input
+                      type="number"
+                      min={draft.total}
+                      value={draft.paidAmount || draft.total}
+                      onChange={(event) => {
+                        setWasEdited(true);
+                        setDraft({ ...draft, paidAmount: Math.max(draft.total, Number(event.target.value || draft.total)) });
+                      }}
+                      className="w-full min-h-[48px] rounded-xl border border-teal-300 bg-white px-3 font-bold tabular-nums"
+                    />
+                    <div className="grid grid-cols-3 gap-2">
+                      {[draft.total, Math.ceil(draft.total / 50000) * 50000, Math.ceil(draft.total / 100000) * 100000].map((amount, index) => (
+                        <button
+                          key={`${amount}-${index}`}
+                          type="button"
+                          onClick={() => {
+                            setWasEdited(true);
+                            setDraft({ ...draft, paidAmount: amount });
+                          }}
+                          className="min-h-[48px] rounded-xl border border-teal-300 bg-white px-2 text-xs font-bold"
+                        >
+                          Rp {amount.toLocaleString("id-ID")}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-sm font-bold text-[#0F766E]">
+                      Kembalian Rp {Math.max(0, (draft.paidAmount || draft.total) - draft.total).toLocaleString("id-ID")}
+                    </p>
+                  </div>
+                )}
+
                 {draft.intent === "sale_credit" && (
                   <div>
                     <label className="block text-xs font-bold text-slate-600 mb-1">
@@ -882,6 +974,21 @@ export function VoiceCashier({
                       }}
                       className="w-full min-h-[48px] px-3 rounded-lg border border-amber-300 bg-white font-bold tabular-nums"
                     />
+                    <div className="mt-2 grid grid-cols-3 gap-2">
+                      {[20000, 50000, 100000].map((amount) => (
+                        <button
+                          key={amount}
+                          type="button"
+                          onClick={() => {
+                            setWasEdited(true);
+                            setDraft({ ...draft, paidAmount: Math.min(draft.total, amount) });
+                          }}
+                          className="min-h-[48px] rounded-xl border border-amber-300 bg-white px-2 text-xs font-bold"
+                        >
+                          Rp {amount.toLocaleString("id-ID")}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                   <div className="text-right">
                     <span className="text-xs text-amber-800 block">
@@ -915,9 +1022,9 @@ export function VoiceCashier({
                 {draft.items.map((item, idx) => (
                   <div
                     key={idx}
-                    className="grid grid-cols-12 gap-2 items-center bg-slate-50 p-2.5 rounded-xl border border-slate-200"
+                    className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-slate-50 p-2.5 rounded-xl border border-slate-200"
                   >
-                    <div className="col-span-4">
+                    <div className="sm:col-span-4">
                       <input
                         type="text"
                         value={item.name}
@@ -932,8 +1039,17 @@ export function VoiceCashier({
                           Barang belum ada di katalog; pilih barang lain atau tambahkan dari Katalog
                         </span>
                       )}
+                      {item.productId && item.name !== item.spokenName && (
+                        <button
+                          type="button"
+                          onClick={() => void saveItemAlias(item.productId!, item.name)}
+                          className="mt-1 min-h-[44px] w-full rounded-lg border border-teal-200 bg-teal-50 px-2 text-[11px] font-bold text-[#0F766E]"
+                        >
+                          Simpan koreksi sebagai alias
+                        </button>
+                      )}
                     </div>
-                    <div className="col-span-4 flex items-center gap-1">
+                    <div className="sm:col-span-4 flex items-center gap-1">
                       <button type="button" onClick={() => updateItem(idx, "qty", Math.max(1, item.qty - 1))} className="w-11 h-11 shrink-0 rounded-lg border border-slate-300 font-extrabold">-</button>
                       <input
                         type="number"
@@ -946,7 +1062,7 @@ export function VoiceCashier({
                       />
                       <button type="button" onClick={() => updateItem(idx, "qty", item.qty + 1)} className="w-11 h-11 shrink-0 rounded-lg border border-slate-300 font-extrabold">+</button>
                     </div>
-                    <div className="col-span-3">
+                    <div className="sm:col-span-3">
                       <input
                         type="number"
                         min={0}
@@ -960,7 +1076,7 @@ export function VoiceCashier({
                         Rp {(item.qty * item.unitPrice).toLocaleString("id-ID")}
                       </p>
                     </div>
-                    <div className="col-span-1 flex justify-center">
+                    <div className="sm:col-span-1 flex justify-center">
                       <button
                         type="button"
                         onClick={() => removeItem(idx)}

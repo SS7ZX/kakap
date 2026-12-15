@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { CheckCircle2, MessageCircle, X } from "lucide-react";
 
 export interface ReceiptData {
@@ -19,6 +20,14 @@ export function DigitalReceiptModal({
   receipt: ReceiptData | null;
   onClose: () => void;
 }) {
+  useEffect(() => {
+    if (!receipt) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [receipt, onClose]);
   if (!receipt) return null;
 
   const remainingDebt = Math.max(0, receipt.total - receipt.paidAmount);
@@ -52,11 +61,11 @@ export function DigitalReceiptModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-xl">
+      <div role="dialog" aria-modal="true" aria-labelledby="receipt-title" className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-xl">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-emerald-600 font-bold">
             <CheckCircle2 className="w-6 h-6" />
-            <span>Transaksi Tersimpan</span>
+            <span id="receipt-title">Transaksi Tersimpan</span>
           </div>
           <button
             type="button"

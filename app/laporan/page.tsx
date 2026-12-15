@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Printer, Activity, Lightbulb } from "lucide-react";
 import { OwnerPinGate, STAFF_LOCK_KEY } from "@/components/OwnerPinGate";
+import { getJakartaDateKey } from "@/lib/date";
 
 interface ReportPayload {
   shopMeta: {
@@ -59,10 +60,14 @@ export default function LaporanPage() {
     isDemo: boolean;
   } | null>(null);
   const [report, setReport] = useState<ReportPayload | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(
-    new Date().toISOString().slice(0, 10)
+    getJakartaDateKey(new Date())
   );
   const [staffLocked, setStaffLocked] = useState(false);
+  const [openingCash, setOpeningCash] = useState("");
+  const [closingCash, setClosingCash] = useState("");
+  const [closeMessage, setCloseMessage] = useState<string | null>(null);
 
   // State Simulasi Untung Bulanan
   const [extraDailySales, setExtraDailySales] = useState(3);
@@ -80,6 +85,9 @@ export default function LaporanPage() {
     const res = await fetch(`/api/reports/daily?date=${selectedDate}`);
     if (res.ok) {
       setReport(await res.json());
+      setReportError(null);
+    } else {
+      setReportError("Laporan belum dapat dimuat.");
     }
   }, [router, selectedDate]);
 
@@ -95,10 +103,48 @@ export default function LaporanPage() {
     return () => window.removeEventListener("kara-lock-changed", sync);
   }, []);
 
-  if (!session || !report) return null;
+  if (!session) return null;
+  if (reportError) {
+    return (
+      <AppShell shopName={session.shopName} isDemo={session.isDemo}>
+        <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm font-semibold text-rose-800">
+          {reportError}
+          <button type="button" onClick={loadReport} className="mt-3 min-h-[48px] rounded-xl border border-rose-300 bg-white px-4">Coba lagi</button>
+        </div>
+      </AppShell>
+    );
+  }
+  if (!report) {
+    return (
+      <AppShell shopName={session.shopName} isDemo={session.isDemo}>
+        <div className="text-sm text-slate-500" aria-live="polite">Memuat laporan...</div>
+      </AppShell>
+    );
+  }
 
   const maxRev = Math.max(...report.trend7Days.map((d) => d.revenue), 1);
   const projectedExtraMonthlyProfit = extraDailySales * avgProfitPerTx * 30;
+
+  const handleCloseDay = async () => {
+    setCloseMessage(null);
+    const response = await fetch("/api/reports/close-day", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        dateKey: selectedDate,
+        openingCash: Number(openingCash || 0),
+        closingCash: Number(closingCash || 0),
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      setCloseMessage(data.error || "Gagal menutup hari.");
+      return;
+    }
+    setCloseMessage(
+      `Tutup hari: uang masuk Rp ${data.close.cashIn.toLocaleString("id-ID")}, utang baru Rp ${data.close.debtNew.toLocaleString("id-ID")}, selisih Rp ${data.close.difference.toLocaleString("id-ID")}.`
+    );
+  };
 
   const downloadCsv = () => {
     const csvEscape = (value: string | number) =>
@@ -138,6 +184,21 @@ export default function LaporanPage() {
   return (
     <AppShell shopName={session.shopName} isDemo={session.isDemo}>
       <div className="space-y-5">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3 no-print">
+          <h2 className="font-extrabold text-[#0F2942]">Tutup hari</h2>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="text-xs font-bold text-slate-600">Uang awal
+              <input type="number" min={0} value={openingCash} onChange={(event) => setOpeningCash(event.target.value)} className="mt-1 w-full min-h-[48px] rounded-xl border border-slate-300 px-3" />
+            </label>
+            <label className="text-xs font-bold text-slate-600">Uang kas nyata
+              <input type="number" min={0} value={closingCash} onChange={(event) => setClosingCash(event.target.value)} className="mt-1 w-full min-h-[48px] rounded-xl border border-slate-300 px-3" />
+            </label>
+          </div>
+          <button type="button" onClick={handleCloseDay} disabled={!openingCash || !closingCash} className="min-h-[48px] w-full rounded-xl bg-[#0F766E] px-4 font-bold text-white disabled:opacity-50">
+            Tutup hari ini
+          </button>
+          {closeMessage && <p role="status" className="text-sm font-semibold text-[#0F2942]">{closeMessage}</p>}
+        </div>
         <div className="print-only break-inside-avoid border border-slate-300 p-5">
           <div className="flex items-start justify-between">
             <div>

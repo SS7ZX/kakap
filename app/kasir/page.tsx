@@ -46,6 +46,7 @@ export default function KasirPage() {
     shopId: string;
   } | null>(null);
   const [daily, setDaily] = useState<DailyData | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     const meRes = await fetch("/api/auth/me");
@@ -59,6 +60,9 @@ export default function KasirPage() {
     const repRes = await fetch("/api/reports/daily");
     if (repRes.ok) {
       setDaily(await repRes.json());
+      setReportError(null);
+    } else {
+      setReportError("Ringkasan harian belum dapat dimuat.");
     }
   }, [router]);
 
@@ -81,6 +85,11 @@ export default function KasirPage() {
   return (
     <AppShell shopName={session.shopName} isDemo={session.isDemo}>
       <div className="space-y-5">
+        {reportError && (
+          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
+            {reportError} <button type="button" onClick={loadData} className="ml-2 min-h-[44px] underline">Coba lagi</button>
+          </div>
+        )}
         {/* Ringkasan & Progres Target Harian */}
         <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
           <div className="grid grid-cols-3 gap-3">

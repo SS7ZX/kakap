@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { connectDB, runWithOptionalTransaction } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { getSession, getOwnerMode } from "@/lib/auth";
 import { Product } from "@/models/Product";
 import { Customer } from "@/models/Customer";
 import { Transaction } from "@/models/Transaction";
@@ -22,16 +22,17 @@ const SaveTransactionSchema = z.object({
       z.object({
         productId: z.string().nullable().optional(),
         name: z.string().min(1).max(80),
-        qty: z.number().finite().positive().max(100000),
-        unitPrice: z.number().finite().nonnegative().max(100000000),
-        unitCost: z.number().finite().nonnegative().max(100000000).optional(),
+        qty: z.number().finite().positive().max(100000)
+          .refine((value) => Math.round(value * 100) === value * 100, "Qty maksimal 2 desimal"),
+        unitPrice: z.number().int().nonnegative().max(100000000),
+        unitCost: z.number().int().nonnegative().max(100000000).optional(),
       })
     )
     .max(100)
     .min(1, "Minimal 1 barang dalam transaksi"),
   customerId: z.string().nullable().optional(),
   customerName: z.string().max(80).nullable().optional(),
-  paidAmount: z.number().finite().nonnegative().max(100000000).optional(),
+  paidAmount: z.number().int().nonnegative().max(100000000).optional(),
   source: z.enum(["voice", "typed"]).default("voice"),
   rawTranscript: z.string().max(500).default(""),
   parserSource: z.enum(["gemini", "rule_fallback"]).default("gemini"),
@@ -55,6 +56,15 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+    if (
+      parsed.data.type === "restock" &&
+      !(await getOwnerMode(session.shopId))
+    ) {
+      return NextResponse.json(
+        { error: "Kulakan hanya tersedia dalam mode pemilik." },
+        { status: 403 }
+      );
+    }
 
     await connectDB();
     const shopObjId = toObjectId(session.shopId);
@@ -75,6 +85,7 @@ export async function POST(req: Request) {
 
       for (const item of parsed.data.items) {
         let productDoc = null;
+        let previousCost: number | undefined;
 
         if (item.productId && isValidObjectId(item.productId)) {
           const productQuery = Product.findOne({
@@ -121,19 +132,35 @@ export async function POST(req: Request) {
           productDoc = created[0];
         } else {
           if (parsed.data.type === "restock") {
+            previousCost = productDoc.cost;
             productDoc.stock += item.qty;
             if (item.unitPrice > 0) {
               productDoc.cost = item.unitPrice;
             }
           } else {
-            if (productDoc.stock < item.qty) {
+            const stockQuery = Product.findOneAndUpdate(
+              {
+                _id: productDoc._id,
+                shopId: shopObjId,
+                stock: { $gte: item.qty },
+              },
+              { $inc: { stock: -item.qty } },
+              {
+                new: true,
+                ...(dbSession ? { session: dbSession } : {}),
+              }
+            );
+            const decremented = await stockQuery;
+            if (!decremented) {
               throw new Error(
                 `Stok ${productDoc.name} tidak cukup. Tersedia ${productDoc.stock}, diminta ${item.qty}.`
               );
             }
-            productDoc.stock -= item.qty;
+            productDoc = decremented;
           }
-          await productDoc.save(dbSession ? { session: dbSession } : undefined);
+          if (parsed.data.type === "restock") {
+            await productDoc.save(dbSession ? { session: dbSession } : undefined);
+          }
         }
 
         const unitCost =
@@ -153,6 +180,9 @@ export async function POST(req: Request) {
           qty: item.qty,
           unitPrice: resolvedUnitPrice,
           unitCost,
+          ...(parsed.data.type === "restock"
+            ? { previousCost }
+            : {}),
         });
       }
 

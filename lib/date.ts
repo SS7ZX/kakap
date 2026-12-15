@@ -15,6 +15,18 @@ export function getJakartaDateKey(date: Date = new Date()): string {
 export function getJakartaDayRange(dateKey?: string): { start: Date; end: Date } {
   const key =
     dateKey || getJakartaDateKey(new Date());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) {
+    throw new Error("Format tanggal wajib YYYY-MM-DD.");
+  }
+  const [year, month, day] = key.split("-").map(Number);
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (
+    probe.getUTCFullYear() !== year ||
+    probe.getUTCMonth() !== month - 1 ||
+    probe.getUTCDate() !== day
+  ) {
+    throw new Error("Tanggal tidak valid.");
+  }
 
   return {
     start: new Date(`${key}T00:00:00+07:00`),

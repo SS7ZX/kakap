@@ -33,7 +33,9 @@ const customers = [
 ];
 
 const fixturePath = path.join(process.cwd(), "tests", "fixtures", "utterances.json");
+const blindPath = path.join(process.cwd(), "tests", "fixtures", "blind-utterances.json");
 const fixtures = JSON.parse(fs.readFileSync(fixturePath, "utf8")) as Fixture[];
+const blindFixtures = JSON.parse(fs.readFileSync(blindPath, "utf8")) as Fixture[];
 
 const mismatches: Array<{ utterance: string; expected: string; actual: string }> = [];
 const counts: Record<string, { correct: number; total: number }> = {};
@@ -62,4 +64,19 @@ console.log(JSON.stringify({
   accuracy: Number((correct / fixtures.length * 100).toFixed(1)),
   counts,
   mismatches,
+  blind: (() => {
+    const blindMismatches: Array<{ utterance: string; expected: string; actual: string }> = [];
+    for (const fixture of blindFixtures) {
+      const normalized = normalizeUtterance(fixture.utterance).normalizedText;
+      const parsed = parseWithRules(normalized, catalog, customers);
+      if (parsed.intent !== fixture.intent) {
+        blindMismatches.push({ utterance: fixture.utterance, expected: fixture.intent, actual: parsed.intent });
+      }
+    }
+    return {
+      total: blindFixtures.length,
+      correct: blindFixtures.length - blindMismatches.length,
+      mismatches: blindMismatches,
+    };
+  })(),
 }, null, 2));

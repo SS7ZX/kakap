@@ -39,9 +39,9 @@ export function StorefrontQRModal({
 
       {open && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="qr-title" className="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
-              <h2 className="font-extrabold text-lg text-[#0F2942]">
+              <h2 id="qr-title" className="font-extrabold text-lg text-[#0F2942]">
                 Etalase Daring Warung
               </h2>
               <button

@@ -73,6 +73,7 @@ export async function POST(req: Request) {
 
       const todayTx = await Transaction.find({
         shopId: shopObjId,
+        voidedAt: { $exists: false },
         createdAt: { $gte: startOfDay, $lte: endOfDay },
         type: { $in: ["sale", "sale_credit"] },
       }).lean();

@@ -15,9 +15,9 @@ import {
 const DebtPaymentSchema = z.object({
   customerId: z.string().optional(),
   customerName: z.string().optional(),
-  amount: z.number().finite().positive("Nominal pembayaran harus lebih dari 0").max(100000000),
+  amount: z.number().int().positive("Nominal pembayaran harus lebih dari 0").max(100000000),
   note: z.string().max(200).optional(),
-  idempotencyKey: z.string().min(8).max(100).optional(),
+  idempotencyKey: z.string().min(8).max(100),
 });
 
 export async function POST(req: Request) {

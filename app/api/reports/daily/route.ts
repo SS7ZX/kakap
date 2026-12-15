@@ -35,6 +35,7 @@ export async function GET(req: Request) {
       Shop.findById(shopObjId).lean(),
       Transaction.find({
         shopId: shopObjId,
+        voidedAt: { $exists: false },
         createdAt: { $gte: startOfDay, $lte: endOfDay },
       })
         .sort({ createdAt: -1 })
@@ -45,11 +46,13 @@ export async function GET(req: Request) {
       }).lean(),
       Transaction.find({
         shopId: shopObjId,
+        voidedAt: { $exists: false },
         createdAt: { $gte: thirtyDaysAgo, $lte: endOfDay },
         type: { $in: ["sale", "sale_credit"] },
       }).lean(),
       Transaction.find({
         shopId: shopObjId,
+        voidedAt: { $exists: false },
         createdAt: { $gte: thirtyDaysAgo, $lte: endOfDay },
       }).lean(),
       LedgerEntry.find({ shopId: shopObjId }).lean(),

@@ -38,38 +38,29 @@ export async function connectDB(): Promise<typeof mongoose> {
 export async function runWithOptionalTransaction<T>(
   work: (session: mongoose.ClientSession | null) => Promise<T>
 ): Promise<T> {
-  if (process.env.NODE_ENV === "production") {
-    const session = await mongoose.startSession();
-    try {
-      let result: T;
-      await session.withTransaction(async () => {
-        result = await work(session);
-      });
-      return result!;
-    } finally {
-      await session.endSession();
-    }
-  }
-
   const session = await mongoose.startSession();
   try {
     let result: T;
-    await session.withTransaction(async () => {
-      result = await work(session);
-    });
-    return result!;
-  } catch (error) {
-    const err = error as { code?: number; message?: string };
-    const standaloneError =
-      err.code === 20 ||
-      (typeof err.message === "string" &&
-        err.message.includes(
-          "Transaction numbers are only allowed on a replica set"
-        ));
-    if (standaloneError) {
-      return work(null);
+    try {
+      await session.withTransaction(async () => {
+        result = await work(session);
+      });
+    } catch (error) {
+      const err = error as { code?: number; message?: string };
+      const standalone =
+        err.code === 20 ||
+        (typeof err.message === "string" &&
+          err.message.includes(
+            "Transaction numbers are only allowed on a replica set"
+          ));
+      if (process.env.NODE_ENV === "production" && standalone) {
+        throw new Error(
+          "Database produksi wajib memakai replica set agar transaksi atomik."
+        );
+      }
+      throw error;
     }
-    throw error;
+    return result!;
   } finally {
     await session.endSession();
   }
