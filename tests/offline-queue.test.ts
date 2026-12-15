@@ -5,7 +5,9 @@ import {
   flushOfflinePayments,
   flushOfflineQueue,
   getOfflinePaymentQueue,
+  getOfflineQueueFailures,
   getOfflineQueueForShop,
+  updateFailedOfflineQueueItem,
   type QueuedTransactionPayload,
 } from "../lib/offline-queue";
 
@@ -81,6 +83,94 @@ test("payment queue rejects non-array and cross-shop records", () => {
       }])
     );
     assert.throws(() => getOfflinePaymentQueue("shop-a"), /antrean offline/i);
+  });
+});
+
+test("failed offline transactions can be repaired without changing their idempotency key", () => {
+  withLocalStorage((storage) => {
+    const shopId = "shop-a";
+    const key = `kara_offline_tx_queue_v1_${shopId}`;
+    const failed: QueuedTransactionPayload = {
+      shopId,
+      type: "sale",
+      items: [{
+        productId: null,
+        name: "",
+        qty: 1,
+        unitPrice: 500,
+        unitCost: 0,
+      }],
+      customerId: null,
+      customerName: null,
+      paidAmount: 500,
+      source: "typed",
+      rawTranscript: "jual barang",
+      parserSource: "rule_fallback",
+      wasEdited: false,
+      durationMs: 1000,
+      idempotencyKey: "repairable-transaction-key",
+      queuedAt: new Date().toISOString(),
+      syncError: "Nama barang wajib diisi.",
+      syncStatus: 400,
+    };
+    storage.setItem(key, JSON.stringify([failed]));
+
+    const [failure] = getOfflineQueueFailures(shopId);
+    assert.equal(failure?.type, "transaction");
+    if (!failure || failure.type !== "transaction") {
+      throw new Error("Expected a transaction queue failure");
+    }
+
+    updateFailedOfflineQueueItem(shopId, failure, {
+      ...failed,
+      items: [{ ...failed.items[0], name: "Nasi Goreng" }],
+      syncError: undefined,
+      syncStatus: undefined,
+    });
+
+    const [repaired] = getOfflineQueueForShop(shopId);
+    assert.equal(repaired.idempotencyKey, failed.idempotencyKey);
+    assert.equal(repaired.items[0].name, "Nasi Goreng");
+    assert.equal(repaired.syncError, undefined);
+    assert.equal(repaired.syncStatus, undefined);
+    assert.deepEqual(getOfflineQueueFailures(shopId), []);
+  });
+});
+
+test("failed offline payments can be repaired without changing their idempotency key", () => {
+  withLocalStorage((storage) => {
+    const shopId = "shop-a";
+    const key = `kara_offline_payment_queue_v1_${shopId}`;
+    const failed = {
+      shopId,
+      customerName: "Bu Rina",
+      amount: 1500,
+      idempotencyKey: "repairable-payment-key",
+      queuedAt: new Date().toISOString(),
+      syncError: "Pembayaran melebihi saldo kasbon.",
+      syncStatus: 400,
+    };
+    storage.setItem(key, JSON.stringify([failed]));
+
+    const [failure] = getOfflineQueueFailures(shopId);
+    assert.equal(failure?.type, "payment");
+    if (!failure || failure.type !== "payment") {
+      throw new Error("Expected a payment queue failure");
+    }
+
+    updateFailedOfflineQueueItem(shopId, failure, {
+      ...failed,
+      amount: 1000,
+      syncError: undefined,
+      syncStatus: undefined,
+    });
+
+    const [repaired] = getOfflinePaymentQueue(shopId);
+    assert.equal(repaired.amount, 1000);
+    assert.equal(repaired.idempotencyKey, failed.idempotencyKey);
+    assert.equal(repaired.syncError, undefined);
+    assert.equal(repaired.syncStatus, undefined);
+    assert.deepEqual(getOfflineQueueFailures(shopId), []);
   });
 });
 

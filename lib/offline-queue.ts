@@ -21,6 +21,7 @@ export interface QueuedTransactionPayload {
   idempotencyKey: string;
   queuedAt: string;
   syncError?: string;
+  syncStatus?: number;
 }
 
 export interface QueuedPaymentPayload {
@@ -32,6 +33,7 @@ export interface QueuedPaymentPayload {
   idempotencyKey: string;
   queuedAt: string;
   syncError?: string;
+  syncStatus?: number;
 }
 
 const PAYMENT_QUEUE_KEY = "kara_offline_payment_queue_v1";
@@ -43,12 +45,23 @@ export class OfflineQueueError extends Error {
   }
 }
 
-export interface OfflineQueueFailure {
-  type: "transaction" | "payment";
-  idempotencyKey: string;
-  label: string;
-  error: string;
-}
+export type OfflineQueueFailure =
+  | {
+      type: "transaction";
+      idempotencyKey: string;
+      label: string;
+      error: string;
+      status?: number;
+      payload: QueuedTransactionPayload;
+    }
+  | {
+      type: "payment";
+      idempotencyKey: string;
+      label: string;
+      error: string;
+      status?: number;
+      payload: QueuedPaymentPayload;
+    };
 
 async function getSyncError(response: Response): Promise<string> {
   const body: unknown = await response.json().catch(() => null);
@@ -110,7 +123,11 @@ function isQueuedTransaction(
     value.idempotencyKey.length > 0 &&
     typeof value.queuedAt === "string" &&
     !Number.isNaN(Date.parse(value.queuedAt)) &&
-    isOptionalString(value.syncError)
+    isOptionalString(value.syncError) &&
+    (value.syncStatus === undefined ||
+      (Number.isInteger(value.syncStatus) &&
+        Number(value.syncStatus) >= 400 &&
+        Number(value.syncStatus) <= 599))
   );
 }
 
@@ -130,7 +147,11 @@ function isQueuedPayment(
     value.idempotencyKey.length > 0 &&
     typeof value.queuedAt === "string" &&
     !Number.isNaN(Date.parse(value.queuedAt)) &&
-    isOptionalString(value.syncError)
+    isOptionalString(value.syncError) &&
+    (value.syncStatus === undefined ||
+      (Number.isInteger(value.syncStatus) &&
+        Number(value.syncStatus) >= 400 &&
+        Number(value.syncStatus) <= 599))
   );
 }
 
@@ -190,6 +211,8 @@ export function getOfflineQueueFailures(shopId: string): OfflineQueueFailure[] {
         ? [{
             type: "transaction" as const,
             idempotencyKey: item.idempotencyKey,
+            status: item.syncStatus,
+            payload: item,
             label: `${item.type === "restock" ? "Kulakan" : "Penjualan"}: ${item.items
               .map((product) => `${product.name} × ${product.qty}`)
               .join(", ")}`,
@@ -203,12 +226,62 @@ export function getOfflineQueueFailures(shopId: string): OfflineQueueFailure[] {
         ? [{
             type: "payment" as const,
             idempotencyKey: item.idempotencyKey,
+            status: item.syncStatus,
+            payload: item,
             label: `Pembayaran ${item.customerName || "pelanggan"} Rp ${item.amount.toLocaleString("id-ID")}`,
             error: item.syncError,
           }]
         : []
     );
   return [...transactions, ...payments];
+}
+
+export function updateFailedOfflineQueueItem(
+  shopId: string,
+  failure: OfflineQueueFailure,
+  payload: QueuedTransactionPayload | QueuedPaymentPayload
+): void {
+  if (
+    payload.shopId !== shopId ||
+    payload.idempotencyKey !== failure.idempotencyKey
+  ) {
+    throw new OfflineQueueError("Perbaikan antrean tidak cocok dengan toko atau transaksi.");
+  }
+
+  if (failure.type === "transaction") {
+    if (!isQueuedTransaction(payload, shopId)) {
+      throw new OfflineQueueError("Data transaksi offline yang diperbaiki tidak valid.");
+    }
+    const queue = getOfflineQueueForShop(shopId);
+    const index = queue.findIndex(
+      (item) => item.idempotencyKey === failure.idempotencyKey
+    );
+    if (index < 0) {
+      throw new OfflineQueueError("Item transaksi offline sudah tidak ada di antrean.");
+    }
+    if (JSON.stringify(queue[index]) !== JSON.stringify(failure.payload)) {
+      throw new OfflineQueueError("Item transaksi offline berubah di tab lain. Muat ulang sebelum memperbaikinya.");
+    }
+    queue[index] = payload;
+    window.localStorage.setItem(`${QUEUE_KEY}_${shopId}`, JSON.stringify(queue));
+    return;
+  }
+
+  if (!isQueuedPayment(payload, shopId)) {
+    throw new OfflineQueueError("Data pembayaran offline yang diperbaiki tidak valid.");
+  }
+  const queue = getOfflinePaymentQueue(shopId);
+  const index = queue.findIndex(
+    (item) => item.idempotencyKey === failure.idempotencyKey
+  );
+  if (index < 0) {
+    throw new OfflineQueueError("Item pembayaran offline sudah tidak ada di antrean.");
+  }
+  if (JSON.stringify(queue[index]) !== JSON.stringify(failure.payload)) {
+    throw new OfflineQueueError("Item pembayaran offline berubah di tab lain. Muat ulang sebelum memperbaikinya.");
+  }
+  queue[index] = payload;
+  window.localStorage.setItem(`${PAYMENT_QUEUE_KEY}_${shopId}`, JSON.stringify(queue));
 }
 
 export function removeFailedOfflineQueueItem(
@@ -248,11 +321,18 @@ export async function flushOfflinePayments(shopId: string): Promise<number> {
         body: JSON.stringify(payment),
       });
       if (response.ok) synced += 1;
-      else remaining.push({ ...payment, syncError: await getSyncError(response) });
+      else {
+        remaining.push({
+          ...payment,
+          syncError: await getSyncError(response),
+          syncStatus: response.status,
+        });
+      }
     } catch {
       remaining.push({
         ...payment,
         syncError: "Gagal terhubung ke server. Data tetap tersimpan; coba lagi saat jaringan stabil.",
+        syncStatus: undefined,
       });
     }
   }
@@ -324,12 +404,17 @@ export async function flushOfflineQueue(shopId: string): Promise<number> {
       if (res.ok) {
         syncedCount += 1;
       } else {
-        remaining.push({ ...tx, syncError: await getSyncError(res) });
+        remaining.push({
+          ...tx,
+          syncError: await getSyncError(res),
+          syncStatus: res.status,
+        });
       }
     } catch {
       remaining.push({
         ...tx,
         syncError: "Gagal terhubung ke server. Data tetap tersimpan; coba lagi saat jaringan stabil.",
+        syncStatus: undefined,
       });
     }
   }

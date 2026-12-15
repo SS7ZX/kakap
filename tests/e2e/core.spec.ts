@@ -1361,6 +1361,53 @@ test("failed offline payments show the server reason and require confirmation to
   await expect(page.getByRole("button", { name: "Sinkronkan" })).toHaveCount(0);
 });
 
+test("failed offline transactions can be repaired and saved without losing queue data", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const queueKey = await page.evaluate(async () => {
+    const response = await fetch("/api/auth/me");
+    const data = await response.json();
+    const shopId = data.session.shopId as string;
+    const key = `kara_offline_tx_queue_v1_${shopId}`;
+    localStorage.setItem(key, JSON.stringify([{
+      shopId,
+      type: "sale",
+      items: [{
+        productId: null,
+        name: "",
+        qty: 1,
+        unitPrice: 5000,
+        unitCost: 0,
+      }],
+      customerId: null,
+      customerName: null,
+      paidAmount: 5000,
+      source: "typed",
+      rawTranscript: "jual nasi goreng",
+      parserSource: "rule_fallback",
+      wasEdited: false,
+      durationMs: 1000,
+      idempotencyKey: `repair-transaction-${Date.now()}`,
+      queuedAt: new Date().toISOString(),
+    }]));
+    return key;
+  });
+
+  await page.reload();
+  await page.getByRole("button", { name: "Sinkronkan" }).click();
+  await expect(page.getByText("Nama barang wajib diisi.")).toBeVisible();
+  await page.getByRole("button", { name: "Perbaiki transaksi" }).click();
+  await expect(page.getByText(/Memperbaiki Penjualan/)).toBeVisible();
+  await page.getByPlaceholder("Nama barang").fill("Nasi Goreng");
+  await page.getByRole("button", { name: "Simpan Transaksi" }).click();
+
+  await expect(page.getByText("Transaksi berhasil disimpan dan stok diperbarui.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sinkronkan" })).toHaveCount(0);
+  expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "[]"), queueKey)).toEqual([]);
+});
+
 test("corrupt offline storage is reported and retained without discarding the cashier draft", async ({ page, context }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();

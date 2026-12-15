@@ -144,3 +144,10 @@ Perubahan dan bukti terbaru pada branch ini:
 - `npm run evaluate:parser`: set utama 100/100 intent (100%); 20 contoh berlabel entitas memperoleh 20/20 kecocokan produk, qty, nominal, dan pelanggan. Angka entitas adalah set pengembangan kecil, bukan hasil validasi independen atau klaim akurasi produksi.
 - Blind set tetap 24/30 intent. Aturannya tidak dituning menggunakan blind set; set blind saat ini hanya memiliki label intent, sehingga metrik produk/qty/nominal/pelanggan belum tersedia untuk data blind. Enam mismatch tetap dicatat sebagai risiko.
 - Verifikasi terbaru setelah perubahan parser: `npm test -- --test-concurrency=1` 52/52; `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm run evaluate:parser`; `npm run e2e` 35/35 pada build production dan MongoDB replica set in-memory.
+
+### Perbaikan transaksi offline yang ditolak
+
+- Respons sinkronisasi menyimpan HTTP status bersama alasan kegagalan. Untuk penolakan validasi HTTP 400/422, kasir kini dapat membuka data antrean sebagai draf, mengedit detail di kartu konfirmasi, lalu menyimpan ulang. Status lain tetap ditangani dengan sinkronisasi ulang atau pembuangan eksplisit.
+- Perubahan memakai idempotency key dan timestamp antrean yang sama, mempertahankan item lokal sampai server berhasil menerima koreksi, lalu menghapus salinan antrean. Jika item berubah di tab lain, update ditolak agar perubahan terbaru tidak tertimpa.
+- Uji E2E production memasukkan transaksi invalid (nama barang kosong), memeriksa alasan Bahasa Indonesia, memperbaiki nama menjadi barang katalog, dan membuktikan server menerima transaksi serta antrean hilang setelah sukses. Unit menguji koreksi transaksi dan pembayaran.
+- Verifikasi terbaru untuk semua perubahan berjalan: `npm test -- --test-concurrency=1` 54/54; `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm run evaluate:parser` (100/100 intent; entity development set 20/20 per bidang; blind 24/30); `npm run e2e` 36/36 pada build production dan MongoDB replica set in-memory.

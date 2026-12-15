@@ -25,6 +25,7 @@ import {
   getOfflinePaymentQueue,
   getOfflineQueueFailures,
   removeFailedOfflineQueueItem,
+  updateFailedOfflineQueueItem,
   OfflineQueueError,
   type OfflineQueueFailure,
 } from "@/lib/offline-queue";
@@ -96,6 +97,8 @@ export function VoiceCashier({
   const [offlineCount, setOfflineCount] = useState(0);
   const [offlineFailures, setOfflineFailures] = useState<OfflineQueueFailure[]>([]);
   const [offlineQueueError, setOfflineQueueError] = useState<string | null>(null);
+  const [repairingFailure, setRepairingFailure] =
+    useState<OfflineQueueFailure | null>(null);
   const [inputSource, setInputSource] = useState<"voice" | "typed">("typed");
   const [audioBars, setAudioBars] = useState<number[]>([3, 3, 3, 3, 3, 3, 3]);
   const [showDemoGuide, setShowDemoGuide] = useState(isDemo);
@@ -118,6 +121,68 @@ export function VoiceCashier({
       );
     }
   }, [shopId]);
+
+  const cancelDraft = () => {
+    setDraft(null);
+    setRepairingFailure(null);
+  };
+
+  const editOfflineFailure = (failure: OfflineQueueFailure) => {
+    if (failure.status !== 400 && failure.status !== 422) return;
+
+    setRepairingFailure(failure);
+    setWasEdited(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    if (failure.type === "transaction") {
+      const transaction = failure.payload;
+      const items = transaction.items.map((item) => ({
+        ...item,
+        spokenName: item.name,
+        stockAvailable: null,
+        isNewProduct: !item.productId,
+      }));
+      setDraft({
+        intent: transaction.type,
+        items,
+        customerId: transaction.customerId,
+        customerName: transaction.customerName,
+        ambiguousCustomers: [],
+        amount: null,
+        paidAmount: transaction.paidAmount,
+        total: items.reduce((sum, item) => sum + item.qty * item.unitPrice, 0),
+        confidence: 1,
+        notes: [],
+        rawTranscript: transaction.rawTranscript,
+        normalizedText: transaction.rawTranscript,
+        parserSource: transaction.parserSource,
+      });
+      setInputSource(transaction.source);
+      setTranscript(transaction.rawTranscript);
+      setStartedAtMs(Date.now() - transaction.durationMs);
+    } else {
+      const payment = failure.payload;
+      setDraft({
+        intent: "debt_payment",
+        items: [],
+        customerId: payment.customerId ?? null,
+        customerName: payment.customerName ?? null,
+        ambiguousCustomers: [],
+        amount: payment.amount,
+        paidAmount: 0,
+        total: payment.amount,
+        confidence: 1,
+        notes: [],
+        rawTranscript: payment.note ?? "",
+        normalizedText: payment.note ?? "",
+        parserSource: "rule_fallback",
+      });
+      setInputSource("typed");
+      setTranscript(payment.note ?? "");
+      setStartedAtMs(Date.now());
+    }
+    setIdempotencyKey(failure.idempotencyKey);
+  };
 
   const [draft, setDraft] = useState<ParseResponse | null>(null);
   const [wasEdited, setWasEdited] = useState(false);
@@ -274,7 +339,7 @@ export function VoiceCashier({
     } else {
       setInputSource("voice");
       setTranscript("");
-      setDraft(null);
+      cancelDraft();
       setStartedAtMs(Date.now());
       try {
         recognitionRef.current.start();
@@ -294,6 +359,7 @@ export function VoiceCashier({
     setErrorMsg(null);
     setSuccessMsg(null);
     setWasEdited(false);
+    setRepairingFailure(null);
     if (!textToParse) setStartedAtMs(Date.now());
 
     try {
@@ -417,22 +483,41 @@ export function VoiceCashier({
 
     try {
       if (draft.intent === "debt_payment") {
+        const paymentAmount = Number(draft.amount || draft.total || 0);
         if (typeof navigator !== "undefined" && !navigator.onLine) {
-          enqueueOfflinePayment({
+          const payment = {
             shopId,
             customerId: draft.customerId || undefined,
             customerName: draft.customerName || undefined,
-            amount: Number(draft.amount || draft.total || 0),
+            amount: paymentAmount,
             note: `Via suara: "${draft.rawTranscript}"`,
             idempotencyKey: idempotencyKey || `payment-${uuidv4()}`,
-            queuedAt: new Date().toISOString(),
-          });
+            queuedAt:
+              repairingFailure?.type === "payment"
+                ? repairingFailure.payload.queuedAt
+                : new Date().toISOString(),
+          };
+          if (repairingFailure?.type === "payment") {
+            updateFailedOfflineQueueItem(
+              shopId,
+              repairingFailure,
+              { ...payment, syncError: undefined, syncStatus: undefined }
+            );
+          } else {
+            enqueueOfflinePayment(payment);
+          }
           setOfflineCount(
             getOfflineQueueForShop(shopId).length +
             getOfflinePaymentQueue(shopId).length
           );
-          setSuccessMsg("Pembayaran kasbon disimpan di antrean offline.");
+          refreshOfflineQueue();
+          setSuccessMsg(
+            repairingFailure
+              ? "Perbaikan disimpan di antrean offline."
+              : "Pembayaran kasbon disimpan di antrean offline."
+          );
           setDraft(null);
+          setRepairingFailure(null);
           setTranscript("");
           return;
         }
@@ -442,19 +527,40 @@ export function VoiceCashier({
           body: JSON.stringify({
             customerId: draft.customerId,
             customerName: draft.customerName,
-            amount: Number(draft.amount || draft.total || 0),
+            amount: paymentAmount,
             note: `Via suara: "${draft.rawTranscript}"`,
             idempotencyKey: idempotencyKey || `payment-${uuidv4()}`,
           }),
         });
         const data = await res.json();
         if (!res.ok) {
+          if (repairingFailure?.type === "payment") {
+            updateFailedOfflineQueueItem(shopId, repairingFailure, {
+              ...repairingFailure.payload,
+              customerId: draft.customerId || undefined,
+              customerName: draft.customerName || undefined,
+              amount: paymentAmount,
+              note: `Via suara: "${draft.rawTranscript}"`,
+              syncError: data.error || "Gagal mencatat pembayaran kasbon.",
+              syncStatus: res.status,
+            });
+            refreshOfflineQueue();
+          }
           setErrorMsg(data.error || "Gagal mencatat pembayaran kasbon.");
           return;
+        }
+        if (repairingFailure?.type === "payment") {
+          removeFailedOfflineQueueItem(
+            shopId,
+            "payment",
+            repairingFailure.idempotencyKey
+          );
+          refreshOfflineQueue();
         }
         setSuccessMsg("Pembayaran kasbon berhasil dicatat.");
         speakIndonesian("Pembayaran kasbon berhasil disimpan.");
         setDraft(null);
+        setRepairingFailure(null);
         setTranscript("");
         onTransactionSaved();
         return;
@@ -491,19 +597,34 @@ export function VoiceCashier({
         };
 
         if (typeof navigator !== "undefined" && !navigator.onLine) {
-          enqueueOfflineTransaction({
+          const transaction = {
             shopId,
             ...txPayload,
-            queuedAt: new Date().toISOString(),
-          });
+            queuedAt:
+              repairingFailure?.type === "transaction"
+                ? repairingFailure.payload.queuedAt
+                : new Date().toISOString(),
+          };
+          if (repairingFailure?.type === "transaction") {
+            updateFailedOfflineQueueItem(
+              shopId,
+              repairingFailure,
+              { ...transaction, syncError: undefined, syncStatus: undefined }
+            );
+          } else {
+            enqueueOfflineTransaction(transaction);
+          }
           setOfflineCount(
             getOfflineQueueForShop(shopId).length +
             getOfflinePaymentQueue(shopId).length
           );
-          setSuccessMsg(
-            "Jaringan sedang terputus. Transaksi disimpan di antrean offline dan akan otomatis terkirim saat sinyal kembali."
+          refreshOfflineQueue();
+          setSuccessMsg(repairingFailure
+            ? "Perbaikan disimpan di antrean offline."
+            : "Jaringan sedang terputus. Transaksi disimpan di antrean offline dan akan otomatis terkirim saat sinyal kembali."
           );
           setDraft(null);
+          setRepairingFailure(null);
           setTranscript("");
           return;
         }
@@ -515,10 +636,28 @@ export function VoiceCashier({
         });
         const data = await res.json();
         if (!res.ok) {
+          if (repairingFailure?.type === "transaction") {
+            updateFailedOfflineQueueItem(shopId, repairingFailure, {
+              ...txPayload,
+              shopId,
+              queuedAt: repairingFailure.payload.queuedAt,
+              syncError: data.error || "Gagal menyimpan transaksi.",
+              syncStatus: res.status,
+            });
+            refreshOfflineQueue();
+          }
           setErrorMsg(data.error || "Gagal menyimpan transaksi.");
           return;
         }
 
+        if (repairingFailure?.type === "transaction") {
+          removeFailedOfflineQueueItem(
+            shopId,
+            "transaction",
+            repairingFailure.idempotencyKey
+          );
+          refreshOfflineQueue();
+        }
         setReceipt({
           shopName,
           type: draft.intent,
@@ -536,6 +675,7 @@ export function VoiceCashier({
         setSuccessMsg("Transaksi berhasil disimpan dan stok diperbarui.");
         speakIndonesian("Transaksi tersimpan.");
         setDraft(null);
+        setRepairingFailure(null);
         setTranscript("");
         onTransactionSaved();
       }
@@ -639,8 +779,19 @@ export function VoiceCashier({
                   <p className="break-words font-bold">{failure.label}</p>
                   <p className="mt-1 break-words text-amber-900">{failure.error}</p>
                   <p className="mt-2 text-xs text-slate-700">
-                    Perbaiki penyebabnya lalu sinkronkan lagi. Jika sudah dicatat manual, hapus salinan antrean ini agar tidak tercatat dua kali.
+                    Periksa dan perbaiki data sebelum mencoba kembali. Jika sudah dicatat manual, hapus salinan antrean ini agar tidak tercatat dua kali.
                   </p>
+                  {(failure.status === 400 || failure.status === 422) && (
+                    <button
+                      type="button"
+                      onClick={() => editOfflineFailure(failure)}
+                      className="mt-3 mr-2 min-h-[48px] rounded-lg bg-amber-700 px-3 py-2 font-bold text-white"
+                    >
+                      {failure.type === "payment"
+                        ? "Perbaiki pembayaran"
+                        : "Perbaiki transaksi"}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -819,6 +970,14 @@ export function VoiceCashier({
               ? "border-amber-200"
               : "border-slate-300"
         }`}>
+          {repairingFailure && (
+            <div
+              role="status"
+              className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+            >
+              Memperbaiki {repairingFailure.label}. Kunci transaksi tetap sama untuk mencegah pencatatan ganda.
+            </div>
+          )}
           <div className={`rounded-xl border px-4 py-3 ${
             draft.intent === "sale"
               ? "bg-teal-50 border-teal-200"
@@ -883,7 +1042,7 @@ export function VoiceCashier({
               </p>
               <button
                 type="button"
-                onClick={() => setDraft(null)}
+                onClick={cancelDraft}
                 className="mt-3 min-h-[44px] px-4 rounded-xl bg-[#0F2942] text-white text-sm font-semibold"
               >
                 Tutup
@@ -899,7 +1058,7 @@ export function VoiceCashier({
               </p>
               <button
                 type="button"
-                onClick={() => setDraft(null)}
+                onClick={cancelDraft}
                 className="min-h-[48px] px-5 rounded-xl bg-slate-200 text-[#0F2942] font-semibold"
               >
                 Ulangi Ucapan
@@ -940,7 +1099,7 @@ export function VoiceCashier({
               <div className="flex gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setDraft(null)}
+                  onClick={cancelDraft}
                   className="flex-1 min-h-[48px] rounded-xl border border-slate-300 font-semibold"
                 >
                   Batal
@@ -1202,7 +1361,7 @@ export function VoiceCashier({
               <div className="flex gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => setDraft(null)}
+                  onClick={cancelDraft}
                   className="flex-1 min-h-[48px] rounded-xl border border-slate-300 font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Batal

@@ -27,7 +27,7 @@ const SaveTransactionSchema = z.object({
     .array(
       z.object({
         productId: z.string().nullable().optional(),
-        name: z.string().min(1).max(80),
+        name: z.string().min(1, "Nama barang wajib diisi.").max(80),
         qty: z.number().finite().positive().max(100000)
           .refine(hasAtMostTwoDecimalPlaces, "Qty maksimal 2 desimal"),
         unitPrice: z.number().int().nonnegative().max(100000000),
