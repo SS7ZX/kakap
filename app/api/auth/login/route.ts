@@ -10,7 +10,7 @@ import { sanitizeNoSQL } from "@/lib/security";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 const LoginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().max(254).email(),
   password: z.string().min(1),
 });
 

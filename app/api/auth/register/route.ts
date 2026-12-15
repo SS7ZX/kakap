@@ -11,7 +11,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 
 const RegisterSchema = z.object({
   shopName: z.string().min(2, "Nama warung minimal 2 karakter").max(80),
-  email: z.string().email("Format email tidak valid"),
+  email: z.string().max(254).email("Format email tidak valid"),
   password: z.string().min(6, "Kata sandi minimal 6 karakter").max(100),
 });
 

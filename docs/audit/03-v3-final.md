@@ -17,7 +17,7 @@
 | V3-13 | UI/landing | P1 | TERBUKTI | Screenshot V3 diperiksa pada 1024 px dan layout 360px tidak overflow |
 | V3-14 | Corpus | P1 | TERBUKTI | 100/100 tuning; blind 24/30 |
 
-## Security Summary
+## Temuan keamanan audit awal (sudah ditangani)
 
 | # | Severity | File | Lines | Vulnerability | Confidence |
 |---|----------|------|-------|---------------|------------|
@@ -43,17 +43,18 @@
 
 ## Deep audit follow-up
 
-Pemeriksaan lanjutan memperbaiki inisialisasi saldo pelanggan lama dari ledger, pembayaran saldo bersyarat-atomik, replay idempotensi untuk transaksi/pembayaran/tutup hari, serta peringatan parser palsu pada penjualan multi-barang. Tutup-hari membaca transaksi dan ledger dalam satu transaksi snapshot.
+Pemeriksaan lanjutan memperbaiki inisialisasi saldo pelanggan lama dari ledger, pembayaran saldo bersyarat-atomik, replay idempotensi untuk transaksi/pembayaran/tutup hari, serta peringatan parser palsu pada penjualan multi-barang. Tutup-hari membaca transaksi dan ledger dalam satu transaksi snapshot. Perubahan berikutnya menambahkan arus balik kas untuk void, proteksi HPP/stok, agregasi saldo piutang yang mengecualikan void, pembaruan laporan tanggal WIB, dan sinkronisasi kunci pemilik lintas-tab.
 
 ### Bukti follow-up
 
-- `npm test`: 27/27 lulus, termasuk MongoDB in-memory replica set dan saldo legacy.
+- `npm test`: 32/32 lulus, termasuk MongoDB in-memory replica set, saldo legacy, dan agregasi ledger void.
 - `npx tsc --noEmit`, `npm run lint`, dan `npm run build`: lulus.
 - `npm audit`: 0 vulnerability.
 - `npm run evaluate:parser`: 100/100 corpus utama; blind 24/30 (6 mismatch belum dituning).
-- E2E pada production build dan MongoDB in-memory: 7/7 lulus. Uji paralel 20 request memverifikasi satu efek untuk sale, restock, dan payment; dua pembayaran berlainan yang bersaing juga hanya satu yang dapat memakai saldo terbatas.
+- E2E pada production build dan MongoDB in-memory: 10/10 lulus. Termasuk laporan kasbon void, detail laporan tertutup di tab lain setelah mode dikunci, uji paralel 20 request untuk sale/restock/payment, serta persaingan pembayaran atas saldo terbatas.
+- `git diff --check`: lulus.
 - Aksesibilitas E2E tetap terbatas ke landing dan hanya memeriksa dampak axe serius/kritis.
 
 ### Residual terbuka
 
-Rate limiting masih per-proses; belum ada lockout persisten lintas instance. Arus kas refund saat void belum direpresentasikan sebagai mutasi terpisah, dan pembayaran cicilan belum dialokasikan ke transaksi kasbon tertentu. Belum ada uji database produksi/migrasi, tenant HTTP terisolasi, gangguan storage/jaringan penuh, benchmark data skala besar, Lighthouse terkini, mic fisik, atau studi lima pemilik warung.
+Rate limiting masih per-proses; belum ada lockout persisten lintas instance. Arus balik void memakai pembayaran tercatat dan tidak memverifikasi pengembalian uang secara fisik; data restock legacy tanpa `paidAmount` perlu rekonsiliasi. Pembayaran cicilan belum dialokasikan ke transaksi kasbon tertentu, sehingga void sale-credit setelah cicilan ditolak. Belum ada uji database produksi/migrasi, tenant HTTP terisolasi, gangguan storage/jaringan penuh, benchmark data skala besar, Lighthouse terkini, mic fisik, atau studi lima pemilik warung.

@@ -8,6 +8,7 @@ import { OwnerPinGate, STAFF_LOCK_KEY } from "@/components/OwnerPinGate";
 import { getJakartaDateKey } from "@/lib/date";
 
 interface ReportPayload {
+  ownerMode: boolean;
   shopMeta: {
     name: string;
     slug: string;
@@ -68,6 +69,11 @@ export default function LaporanPage() {
   const [openingCash, setOpeningCash] = useState("");
   const [closingCash, setClosingCash] = useState("");
   const [closeMessage, setCloseMessage] = useState<string | null>(null);
+  const [correctingTransactionId, setCorrectingTransactionId] = useState<string | null>(null);
+  const [correctionReason, setCorrectionReason] = useState("");
+  const [voidingTransactionId, setVoidingTransactionId] = useState<string | null>(null);
+  const [correctionMessage, setCorrectionMessage] = useState<string | null>(null);
+  const [showOwnerGate, setShowOwnerGate] = useState(false);
 
   // State Simulasi Untung Bulanan
   const [extraDailySales, setExtraDailySales] = useState(3);
@@ -97,11 +103,14 @@ export default function LaporanPage() {
 
   useEffect(() => {
     setStaffLocked(sessionStorage.getItem(STAFF_LOCK_KEY) === "1");
-    const sync = () =>
+    const sync = () => {
       setStaffLocked(sessionStorage.getItem(STAFF_LOCK_KEY) === "1");
+      setReport(null);
+      void loadReport();
+    };
     window.addEventListener("kara-lock-changed", sync);
     return () => window.removeEventListener("kara-lock-changed", sync);
-  }, []);
+  }, [loadReport]);
 
   if (!session) return null;
   if (reportError) {
@@ -118,6 +127,41 @@ export default function LaporanPage() {
     return (
       <AppShell shopName={session.shopName} isDemo={session.isDemo}>
         <div className="text-sm text-slate-500" aria-live="polite">Memuat laporan...</div>
+      </AppShell>
+    );
+  }
+  if (!report.ownerMode) {
+    return (
+      <AppShell shopName={session.shopName} isDemo={session.isDemo}>
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
+          <div>
+            <h1 className="text-2xl font-extrabold text-[#0F2942]">Laporan pemilik terkunci</h1>
+            <p className="mt-2 text-sm text-slate-600">
+              Mode pemilik diperlukan untuk melihat laporan lengkap.
+            </p>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-4 text-sm">
+            <p>Omzet hari ini: <strong>Rp {report.summary.revenue.toLocaleString("id-ID")}</strong></p>
+            <p>Kasbon baru: <strong>Rp {report.summary.newDebt.toLocaleString("id-ID")}</strong></p>
+            <p>Kasbon terbayar: <strong>Rp {report.summary.paidDebt.toLocaleString("id-ID")}</strong></p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowOwnerGate(true)}
+            className="min-h-[48px] rounded-xl bg-[#0F766E] px-4 font-bold text-white"
+          >
+            Buka laporan lengkap
+          </button>
+          {showOwnerGate && (
+            <OwnerPinGate
+              forceOpen
+              onUnlocked={() => {
+                setShowOwnerGate(false);
+                void loadReport();
+              }}
+            />
+          )}
+        </div>
       </AppShell>
     );
   }
@@ -141,9 +185,40 @@ export default function LaporanPage() {
       setCloseMessage(data.error || "Gagal menutup hari.");
       return;
     }
+    const cashOutMessage =
+      typeof data.close.cashOut === "number"
+        ? `uang keluar Rp ${data.close.cashOut.toLocaleString("id-ID")}`
+        : "uang keluar belum tercatat pada tutup hari lama";
     setCloseMessage(
-      `Tutup hari: uang masuk Rp ${data.close.cashIn.toLocaleString("id-ID")}, utang baru Rp ${data.close.debtNew.toLocaleString("id-ID")}, selisih Rp ${data.close.difference.toLocaleString("id-ID")}.`
+      `Tutup hari: uang masuk Rp ${data.close.cashIn.toLocaleString("id-ID")}, ${cashOutMessage}, utang baru Rp ${data.close.debtNew.toLocaleString("id-ID")}, selisih Rp ${data.close.difference.toLocaleString("id-ID")}.${data.close.cashFlowComplete === false ? " Rekap lama perlu rekonsiliasi manual." : ""}`
     );
+  };
+
+  const handleVoidTransaction = async (transactionId: string) => {
+    setCorrectionMessage(null);
+    setVoidingTransactionId(transactionId);
+    try {
+      const response = await fetch(`/api/transactions/${transactionId}/void`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: correctionReason.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setCorrectionMessage(data.error || "Koreksi gagal disimpan.");
+        return;
+      }
+      setCorrectingTransactionId(null);
+      setCorrectionReason("");
+      setCorrectionMessage(
+        `Koreksi tersimpan. Kas keluar Rp ${(data.cashOutReversal || 0).toLocaleString("id-ID")}, uang masuk kembali Rp ${(data.cashInReversal || 0).toLocaleString("id-ID")}.`
+      );
+      await loadReport();
+    } catch {
+      setCorrectionMessage("Koneksi terputus. Status koreksi belum dapat dipastikan; muat ulang laporan sebelum mencoba lagi.");
+    } finally {
+      setVoidingTransactionId(null);
+    }
   };
 
   const downloadCsv = () => {
@@ -503,6 +578,85 @@ export default function LaporanPage() {
             </p>
           )}
         </div>
+
+        {!staffLocked && (
+          <section aria-labelledby="transaction-history-heading" className="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
+            <div>
+              <h2 id="transaction-history-heading" className="font-bold text-base text-[#0F2942]">
+                Riwayat transaksi hari ini
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Koreksi hanya dilakukan setelah uang dan barang benar-benar dikembalikan.
+              </p>
+            </div>
+            {report.recentTransactions.length === 0 ? (
+              <p className="text-sm text-slate-500">Belum ada transaksi yang bisa dikoreksi hari ini.</p>
+            ) : (
+              <ul className="divide-y divide-slate-200">
+                {report.recentTransactions.map((transaction) => (
+                  <li key={transaction._id} className="py-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-[#0F2942]">
+                          {transaction.items.map((item) => `${item.name} x${item.qty}`).join(", ")}
+                        </p>
+                        <p className="text-sm text-slate-600">
+                          Rp {transaction.total.toLocaleString("id-ID")} · {new Date(transaction.createdAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCorrectingTransactionId(transaction._id);
+                          setCorrectionReason("");
+                          setCorrectionMessage(null);
+                        }}
+                        className="min-h-[48px] rounded-xl border border-rose-300 px-4 font-bold text-rose-800"
+                      >
+                        Koreksi transaksi
+                      </button>
+                    </div>
+                    {correctingTransactionId === transaction._id && (
+                      <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2">
+                        <label className="block text-sm font-semibold text-amber-950">
+                          Alasan koreksi
+                          <input
+                            value={correctionReason}
+                            onChange={(event) => setCorrectionReason(event.target.value)}
+                            maxLength={200}
+                            className="mt-1 w-full min-h-[48px] rounded-lg border border-amber-400 bg-white px-3"
+                            placeholder="Contoh: salah input jumlah"
+                          />
+                        </label>
+                        <p className="text-sm text-amber-950">
+                          Uang transaksi tercatat sebagai arus balik. Untuk kasbon yang sudah dicicil, koreksi otomatis ditolak dan saldo perlu direkonsiliasi.
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={!correctionReason.trim() || voidingTransactionId === transaction._id}
+                            onClick={() => void handleVoidTransaction(transaction._id)}
+                            className="min-h-[48px] rounded-xl bg-rose-700 px-4 font-bold text-white disabled:opacity-50"
+                          >
+                            {voidingTransactionId === transaction._id ? "Menyimpan..." : "Simpan koreksi"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCorrectingTransactionId(null)}
+                            className="min-h-[48px] rounded-xl border border-slate-300 px-4 font-bold"
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {correctionMessage && <p role="status" className="text-sm font-semibold text-[#0F2942]">{correctionMessage}</p>}
+          </section>
+        )}
 
         <div className="print-only break-inside-avoid mt-10 grid grid-cols-2 gap-10 text-center">
           <div>

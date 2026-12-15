@@ -11,6 +11,7 @@ import { parseTranscript } from "@/lib/parser";
 import { sanitizeNoSQL, toObjectId } from "@/lib/security";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getJakartaDayRange } from "@/lib/date";
+import { calculateLineTotal } from "@/lib/money";
 
 const ParseRequestSchema = z.object({
   transcript: z.string().min(1, "Ucapan kosong").max(350, "Ucapan terlalu panjang"),
@@ -93,7 +94,10 @@ export async function POST(req: Request) {
         revenue += tx.total;
         if (ownerMode) {
           for (const it of tx.items) {
-            grossProfit += (it.unitPrice - it.unitCost) * it.qty;
+            grossProfit += calculateLineTotal(
+              it.qty,
+              it.unitPrice - it.unitCost
+            );
           }
         }
       }

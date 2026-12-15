@@ -78,6 +78,107 @@ test("owner PIN opens close-day controls", async ({ page }) => {
 
   await page.goto("/laporan");
   await expect(page.getByRole("heading", { name: "Tutup hari" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Riwayat transaksi hari ini" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Koreksi transaksi" }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Mode Pemilik" }).click();
+  await expect(page.getByRole("heading", { name: "Laporan pemilik terkunci" })).toBeVisible();
+});
+
+test("cashier report shows an owner gate instead of crashing on restricted data", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+  await page.goto("/laporan");
+  await expect(page.getByRole("heading", { name: "Laporan pemilik terkunci" })).toBeVisible();
+  await expect(page.getByText("Mode pemilik diperlukan untuk melihat laporan lengkap.")).toBeVisible();
+});
+
+test("owner lock hides report details in other tabs", async ({ page, context }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+  const owner = await page.evaluate(async () => {
+    const response = await fetch("/api/shop/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "verify", pin: "1234" }),
+    });
+    return response.json();
+  });
+  expect(owner.valid).toBe(true);
+
+  const reportPage = await context.newPage();
+  await reportPage.goto("/laporan");
+  await expect(reportPage.getByRole("heading", { name: "Tutup hari" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Mode Pemilik" }).click();
+  await expect(
+    reportPage.getByRole("heading", { name: "Laporan pemilik terkunci" })
+  ).toBeVisible();
+  await expect(
+    reportPage.getByRole("heading", { name: "Riwayat transaksi hari ini" })
+  ).toHaveCount(0);
+  await reportPage.close();
+});
+
+test("voided credit sale does not count as new debt or debt payment", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const result = await page.evaluate(async () => {
+    const owner = await fetch("/api/shop/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "verify", pin: "1234" }),
+    });
+    if (!owner.ok) return { setupStatus: owner.status };
+
+    const readReport = async () => {
+      const response = await fetch("/api/reports/daily");
+      if (!response.ok) throw new Error(`Laporan harian gagal: ${response.status}`);
+      return response.json();
+    };
+    const before = await readReport();
+    const invalidReport = await fetch("/api/reports/daily?date=2026-02-31");
+    const sale = await fetch("/api/transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "sale_credit",
+        items: [{ name: "Nasi Goreng", qty: 0.01, unitPrice: 15000 }],
+        customerName: "QA Void Credit Customer",
+        paidAmount: 0,
+        idempotencyKey: "qa-void-credit-report-2026",
+        source: "typed",
+        parserSource: "rule_fallback",
+      }),
+    });
+    const saleBody = await sale.json();
+    if (!sale.ok) return { setupStatus: sale.status };
+
+    const voidResponse = await fetch(
+      `/api/transactions/${saleBody.transaction._id}/void`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "Uji koreksi laporan kasbon" }),
+      }
+    );
+    if (!voidResponse.ok) return { setupStatus: voidResponse.status };
+    return {
+      setupStatus: 200,
+      invalidReportStatus: invalidReport.status,
+      before,
+      after: await readReport(),
+    };
+  });
+
+  expect(result.setupStatus).toBe(200);
+  expect(result.invalidReportStatus).toBe(400);
+  expect(result.after.summary.newDebt).toBe(result.before.summary.newDebt);
+  expect(result.after.summary.paidDebt).toBe(result.before.summary.paidDebt);
+  expect(result.after.summary.totalReceivable).toBe(result.before.summary.totalReceivable);
 });
 
 test("offline reload returns the cached landing page", async ({ page, context }) => {
@@ -128,11 +229,26 @@ test("parallel sale, restock, and debt-payment retries have one effect", async (
         return { status: response.status, body: await response.json() };
       })
     );
-    return { stockBefore, stockAfter: await readProducts(), responses };
+    return {
+      stockBefore,
+      stockAfter: await readProducts(),
+      responses,
+      transactionId: responses[0].body.transaction?._id,
+    };
   });
   expect(saleResult.responses.every((response) => response.status === 200)).toBe(true);
   expect(new Set(saleResult.responses.map((response) => response.body.transaction._id)).size).toBe(1);
   expect(Math.abs(saleResult.stockBefore - saleResult.stockAfter - 0.01)).toBeLessThan(0.000001);
+  const saleVoid = await page.evaluate(async (transactionId) => {
+    const response = await fetch(`/api/transactions/${transactionId}/void`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "Uji pembalikan kas QA" }),
+    });
+    return { status: response.status, body: await response.json() };
+  }, saleResult.transactionId);
+  expect(saleVoid.status).toBe(200);
+  expect(saleVoid.body.cashOutReversal).toBe(150);
 
   const restockResult = await page.evaluate(async () => {
     const readStock = async () => {
@@ -158,11 +274,46 @@ test("parallel sale, restock, and debt-payment retries have one effect", async (
         return { status: response.status, body: await response.json() };
       })
     );
-    return { stockBefore, stockAfter: await readStock(), responses };
+    return {
+      stockBefore,
+      stockAfter: await readStock(),
+      responses,
+      transactionId: responses[0].body.transaction?._id,
+    };
   });
   expect(restockResult.responses.every((response) => response.status === 200)).toBe(true);
   expect(new Set(restockResult.responses.map((response) => response.body.transaction._id)).size).toBe(1);
   expect(Math.abs(restockResult.stockAfter - restockResult.stockBefore - 0.01)).toBeLessThan(0.000001);
+  const restockVoid = await page.evaluate(async (transactionId) => {
+    const restock = await fetch("/api/transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "restock",
+        items: [{ name: "Telur Ayam", qty: 0.02, unitPrice: 26000 }],
+        idempotencyKey: "later-restock-revision-2026",
+        source: "typed",
+        parserSource: "rule_fallback",
+      }),
+    });
+    if (!restock.ok) return { status: restock.status };
+    const voidResponse = await fetch(`/api/transactions/${transactionId}/void`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "Uji urutan HPP QA" }),
+    });
+    const productsResponse = await fetch("/api/products");
+    const data = await productsResponse.json();
+    const product = data.products.find((item: { name: string }) => item.name === "Telur Ayam");
+    return {
+      status: voidResponse.status,
+      body: await voidResponse.json(),
+      cost: product.cost,
+    };
+  }, restockResult.transactionId);
+  expect(restockVoid.status).toBe(200);
+  expect(restockVoid.body.cashInReversal).toBe(250);
+  expect(restockVoid.cost).toBe(26000);
 
   const debtResult = await page.evaluate(async () => {
     const customerName = "QA Parallel Debt Customer";
@@ -179,6 +330,7 @@ test("parallel sale, restock, and debt-payment retries have one effect", async (
         parserSource: "rule_fallback",
       }),
     });
+    const creditBody = await credit.json();
     if (!credit.ok) {
       return {
         setupStatus: credit.status,
@@ -186,6 +338,7 @@ test("parallel sale, restock, and debt-payment retries have one effect", async (
         paymentBodies: [],
         balance: null,
         paymentEntries: 0,
+        transactionId: null,
       };
     }
     const paymentPayload = {
@@ -216,12 +369,22 @@ test("parallel sale, restock, and debt-payment retries have one effect", async (
       paymentEntries: customer?.recentEntries.filter(
         (entry: { type: string; amount: number }) => entry.type === "payment" && entry.amount === 1000
       ).length,
+      transactionId: creditBody.transaction._id,
     };
   });
   expect(debtResult.setupStatus).toBe(200);
   expect(debtResult.paymentStatuses.every((status) => status === 200)).toBe(true);
   expect(debtResult.balance).toBe(500);
   expect(debtResult.paymentEntries).toBe(1);
+  const installmentVoid = await page.evaluate(async (transactionId) => {
+    const response = await fetch(`/api/transactions/${transactionId}/void`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "Uji pembatalan setelah cicilan" }),
+    });
+    return response.status;
+  }, debtResult.transactionId);
+  expect(installmentVoid).toBe(409);
 
   const overpaymentResult = await page.evaluate(async () => {
     const customerName = "QA Concurrent Overpayment Customer";
@@ -260,4 +423,42 @@ test("parallel sale, restock, and debt-payment retries have one effect", async (
   expect(overpaymentResult.statuses.filter((status) => status === 200)).toHaveLength(1);
   expect(overpaymentResult.statuses.filter((status) => status === 400)).toHaveLength(1);
   expect(overpaymentResult.balance).toBe(500);
+
+  const closeDayResult = await page.evaluate(async () => {
+    const dateKey = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const payload = { dateKey, openingCash: 0, closingCash: 0 };
+    const save = async (body: typeof payload) => {
+      const response = await fetch("/api/reports/close-day", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      return { status: response.status, body: await response.json() };
+    };
+    const first = await save(payload);
+    const retry = await save(payload);
+    const conflict = await save({ ...payload, closingCash: 1 });
+    const invalid = await save({ ...payload, dateKey: "2026-02-31" });
+    return {
+      firstStatus: first.status,
+      cashOut: first.body.close?.cashOut,
+      cashFlowComplete: first.body.close?.cashFlowComplete,
+      retryStatus: retry.status,
+      duplicate: retry.body.duplicate,
+      conflictStatus: conflict.status,
+      invalidStatus: invalid.status,
+    };
+  });
+  expect(closeDayResult.firstStatus).toBe(200);
+  expect(typeof closeDayResult.cashOut).toBe("number");
+  expect(closeDayResult.cashFlowComplete).toBe(true);
+  expect(closeDayResult.retryStatus).toBe(200);
+  expect(closeDayResult.duplicate).toBe(true);
+  expect(closeDayResult.conflictStatus).toBe(409);
+  expect(closeDayResult.invalidStatus).toBe(400);
 });

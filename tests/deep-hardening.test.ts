@@ -12,6 +12,12 @@ test("PIN limiter does not trust X-Forwarded-For", () => {
   assert.match(source, /pin:\$\{session\.shopId\}/);
 });
 
+test("public demo limiter does not trust caller-supplied forwarding headers", () => {
+  const route = read("app/api/auth/demo/route.ts");
+  assert.doesNotMatch(route, /x-forwarded-for/i);
+  assert.match(route, /checkRateLimit\("demo:global"/);
+});
+
 test("parser response is owner-aware for cost, stock, profit and debt", () => {
   const route = read("app/api/parse/route.ts");
   assert.match(route, /getOwnerMode/);
@@ -20,12 +26,10 @@ test("parser response is owner-aware for cost, stock, profit and debt", () => {
   assert.match(route, /grossProfit/);
 });
 
-test("close day counts credit down payments and excludes void corrections", () => {
+test("close day uses snapshot reads and rejects conflicting retries", () => {
   const source = read("app/api/reports/close-day/route.ts");
-  assert.match(source, /tx\.paidAmount/);
+  assert.match(source, /calculateCloseAmounts/);
   assert.match(source, /voidedAt/);
-  assert.match(source, /entry\.type === "payment"/);
-  assert.match(source, /startsWith\("void:"\)/);
   assert.match(source, /\.session\(dbSession\)/);
   assert.match(source, /status: 409/);
 });

@@ -13,7 +13,11 @@ import {
   Wifi,
   WifiOff,
 } from "lucide-react";
-import { OwnerPinGate, STAFF_LOCK_KEY } from "./OwnerPinGate";
+import {
+  broadcastStaffLock,
+  OwnerPinGate,
+  STAFF_LOCK_KEY,
+} from "./OwnerPinGate";
 
 const NAV_ITEMS = [
   { href: "/kasir", label: "Jual", icon: Mic },
@@ -37,6 +41,7 @@ export function AppShell({
   const [online, setOnline] = useState(true);
   const [staffLocked, setStaffLocked] = useState(false);
   const [pinGateOpen, setPinGateOpen] = useState(false);
+  const [lockError, setLockError] = useState<string | null>(null);
 
   useEffect(() => {
     setOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
@@ -45,6 +50,22 @@ export function AppShell({
     const goOffline = () => setOnline(false);
     const syncLock = () =>
       setStaffLocked(sessionStorage.getItem(STAFF_LOCK_KEY) === "1");
+    const channel =
+      typeof BroadcastChannel === "undefined"
+        ? null
+        : new BroadcastChannel("kara-staff-mode");
+    if (channel) {
+      channel.onmessage = (event: MessageEvent<{ locked?: unknown }>) => {
+        if (typeof event.data?.locked !== "boolean") return;
+        if (event.data.locked) {
+          sessionStorage.setItem(STAFF_LOCK_KEY, "1");
+        } else {
+          sessionStorage.removeItem(STAFF_LOCK_KEY);
+        }
+        setStaffLocked(event.data.locked);
+        window.dispatchEvent(new CustomEvent("kara-lock-changed"));
+      };
+    }
     window.addEventListener("online", goOnline);
     window.addEventListener("offline", goOffline);
     window.addEventListener("kara-lock-changed", syncLock);
@@ -52,20 +73,33 @@ export function AppShell({
       window.removeEventListener("online", goOnline);
       window.removeEventListener("offline", goOffline);
       window.removeEventListener("kara-lock-changed", syncLock);
+      channel?.close();
     };
   }, []);
 
-  const toggleStaffMode = () => {
+  const toggleStaffMode = async () => {
     if (staffLocked) {
       setPinGateOpen(true);
     } else {
-      sessionStorage.setItem(STAFF_LOCK_KEY, "1");
-      window.dispatchEvent(new CustomEvent("kara-lock-changed"));
-      void fetch("/api/auth/owner-mode", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "lock" }),
-      });
+      setLockError(null);
+      try {
+        const response = await fetch("/api/auth/owner-mode", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "lock" }),
+        });
+        if (!response.ok) {
+          setLockError("Mode kasir belum aktif. Coba kunci lagi.");
+          return;
+        }
+        sessionStorage.setItem(STAFF_LOCK_KEY, "1");
+        window.dispatchEvent(new CustomEvent("kara-lock-changed"));
+        if (!broadcastStaffLock(true)) {
+          setLockError("Mode terkunci di tab ini. Tutup tab lain karena sinkronisasi tidak didukung browser.");
+        }
+      } catch {
+        setLockError("Koneksi terputus; mode pemilik belum dikunci.");
+      }
     }
   };
 
@@ -165,6 +199,11 @@ export function AppShell({
           triggerLabel="Masuk Mode Pemilik"
           onUnlocked={() => setPinGateOpen(false)}
         />
+      )}
+      {lockError && (
+        <p role="alert" className="bg-rose-50 px-4 py-2 text-center text-sm font-semibold text-rose-800">
+          {lockError}
+        </p>
       )}
 
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 pt-5 pb-32 md:pb-12">

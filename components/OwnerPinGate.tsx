@@ -4,6 +4,15 @@ import { useEffect, useState } from "react";
 import { KeyRound, Lock, Unlock, X } from "lucide-react";
 
 export const STAFF_LOCK_KEY = "kara_staff_mode_locked";
+const STAFF_MODE_CHANNEL = "kara-staff-mode";
+
+export function broadcastStaffLock(locked: boolean): boolean {
+  if (typeof BroadcastChannel === "undefined") return false;
+  const channel = new BroadcastChannel(STAFF_MODE_CHANNEL);
+  channel.postMessage({ locked });
+  channel.close();
+  return true;
+}
 
 export function OwnerPinGate({
   triggerLabel = "Buka Mode Pemilik",
@@ -48,6 +57,7 @@ export function OwnerPinGate({
       }
       sessionStorage.removeItem(STAFF_LOCK_KEY);
       window.dispatchEvent(new CustomEvent("kara-lock-changed"));
+      broadcastStaffLock(false);
       setLocked(false);
       setOpen(false);
       setPin("");

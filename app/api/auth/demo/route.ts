@@ -8,10 +8,9 @@ import { seedDemoShop } from "@/lib/seed-data";
 import { setSessionCookie } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 
-export async function POST(req: Request) {
+export async function POST() {
   try {
-    const ip = req.headers.get("x-forwarded-for") || "local";
-    const limit = checkRateLimit(`demo:${ip}`, 30, 60_000);
+    const limit = checkRateLimit("demo:global", 30, 60_000);
     if (!limit.allowed) {
       return NextResponse.json(
         { error: "Terlalu banyak permintaan demo. Coba lagi sebentar." },

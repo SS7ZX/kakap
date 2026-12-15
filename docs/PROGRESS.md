@@ -59,21 +59,32 @@ Perubahan dan bukti terbaru pada branch ini:
 
 | Perintah / pemeriksaan | Hasil |
 |---|---|
-| `npm test` | TERBUKTI — 27/27 unit dan integrasi lulus |
+| `npm test` | TERBUKTI — 32/32 unit dan integrasi lulus |
 | `npx tsc --noEmit` | TERBUKTI — lulus |
 | `npm run lint` | TERBUKTI — lulus |
 | `npm run build` | TERBUKTI — build produksi lulus |
 | `npm audit` | TERBUKTI — 0 vulnerability |
 | `npm run evaluate:parser` | TERBUKTI — corpus utama 100/100; blind 24/30 |
-| `npm run e2e:production` + `npm run e2e` | TERBUKTI — 7/7 browser test lulus terhadap build produksi dan MongoDB in-memory; uji paralel memverifikasi satu efek sale/restock/payment dan satu pembayaran menang pada saldo bersaing |
+| `npm run e2e:production` + `npm run e2e` | TERBUKTI — 10/10 browser test lulus terhadap build produksi dan MongoDB in-memory; termasuk lock lintas-tab, laporan kasbon void, serta uji paralel sale/restock/payment |
 | `git diff --check` | TERBUKTI — tidak ada whitespace error |
+
+### Koreksi arus kas, void, dan laporan
+
+- Tutup hari membedakan uang masuk, utang baru, utang dibayar, dan kulakan keluar; pembatalan sale/restock dicatat sebagai arus balik.
+- Void kulakan menolak pengurangan stok yang akan membuat stok negatif. HPP lama tidak menimpa biaya yang ditetapkan transaksi kulakan yang lebih baru.
+- Void sale-credit ditolak jika pelanggan sudah memiliki cicilan yang belum dapat dialokasikan ke transaksi asal. Ini mencegah saldo pelanggan dan transaksi menjadi tidak konsisten.
+- Laporan harian tidak menghitung transaksi void sebagai penjualan/utang baru; koreksi void tidak dianggap sebagai uang cicilan. Saldo historis diringkas oleh agregasi DB yang mengecualikan utang transaksi void.
+- Laporan memakai tanggal Asia/Jakarta untuk bucket tren dan membulatkan nilai per baris sesuai Rupiah integer.
+- Tanggal kalender tidak valid pada endpoint laporan harian dan tutup hari ditolak dengan HTTP 400 (diverifikasi E2E).
+- Kunci Mode Kasir disinkronkan lintas-tab melalui `BroadcastChannel`; tab lain menutup laporan pemilik dan memuat ulang setelah mode dikunci/dibuka. Browser tanpa dukungan channel menampilkan peringatan untuk menutup tab Kara lain.
 
 ### Belum terbukti / batas yang tersisa
 
 - Blind set tidak diubah untuk mengejar skornya; 6/30 hasil masih salah dan perlu keputusan produk/validasi manusia.
 - Rate limiter masih in-memory per proses, bukan penyimpanan bersama lintas instance; brute-force lockout persisten belum tersedia.
 - Belum diuji terhadap MongoDB non-lokal, migrasi/index pada data lama nyata, dua tenant HTTP terpisah, atau gangguan jaringan/storage penuh.
-- Void belum mencatat/refund arus kas yang benar-benar dikembalikan secara terpisah. Untuk penjualan kasbon dengan cicilan sebelumnya, alokasi pembayaran ke transaksi tertentu belum tersedia; koreksi kas tetap perlu rekonsiliasi manual.
+- Arus balik void memakai nominal pembayaran yang tercatat; aplikasi tidak dapat membuktikan uang benar-benar dikembalikan secara fisik. Data restock lama tanpa `paidAmount` diperkirakan dari total dan ditandai perlu rekonsiliasi.
+- Untuk penjualan kasbon dengan cicilan sebelumnya, alokasi pembayaran ke transaksi tertentu belum tersedia; void otomatis ditolak dan koreksi perlu rekonsiliasi manual.
 - E2E aksesibilitas hanya memeriksa landing untuk pelanggaran axe serius/kritis; seluruh halaman, keyboard/zoom 200%, reduced motion, dan seluruh rentang viewport belum diuji ulang.
 - Benchmark 1.000 produk/500 pelanggan/20.000 transaksi, Lighthouse terbaru setelah perubahan, perangkat mic di ruang bising, serta uji lima pemilik warung belum dijalankan.
 - Gemini hidup tidak diuji; verifikasi parser memakai fallback lokal agar tidak memakai layanan berbayar atau mengirim data uji keluar.

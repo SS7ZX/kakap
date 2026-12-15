@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { normalizeUtterance } from "./normalizer";
+import { calculateLineTotal } from "./money";
 import {
   CatalogCandidate,
   CustomerCandidate,
@@ -456,7 +457,10 @@ export async function parseTranscript(
       ? structured.amount
       : structured.intent === "restock" && structured.amount !== null
         ? structured.amount
-        : enrichedItems.reduce((sum, it) => sum + it.qty * it.unitPrice, 0);
+        : enrichedItems.reduce(
+            (sum, it) => sum + calculateLineTotal(it.qty, it.unitPrice),
+            0
+          );
 
   const resolvedPaidAmount =
     structured.intent === "sale"

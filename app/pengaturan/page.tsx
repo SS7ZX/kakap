@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { broadcastStaffLock } from "@/components/OwnerPinGate";
 import { StorefrontQRModal } from "@/components/StorefrontQRModal";
 import {
   RotateCcw,
@@ -161,10 +162,14 @@ export default function PengaturanPage() {
       return;
     }
     window.sessionStorage.setItem(STAFF_LOCK_KEY, "1");
+    window.dispatchEvent(new CustomEvent("kara-lock-changed"));
+    const syncedAcrossTabs = broadcastStaffLock(true);
     setIsStaffLocked(true);
     setNotice({
-      type: "success",
-      text: "Mode Kasir aktif. Pengaturan toko kini dikunci dengan PIN Pemilik.",
+      type: syncedAcrossTabs ? "success" : "error",
+      text: syncedAcrossTabs
+        ? "Mode Kasir aktif. Pengaturan toko kini dikunci dengan PIN Pemilik."
+        : "Mode Kasir aktif di tab ini. Browser tidak mendukung sinkronisasi; tutup tab Kara lainnya.",
     });
   };
 
@@ -188,6 +193,8 @@ export default function PengaturanPage() {
     }
 
     window.sessionStorage.removeItem(STAFF_LOCK_KEY);
+    window.dispatchEvent(new CustomEvent("kara-lock-changed"));
+    broadcastStaffLock(false);
     setIsStaffLocked(false);
     setUnlockPinInput("");
     setNotice({
@@ -203,6 +210,8 @@ export default function PengaturanPage() {
       const res = await fetch("/api/demo/reset", { method: "POST" });
       if (res.ok) {
         window.sessionStorage.removeItem(STAFF_LOCK_KEY);
+        window.dispatchEvent(new CustomEvent("kara-lock-changed"));
+        broadcastStaffLock(false);
         setIsStaffLocked(false);
         await loadData();
         setNotice({
