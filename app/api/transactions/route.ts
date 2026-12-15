@@ -8,6 +8,7 @@ import { Product } from "@/models/Product";
 import { Customer } from "@/models/Customer";
 import { Transaction } from "@/models/Transaction";
 import { LedgerEntry } from "@/models/LedgerEntry";
+import { ensureDebtBalance } from "@/lib/debt-balance";
 import {
   escapeRegex,
   isValidObjectId,
@@ -47,6 +48,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Sesi tidak sah." }, { status: 401 });
   }
 
+  let idempotencyContext: {
+    shopId: mongoose.Types.ObjectId;
+    key: string;
+  } | null = null;
+
   try {
     const rawBody = sanitizeNoSQL(await req.json());
     const parsed = SaveTransactionSchema.safeParse(rawBody);
@@ -78,6 +84,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, transaction: existingTx, duplicate: true });
     }
 
+    idempotencyContext = {
+      shopId: shopObjId,
+      key: parsed.data.idempotencyKey,
+    };
     let createdTx: mongoose.FlattenMaps<unknown> | null = null;
     await runWithOptionalTransaction(async (dbSession) => {
       const processedItems = [];
@@ -223,6 +233,7 @@ export async function POST(req: Request) {
               {
                 shopId: shopObjId,
                 name: parsed.data.customerName.trim(),
+                debtBalance: 0,
               },
             ],
             dbSession ? { session: dbSession } : undefined
@@ -277,6 +288,15 @@ export async function POST(req: Request) {
         resolvedCustomerId &&
         remainingDebt > 0
       ) {
+        const debtCustomer = await Customer.findOne({
+          _id: resolvedCustomerId,
+          shopId: shopObjId,
+        }).session(dbSession);
+        if (!debtCustomer) {
+          throw new Error("Pelanggan tidak ditemukan di buku kasbon.");
+        }
+        await ensureDebtBalance(debtCustomer, shopObjId, dbSession);
+
         const ringkasan = processedItems
           .map((i) => `${i.qty} ${i.name}`)
           .join(", ");
@@ -297,6 +317,14 @@ export async function POST(req: Request) {
           ],
           dbSession ? { session: dbSession } : undefined
         );
+        const balanceUpdated = await Customer.updateOne(
+          { _id: resolvedCustomerId, shopId: shopObjId },
+          { $inc: { debtBalance: remainingDebt } },
+          dbSession ? { session: dbSession } : undefined
+        );
+        if (balanceUpdated.matchedCount !== 1) {
+          throw new Error("Gagal memperbarui saldo kasbon pelanggan.");
+        }
       }
 
       createdTx = tx.toObject() as mongoose.FlattenMaps<unknown>;
@@ -304,6 +332,23 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ ok: true, transaction: createdTx });
   } catch (err) {
+    if (
+      idempotencyContext &&
+      err instanceof mongoose.mongo.MongoServerError &&
+      err.code === 11000
+    ) {
+      const duplicate = await Transaction.findOne({
+        shopId: idempotencyContext.shopId,
+        idempotencyKey: idempotencyContext.key,
+      }).lean();
+      if (duplicate) {
+        return NextResponse.json({
+          ok: true,
+          transaction: duplicate,
+          duplicate: true,
+        });
+      }
+    }
     const message =
       err instanceof Error ? err.message : "Gagal menyimpan transaksi.";
     return NextResponse.json({ error: message }, { status: 400 });

@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
+import mongoose from "mongoose";
 import { z } from "zod";
 import { connectDB, runWithOptionalTransaction } from "@/lib/db";
 import { getSession, getOwnerMode } from "@/lib/auth";
 import { Customer } from "@/models/Customer";
 import type { ICustomer } from "@/models/Customer";
 import { LedgerEntry } from "@/models/LedgerEntry";
+import { ensureDebtBalance } from "@/lib/debt-balance";
 import {
   escapeRegex,
   isValidObjectId,
@@ -18,7 +20,12 @@ const DebtPaymentSchema = z.object({
   amount: z.number().int().positive("Nominal pembayaran harus lebih dari 0").max(100000000),
   note: z.string().max(200).optional(),
   idempotencyKey: z.string().min(8).max(100),
-});
+}).refine(
+  (value) =>
+    Boolean(value.customerName?.trim()) ||
+    Boolean(value.customerId && isValidObjectId(value.customerId)),
+  { message: "Pilih pelanggan yang membayar.", path: ["customerId"] }
+);
 
 export async function POST(req: Request) {
   const session = await getSession();
@@ -41,21 +48,47 @@ export async function POST(req: Request) {
   await connectDB();
   const shopObjId = toObjectId(session.shopId);
   let customer: ICustomer | null = null;
+  let duplicatePayment = false;
+
+  const matchesExistingPayment = async (entry: {
+    amount: number;
+    customerId: mongoose.Types.ObjectId;
+  }) => {
+    if (entry.amount !== parsed.data.amount) return false;
+    if (
+      parsed.data.customerId &&
+      isValidObjectId(parsed.data.customerId) &&
+      entry.customerId.toString() !== parsed.data.customerId.toLowerCase()
+    ) {
+      return false;
+    }
+    if (parsed.data.customerName?.trim()) {
+      const savedCustomer = await Customer.findOne({
+        _id: entry.customerId,
+        shopId: shopObjId,
+      }).select("name").lean();
+      if (
+        savedCustomer?.name.trim().toLowerCase() !==
+        parsed.data.customerName.trim().toLowerCase()
+      ) {
+        return false;
+      }
+    }
+    return true;
+  };
 
   try {
     await runWithOptionalTransaction(async (dbSession) => {
-      if (parsed.data.idempotencyKey) {
-        const existing = await LedgerEntry.findOne({
-          shopId: shopObjId,
-          idempotencyKey: parsed.data.idempotencyKey,
-        }).lean();
-        if (existing) {
-          customer = await Customer.findOne({
-            _id: existing.customerId,
-            shopId: shopObjId,
-          });
-          return;
+      const existing = await LedgerEntry.findOne({
+        shopId: shopObjId,
+        idempotencyKey: parsed.data.idempotencyKey,
+      }).lean();
+      if (existing) {
+        if (!(await matchesExistingPayment(existing))) {
+          throw new Error("Kunci idempotensi telah dipakai untuk pembayaran berbeda.");
         }
+        duplicatePayment = true;
+        return;
       }
 
       if (parsed.data.customerId && isValidObjectId(parsed.data.customerId)) {
@@ -85,19 +118,25 @@ export async function POST(req: Request) {
         throw new Error("Pelanggan tidak ditemukan di buku kasbon");
       }
 
-      const entries = await LedgerEntry.find({
-        shopId: shopObjId,
-        customerId: customer._id,
-      }).lean();
-      const balance = entries.reduce(
-        (sum, entry) =>
-          sum + (entry.type === "debt" ? entry.amount : -entry.amount),
-        0
-      );
-      if (parsed.data.amount > Math.max(0, balance)) {
+      const balance = await ensureDebtBalance(customer, shopObjId, dbSession);
+      if (parsed.data.amount > balance) {
         throw new Error(
-          `Pembayaran Rp ${parsed.data.amount.toLocaleString("id-ID")} melebihi saldo kasbon Rp ${Math.max(0, balance).toLocaleString("id-ID")}.`
+          `Pembayaran Rp ${parsed.data.amount.toLocaleString("id-ID")} melebihi saldo kasbon Rp ${balance.toLocaleString("id-ID")}.`
         );
+      }
+      const atomicCustomer = await Customer.findOneAndUpdate(
+        {
+          _id: customer._id,
+          shopId: shopObjId,
+          debtBalance: { $gte: parsed.data.amount },
+        },
+        { $inc: { debtBalance: -parsed.data.amount } },
+        dbSession
+          ? { new: true, session: dbSession }
+          : { new: true }
+      );
+      if (!atomicCustomer) {
+        throw new Error("Saldo kasbon tidak cukup untuk pembayaran ini.");
       }
 
       await LedgerEntry.create(
@@ -115,13 +154,34 @@ export async function POST(req: Request) {
       );
     });
   } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === 11000
+    ) {
+      const existing = await LedgerEntry.findOne({
+        shopId: shopObjId,
+        idempotencyKey: parsed.data.idempotencyKey,
+      }).lean();
+      if (existing && await matchesExistingPayment(existing)) {
+        return NextResponse.json({ ok: true, duplicate: true });
+      }
+      return NextResponse.json(
+        { error: "Kunci idempotensi telah dipakai untuk pembayaran berbeda." },
+        { status: 409 }
+      );
+    }
     const message =
       error instanceof Error ? error.message : "Gagal mencatat pembayaran";
+    if (message.includes("Kunci idempotensi")) {
+      return NextResponse.json({ error: message }, { status: 409 });
+    }
     if (message.includes("Pelanggan tidak ditemukan")) {
       return NextResponse.json({ error: message }, { status: 404 });
     }
     return NextResponse.json({ error: message }, { status: 400 });
   }
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, ...(duplicatePayment ? { duplicate: true } : {}) });
 }

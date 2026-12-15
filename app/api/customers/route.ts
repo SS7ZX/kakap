@@ -82,6 +82,7 @@ export async function POST(req: Request) {
   const customer = await Customer.create({
     ...parsed.data,
     shopId: toObjectId(session.shopId),
+    debtBalance: 0,
   });
   return NextResponse.json({ ok: true, customer }, { status: 201 });
 }

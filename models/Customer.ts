@@ -5,6 +5,7 @@ export interface ICustomer extends Document {
   name: string;
   phoneMasked?: string;
   phone?: string;
+  debtBalance?: number;
   createdAt: Date;
 }
 
@@ -13,6 +14,7 @@ const CustomerSchema = new Schema<ICustomer>({
   name: { type: String, required: true, trim: true, maxlength: 80 },
   phoneMasked: { type: String, trim: true, maxlength: 30 },
   phone: { type: String, trim: true, maxlength: 30 },
+  debtBalance: { type: Number, min: 0 },
   createdAt: { type: Date, default: Date.now },
 });
 

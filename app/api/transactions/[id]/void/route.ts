@@ -5,6 +5,8 @@ import { getSession, getOwnerMode } from "@/lib/auth";
 import { Transaction } from "@/models/Transaction";
 import { LedgerEntry } from "@/models/LedgerEntry";
 import { Product } from "@/models/Product";
+import { Customer } from "@/models/Customer";
+import { ensureDebtBalance } from "@/lib/debt-balance";
 import { isValidObjectId, sanitizeNoSQL, toObjectId } from "@/lib/security";
 
 const VoidSchema = z.object({
@@ -82,18 +84,47 @@ export async function POST(
     }
 
     if (tx.type === "sale_credit" && tx.customerId) {
-      await LedgerEntry.create(
-        [{
+      const remainingDebt = tx.total - tx.paidAmount;
+      if (remainingDebt > 0) {
+        const customerQuery = Customer.findOne({
+          _id: tx.customerId,
           shopId,
-          customerId: tx.customerId,
-          type: "payment",
-          amount: tx.total - tx.paidAmount,
-          transactionId: tx._id,
-          note: `Pembatalan transaksi: ${parsed.data.reason}`,
-          idempotencyKey: `void:${tx.idempotencyKey}`,
-        }],
-        dbSession ? { session: dbSession } : undefined
-      );
+        });
+        const customer = await (dbSession
+          ? customerQuery.session(dbSession)
+          : customerQuery);
+        if (!customer) {
+          throw new Error("Pelanggan transaksi tidak ditemukan.");
+        }
+        const balance = await ensureDebtBalance(customer, shopId, dbSession);
+        const reversedDebt = Math.min(remainingDebt, balance);
+        if (reversedDebt > 0) {
+          const updatedCustomer = await Customer.findOneAndUpdate(
+            {
+              _id: tx.customerId,
+              shopId,
+              debtBalance: { $gte: reversedDebt },
+            },
+            { $inc: { debtBalance: -reversedDebt } },
+            dbSession ? { new: true, session: dbSession } : { new: true }
+          );
+          if (!updatedCustomer) {
+            throw new Error("Saldo kasbon berubah. Coba koreksi transaksi lagi.");
+          }
+          await LedgerEntry.create(
+            [{
+              shopId,
+              customerId: tx.customerId,
+              type: "payment",
+              amount: reversedDebt,
+              transactionId: tx._id,
+              note: `Pembatalan transaksi: ${parsed.data.reason}`,
+              idempotencyKey: `void:${tx.idempotencyKey}`,
+            }],
+            dbSession ? { session: dbSession } : undefined
+          );
+        }
+      }
     }
 
   });

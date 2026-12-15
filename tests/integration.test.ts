@@ -5,6 +5,8 @@ import { MongoMemoryReplSet, MongoMemoryServer } from "mongodb-memory-server";
 import { Transaction } from "../models/Transaction";
 import { LedgerEntry } from "../models/LedgerEntry";
 import { Product } from "../models/Product";
+import { Customer } from "../models/Customer";
+import { ensureDebtBalance } from "../lib/debt-balance";
 
 test("compound transaction idempotency and 20 parallel writes", { concurrency: false }, async (context) => {
   const mongo = await MongoMemoryServer.create();
@@ -111,4 +113,46 @@ test("MongoDB replica transaction rolls back stock and ledger", { concurrency: f
     await LedgerEntry.countDocuments({ shopId, customerId }),
     0
   );
+});
+
+test("legacy debt is initialized from ledger and conditional payments cannot overdraw", { concurrency: false }, async (context) => {
+  const replset = await MongoMemoryReplSet.create({
+    replSet: { count: 1 },
+  });
+  context.after(async () => {
+    await mongoose.disconnect();
+    await replset.stop();
+  });
+  await mongoose.connect(replset.getUri());
+
+  const shopId = new mongoose.Types.ObjectId();
+  const customerId = new mongoose.Types.ObjectId();
+  await Customer.collection.insertOne({
+    _id: customerId,
+    shopId,
+    name: "Pelanggan Lama",
+  });
+  await LedgerEntry.create([
+    { shopId, customerId, type: "debt", amount: 50000, note: "Kasbon lama" },
+    { shopId, customerId, type: "payment", amount: 10000, note: "Cicilan lama" },
+  ]);
+
+  const session = await mongoose.startSession();
+  await session.withTransaction(async () => {
+    const customer = await Customer.findOne({ _id: customerId, shopId }).session(session);
+    assert.ok(customer);
+    assert.equal(await ensureDebtBalance(customer, shopId, session), 40000);
+  });
+  await session.endSession();
+
+  const attempts = await Promise.all(
+    Array.from({ length: 2 }, () =>
+      Customer.updateOne(
+        { _id: customerId, shopId, debtBalance: { $gte: 30000 } },
+        { $inc: { debtBalance: -30000 } }
+      )
+    )
+  );
+  assert.equal(attempts.filter((result) => result.modifiedCount === 1).length, 1);
+  assert.equal((await Customer.findById(customerId).lean())?.debtBalance, 10000);
 });
