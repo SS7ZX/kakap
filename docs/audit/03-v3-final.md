@@ -29,7 +29,7 @@
 
 - 35 test unit/integrasi lulus pada verifikasi lanjutan.
 - 100 corpus utama lulus; 30 blind uji terpisah menghasilkan 24/30.
-- Suite Playwright production lulus 21/21, termasuk security-header CSP production, isolasi tenant, setup PIN pemilik baru, regresi lockout login/PIN, keyboard dialog PIN, axe pada dialog, dan reduced motion.
+- Suite Playwright production lulus 22/22, termasuk PWA manifest/ikon/cache shell, security-header CSP production, isolasi tenant, setup PIN pemilik baru, regresi lockout login/PIN, keyboard dialog PIN, axe pada dialog, dan reduced motion.
 - Lighthouse production mobile pada final build landing page: Performance 100, Accessibility 100, Best Practices 100. Rute lainnya belum diukur dengan Lighthouse.
 - TypeScript, lint, build, dan npm audit lulus.
 
@@ -51,9 +51,10 @@ Pemeriksaan lanjutan memperbaiki inisialisasi saldo pelanggan lama dari ledger, 
 - `npx tsc --noEmit`, `npm run lint`, dan `npm run build`: lulus.
 - `npm audit`: 0 vulnerability.
 - `npm run evaluate:parser`: 100/100 corpus utama; blind 24/30 (6 mismatch belum dituning).
-- E2E pada production build dan MongoDB in-memory: 21/21 lulus dalam satu run penuh. Cakupan termasuk header CSP production, setup PIN pemilik baru, isolasi tenant lintas resource produk/pelanggan/ledger/pembayaran/transaksi/void/laporan, axe pada 8 rute utama, form daftar, laporan pemilik, dan dialog PIN; pagination kasbon/katalog, pencarian alias, penyembunyian HPP Mode Kasir, matriks overflow 8 rute × 7 lebar 320–1920 px, laporan kasbon void, detail laporan tertutup di tab lain setelah mode dikunci, uji paralel 20 request untuk sale/restock/payment, persaingan pembayaran atas saldo terbatas, lockout login/PIN dengan header `Retry-After`, fokus dialog/escape/pemulihan fokus, dan reduced motion.
+- E2E pada production build dan MongoDB in-memory: 22/22 lulus dalam satu run penuh. Cakupan termasuk manifest/icon/cache PWA, header CSP production, setup PIN pemilik baru, isolasi tenant lintas resource produk/pelanggan/ledger/pembayaran/transaksi/void/laporan, axe pada 8 rute utama, form daftar, laporan pemilik, dan dialog PIN; pagination kasbon/katalog, pencarian alias, penyembunyian HPP Mode Kasir, matriks overflow 8 rute × 7 lebar 320–1920 px, laporan kasbon void, detail laporan tertutup di tab lain setelah mode dikunci, uji paralel 20 request untuk sale/restock/payment, persaingan pembayaran atas saldo terbatas, lockout login/PIN dengan header `Retry-After`, fokus dialog/escape/pemulihan fokus, dan reduced motion.
 - Rate limit login/PIN/demo/pendaftaran/parser memakai bucket MongoDB dengan upsert atomik, unique index dan TTL; 20 operasi konkuren menghasilkan tepat 12 kuota yang diizinkan, dan tes reconnect membuktikan kuota tersimpan di database. Batas: login 15/email per 15 menit plus 300 global per menit; PIN 12/toko per 15 menit; demo 30/menit; pendaftaran 10/email per menit plus 100 global per jam; parser 40/toko per menit. Fixed-window menghitung semua permintaan, termasuk yang sukses; proxy/IP throttling belum tersedia karena header tidak dipercaya.
 - CSP production tidak memakai `unsafe-eval`, mengatur `object-src 'none'`, dan E2E memverifikasi kebijakan serta header keamanan utama.
+- PWA manifest menyajikan PNG 192×192, 512×512, dan maskable 512×512; service worker cache shell hanya berisi halaman publik, manifest, dan ikon. Android nyata belum diuji dan transaksi offline penuh belum dibuktikan.
 - Lighthouse production mobile landing page pada final build: Performance 100, Accessibility 100, Best Practices 100. Ini membuktikan target pada landing saja; belum mewakili semua layar.
 - Benchmark MongoDB in-memory (bukan Atlas): 500 pelanggan/20.000 mutasi ledger, fetch halaman 25 pelanggan beserta saldo dan 5 mutasi terbaru terukur 399 ms saat test terisolasi (685–746 ms dalam test suite paralel).
 - Fixture 1.000 produk menguji pagination 25/barang, filter stok, pencarian alias, total/low-stock/nilai modal, serta agregasi produk laporan; helper katalog sekitar 10–25 ms pada MongoDB in-memory. Metrik laporan 20.000 transaksi teragregasi sekitar 254–519 ms dalam uji in-memory yang bervariasi bebannya.

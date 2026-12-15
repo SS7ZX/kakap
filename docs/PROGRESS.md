@@ -27,7 +27,7 @@ Review independen ditemukan dan ditangani:
 Masih BELUM DIUJI: matriks IDOR exhaustif pada semua route API, MongoDB standalone nyata, dan mic fisik. Uji dua tenant untuk resource utama dan 20 request paralel sudah ada.
 
 ## Bagian D — Fitur bernilai
-Ditambahkan: tutup hari, uang cepat kasbon/tunai, antrean offline pembayaran, dan tawaran simpan koreksi nama sebagai alias.
+Ditambahkan: tutup hari, uang cepat kasbon/tunai, antrean offline pembayaran, dan tawaran simpan koreksi nama sebagai alias. PWA kini memiliki manifest standalone, ikon 192/512/maskable, serta shell offline publik; transaksi pribadi tidak disimpan dalam cache.
 
 ## Bagian E — Rombak UI/UX
 Landing disesuaikan menjadi hero tiga baris plus struk, strip langkah, dan aksi utama.
@@ -68,7 +68,7 @@ Perubahan dan bukti terbaru pada branch ini:
 | `npm run build` | TERBUKTI — build produksi lulus |
 | `npm audit` | TERBUKTI — 0 vulnerability |
 | `npm run evaluate:parser` | TERBUKTI — corpus utama 100/100; blind 24/30 |
-| `npm run e2e:production` + `npm run e2e` | TERBUKTI — 21/21 browser test lulus terhadap build produksi dan MongoDB in-memory. Mencakup header CSP production, setup PIN pemilik baru, isolasi dua tenant pada katalog, pelanggan, ledger/pembayaran, transaksi/void, dan laporan; tanpa pelanggaran axe pada 8 rute utama, form daftar, laporan pemilik dan dialog PIN; pagination katalog/kasbon, pencarian alias, penyembunyian HPP Mode Kasir, 8 rute pada 320/360/390/640/768/1280/1920 px tanpa overflow horizontal, lock lintas-tab, uji paralel sale/restock/payment, lockout login/PIN dan `Retry-After`, fokus keyboard dialog, Escape, pemulihan fokus, dan reduced motion. |
+| `npm run e2e:production` + `npm run e2e` | TERBUKTI — 22/22 browser test lulus terhadap build produksi dan MongoDB in-memory. Mencakup ikon/manifest/cache PWA, header CSP production, setup PIN pemilik baru, isolasi dua tenant pada katalog, pelanggan, ledger/pembayaran, transaksi/void, dan laporan; tanpa pelanggaran axe pada 8 rute utama, form daftar, laporan pemilik dan dialog PIN; pagination katalog/kasbon, pencarian alias, penyembunyian HPP Mode Kasir, 8 rute pada 320/360/390/640/768/1280/1920 px tanpa overflow horizontal, lock lintas-tab, uji paralel sale/restock/payment, lockout login/PIN dan `Retry-After`, fokus keyboard dialog, Escape, pemulihan fokus, dan reduced motion. |
 | `npx lighthouse http://localhost:3003 --chrome-flags='--headless' --form-factor=mobile --only-categories=performance,accessibility,best-practices` | TERBUKTI — final build, landing production: Performance 100, Accessibility 100, Best Practices 100; memenuhi ambang lomba, tetapi skor ini hanya mengukur landing dan tidak mewakili semua rute/perangkat. |
 | `git diff --check` | TERBUKTI — tidak ada whitespace error |
 
@@ -91,6 +91,7 @@ Perubahan dan bukti terbaru pada branch ini:
 - Kunci Mode Kasir disinkronkan lintas-tab melalui `BroadcastChannel`; tab lain menutup laporan pemilik dan memuat ulang setelah mode dikunci/dibuka. Browser tanpa dukungan channel menampilkan peringatan untuk menutup tab Kara lain.
 - Dialog PIN pemilik mengembalikan fokus ke pemicu, fokus awal ke kolom PIN, menjebak Tab/Shift+Tab di dialog, dan menutup lewat Escape; E2E keyboard dan axe untuk dialog lulus.
 - Grafik laporan dan indikator target kasir meniadakan transisi CSS saat `prefers-reduced-motion: reduce`; E2E memeriksa computed style dan lulus.
+- PWA install metadata dan ketiga ikon PNG diverifikasi dimensi sebenarnya; service worker menyimpan landing publik, manifest, dan ikon untuk offline shell. Pengujian belum memasang aplikasi pada perangkat Android nyata.
 
 ### Belum terbukti / batas yang tersisa
 
@@ -102,4 +103,5 @@ Perubahan dan bukti terbaru pada branch ini:
 - Untuk penjualan kasbon dengan cicilan sebelumnya, alokasi pembayaran ke transaksi tertentu belum tersedia; void otomatis ditolak dan koreksi perlu rekonsiliasi manual.
 - Axe kini tidak menemukan pelanggaran pada delapan rute utama, form daftar, laporan pemilik, dan dialog PIN. Keyboard manual penuh, zoom browser 200% nyata, serta audit visual penuh tetap belum diuji; respons pada lebar 640 px hanya proxy reflow. Reduced motion sudah diuji otomatis pada elemen yang bertransisi.
 - Benchmark HTTP end-to-end/Atlas untuk 1.000 produk dan 20.000 transaksi, Lighthouse rute selain landing, perangkat mic di ruang bising, serta uji lima pemilik warung belum dijalankan. Benchmark katalog dan laporan di atas memakai helper langsung pada MongoDB in-memory, bukan Atlas/produksi. Uji ledger 500 pelanggan/20.000 mutasi hanya mencakup endpoint kasbon pada MongoDB in-memory.
+- Offline mode saat ini membuktikan landing/shell publik dan antrean pembayaran yang ada; transaksi jual/kulakan penuh ketika jaringan mati belum dibuktikan end-to-end.
 - Gemini hidup tidak diuji; verifikasi parser memakai fallback lokal agar tidak memakai layanan berbayar atau mengirim data uji keluar.
