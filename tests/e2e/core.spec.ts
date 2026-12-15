@@ -157,6 +157,204 @@ test("new shop owner can initialize a PIN and enter owner mode", async ({ page }
   expect(result.shopStatus).toBe(200);
 });
 
+test("tenant-owned API resources cannot be accessed across shops", async ({ browser }) => {
+  const tenantAContext = await browser.newContext();
+  const tenantBContext = await browser.newContext();
+  const tenantA = await tenantAContext.newPage();
+  const tenantB = await tenantBContext.newPage();
+  const suffix = Date.now().toString();
+
+  try {
+    await tenantA.goto("/login");
+    await tenantA.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+    await expect(tenantA).toHaveURL(/\/kasir$/);
+    const tenantAData = await tenantA.evaluate(async (uniqueSuffix) => {
+      const owner = await fetch("/api/shop/pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "verify", pin: "1234" }),
+      });
+      if (!owner.ok) return { setupStatus: owner.status };
+
+      const productResponse = await fetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: `IDOR QA ${uniqueSuffix}`,
+          price: 500,
+          cost: 200,
+          stock: 10,
+          unit: "pcs",
+        }),
+      });
+      const productBody = await productResponse.json();
+      if (!productResponse.ok) return { setupStatus: productResponse.status };
+
+      const customerResponse = await fetch("/api/customers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: `IDOR Customer ${uniqueSuffix}` }),
+      });
+      const customerBody = await customerResponse.json();
+      if (!customerResponse.ok) return { setupStatus: customerResponse.status };
+
+      const transactionResponse = await fetch("/api/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "sale_credit",
+          items: [{
+            productId: productBody.product._id,
+            name: productBody.product.name,
+            qty: 1,
+            unitPrice: 500,
+          }],
+          customerId: customerBody.customer._id,
+          customerName: customerBody.customer.name,
+          paidAmount: 100,
+          idempotencyKey: `idor-sale-${uniqueSuffix}`,
+          source: "typed",
+          parserSource: "rule_fallback",
+        }),
+      });
+      const transactionBody = await transactionResponse.json();
+      if (!transactionResponse.ok) return { setupStatus: transactionResponse.status };
+
+      return {
+        setupStatus: 200,
+        productId: productBody.product._id,
+        productName: productBody.product.name,
+        customerId: customerBody.customer._id,
+        customerName: customerBody.customer.name,
+        transactionId: transactionBody.transaction._id,
+      };
+    }, suffix);
+    expect(tenantAData.setupStatus).toBe(200);
+    if (tenantAData.setupStatus !== 200) return;
+
+    await tenantB.goto("/login");
+    const registration = await tenantB.evaluate(async (uniqueSuffix) => {
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shopName: `IDOR Shop ${uniqueSuffix}`,
+          email: `idor-${uniqueSuffix}@kara.test`,
+          password: "test-password-123",
+        }),
+      });
+      return response.status;
+    }, suffix);
+    expect(registration).toBe(200);
+    if (registration !== 200) return;
+
+    const pinSetup = await tenantB.evaluate(async () => {
+      const response = await fetch("/api/shop/pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set", pin: "5678" }),
+      });
+      return response.status;
+    });
+    expect(pinSetup).toBe(200);
+    if (pinSetup !== 200) return;
+
+    const attempts = await tenantB.evaluate(async (foreign) => {
+      const [productsResponse, customersResponse, reportResponse, patchResponse, deleteResponse, ledgerResponse, paymentResponse, voidResponse, saleResponse] =
+        await Promise.all([
+          fetch("/api/products"),
+          fetch("/api/customers?search=" + encodeURIComponent(foreign.customerName)),
+          fetch("/api/reports/daily"),
+          fetch(`/api/products/${foreign.productId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: "Stolen Product" }),
+          }),
+          fetch(`/api/products/${foreign.productId}`, { method: "DELETE" }),
+          fetch(`/api/customers/${foreign.customerId}/ledger`),
+          fetch("/api/debts/payments", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              customerId: foreign.customerId,
+              amount: 100,
+              idempotencyKey: `idor-payment-${Date.now()}`,
+            }),
+          }),
+          fetch(`/api/transactions/${foreign.transactionId}/void`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reason: "Uji tenant silang" }),
+          }),
+          fetch("/api/transactions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              type: "sale",
+              items: [{
+                productId: foreign.productId,
+                name: foreign.productName,
+                qty: 1,
+                unitPrice: 500,
+              }],
+              idempotencyKey: `idor-foreign-sale-${Date.now()}`,
+              source: "typed",
+              parserSource: "rule_fallback",
+            }),
+          }),
+        ]);
+      return {
+        products: await productsResponse.json(),
+        customers: await customersResponse.json(),
+        report: await reportResponse.json(),
+        patchStatus: patchResponse.status,
+        deleteStatus: deleteResponse.status,
+        ledgerStatus: ledgerResponse.status,
+        paymentStatus: paymentResponse.status,
+        voidStatus: voidResponse.status,
+        saleStatus: saleResponse.status,
+      };
+    }, tenantAData);
+
+    expect(attempts.patchStatus).toBe(404);
+    expect(attempts.deleteStatus).toBe(404);
+    expect(attempts.ledgerStatus).toBe(404);
+    expect(attempts.paymentStatus).toBe(404);
+    expect(attempts.voidStatus).toBe(404);
+    expect(attempts.saleStatus).toBe(400);
+    expect(attempts.products.products.some(
+      (product: { _id: string }) => product._id === tenantAData.productId
+    )).toBe(false);
+    expect(attempts.customers.customers.some(
+      (customer: { _id: string }) => customer._id === tenantAData.customerId
+    )).toBe(false);
+    expect(attempts.report.summary.revenue).toBe(0);
+    expect(attempts.report.recentTransactions).toHaveLength(0);
+
+    const tenantAState = await tenantA.evaluate(async (foreign) => {
+      const [productsResponse, customersResponse] = await Promise.all([
+        fetch("/api/products"),
+        fetch("/api/customers?search=" + encodeURIComponent(foreign.customerName)),
+      ]);
+      const products = await productsResponse.json();
+      const customers = await customersResponse.json();
+      return {
+        product: products.products.find(
+          (item: { _id: string }) => item._id === foreign.productId
+        ),
+        customer: customers.customers.find(
+          (item: { _id: string }) => item._id === foreign.customerId
+        ),
+      };
+    }, tenantAData);
+    expect(tenantAState.product.stock).toBe(9);
+    expect(tenantAState.customer.balance).toBe(400);
+  } finally {
+    await tenantAContext.close();
+    await tenantBContext.close();
+  }
+});
+
 test("owner PIN dialog supports keyboard focus management", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
