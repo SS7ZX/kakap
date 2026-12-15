@@ -59,17 +59,19 @@ Perubahan dan bukti terbaru pada branch ini:
 
 | Perintah / pemeriksaan | Hasil |
 |---|---|
-| `npm test` | TERBUKTI — 32/32 unit dan integrasi lulus |
+| `npm test` | TERBUKTI — 33/33 unit dan integrasi lulus |
 | `npx tsc --noEmit` | TERBUKTI — lulus |
 | `npm run lint` | TERBUKTI — lulus |
 | `npm run build` | TERBUKTI — build produksi lulus |
 | `npm audit` | TERBUKTI — 0 vulnerability |
 | `npm run evaluate:parser` | TERBUKTI — corpus utama 100/100; blind 24/30 |
-| `npm run e2e:production` + `npm run e2e` | TERBUKTI — 10/10 browser test lulus terhadap build produksi dan MongoDB in-memory; termasuk lock lintas-tab, laporan kasbon void, serta uji paralel sale/restock/payment |
+| `npm run e2e:production` + `npm run e2e` | TERBUKTI — 11/11 browser test lulus terhadap build produksi dan MongoDB in-memory; termasuk kasbon/paginasi, lock lintas-tab, laporan kasbon void, serta uji paralel sale/restock/payment |
 | `git diff --check` | TERBUKTI — tidak ada whitespace error |
 
 ### Koreksi arus kas, void, dan laporan
 
+- Akar masalah performa daftar kasbon: endpoint lama memuat semua pelanggan, lalu menjalankan dua query ledger per pelanggan tanpa batas riwayat. Sekarang daftar memakai pagination (25 default, maksimum 100), pencarian nama/filter status, agregasi saldo di database, dan hanya 5 mutasi terbaru per pelanggan; API detail ledger juga paginated.
+- Regresi E2E membuktikan pagination, saldo, filter, halaman kedua pada UI, dan riwayat ledger; benchmark in-memory 500 pelanggan/20.000 mutasi ledger mengukur fetch 25 pelanggan dalam 399 ms secara terisolasi dan 685–746 ms saat test suite paralel. Ini bukan benchmark Atlas/produksi.
 - Tutup hari membedakan uang masuk, utang baru, utang dibayar, dan kulakan keluar; pembatalan sale/restock dicatat sebagai arus balik.
 - Void kulakan menolak pengurangan stok yang akan membuat stok negatif. HPP lama tidak menimpa biaya yang ditetapkan transaksi kulakan yang lebih baru.
 - Void sale-credit ditolak jika pelanggan sudah memiliki cicilan yang belum dapat dialokasikan ke transaksi asal. Ini mencegah saldo pelanggan dan transaksi menjadi tidak konsisten.
@@ -86,5 +88,5 @@ Perubahan dan bukti terbaru pada branch ini:
 - Arus balik void memakai nominal pembayaran yang tercatat; aplikasi tidak dapat membuktikan uang benar-benar dikembalikan secara fisik. Data restock lama tanpa `paidAmount` diperkirakan dari total dan ditandai perlu rekonsiliasi.
 - Untuk penjualan kasbon dengan cicilan sebelumnya, alokasi pembayaran ke transaksi tertentu belum tersedia; void otomatis ditolak dan koreksi perlu rekonsiliasi manual.
 - E2E aksesibilitas hanya memeriksa landing untuk pelanggaran axe serius/kritis; seluruh halaman, keyboard/zoom 200%, reduced motion, dan seluruh rentang viewport belum diuji ulang.
-- Benchmark 1.000 produk/500 pelanggan/20.000 transaksi, Lighthouse terbaru setelah perubahan, perangkat mic di ruang bising, serta uji lima pemilik warung belum dijalankan.
+- Benchmark 1.000 produk/20.000 transaksi, benchmark MongoDB Atlas/produksi, Lighthouse terbaru setelah perubahan, perangkat mic di ruang bising, serta uji lima pemilik warung belum dijalankan. Uji ledger 500 pelanggan/20.000 mutasi hanya mencakup endpoint kasbon pada MongoDB in-memory.
 - Gemini hidup tidak diuji; verifikasi parser memakai fallback lokal agar tidak memakai layanan berbayar atau mengirim data uji keluar.

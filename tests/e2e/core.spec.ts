@@ -93,6 +93,105 @@ test("cashier report shows an owner gate instead of crashing on restricted data"
   await expect(page.getByText("Mode pemilik diperlukan untuk melihat laporan lengkap.")).toBeVisible();
 });
 
+test("kasbon customer list paginates and preserves aggregated balances", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const result = await page.evaluate(async () => {
+    const owner = await fetch("/api/shop/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "verify", pin: "1234" }),
+    });
+    if (!owner.ok) return { status: owner.status };
+
+    const customerNames = Array.from(
+      { length: 26 },
+      (_, index) => `QA Page ${String(index).padStart(2, "0")}`
+    );
+    for (const name of customerNames) {
+      const response = await fetch("/api/customers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      if (!response.ok) return { status: response.status };
+    }
+
+    const credit = await fetch("/api/transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "sale_credit",
+        items: [{ name: "Nasi Goreng", qty: 0.01, unitPrice: 15000 }],
+        customerName: "QA Page 00",
+        paidAmount: 0,
+        idempotencyKey: "qa-customer-pagination-credit-2026",
+        source: "typed",
+        parserSource: "rule_fallback",
+      }),
+    });
+    if (!credit.ok) return { status: credit.status };
+
+    const params = new URLSearchParams({
+      search: "QA Page",
+      page: "1",
+      pageSize: "2",
+    });
+    const first = await fetch(`/api/customers?${params}`);
+    const firstBody = await first.json();
+    const second = await fetch(`/api/customers?${new URLSearchParams({
+      search: "QA Page",
+      page: "2",
+      pageSize: "2",
+    })}`);
+    const secondBody = await second.json();
+    const debtOnly = await fetch(`/api/customers?${new URLSearchParams({
+      search: "QA Page",
+      filter: "debt",
+      pageSize: "2",
+    })}`);
+    const ledger = await fetch(
+      `/api/customers/${firstBody.customers[0]._id}/ledger?page=1&pageSize=1`
+    );
+    return {
+      status: first.status,
+      firstBody,
+      secondStatus: second.status,
+      secondBody,
+      debtOnly: await debtOnly.json(),
+      ledgerStatus: ledger.status,
+      ledger: await ledger.json(),
+    };
+  });
+
+  expect(result.status).toBe(200);
+  expect(result.firstBody.total).toBe(26);
+  expect(result.firstBody.pageSize).toBe(2);
+  expect(result.firstBody.customers).toHaveLength(2);
+  expect(result.firstBody.customers[0].balance).toBe(150);
+  expect(result.firstBody.customers[0].recentEntries[0].amount).toBe(150);
+  expect(result.firstBody.totalReceivable).toBeGreaterThanOrEqual(150);
+  expect(result.secondStatus).toBe(200);
+  expect(result.secondBody.customers).toHaveLength(2);
+  expect(result.debtOnly.total).toBe(1);
+  expect(result.debtOnly.customers[0].name).toBe("QA Page 00");
+  expect(result.ledgerStatus).toBe(200);
+  expect(result.ledger.balance).toBe(150);
+  expect(result.ledger.entries).toHaveLength(1);
+  expect(result.ledger.total).toBe(1);
+
+  await page.goto("/kasbon");
+  await expect(page.getByRole("heading", { name: "Buku Kasbon" })).toBeVisible();
+  const search = page.getByRole("textbox", { name: "Cari nama pelanggan" });
+  await search.fill("QA Page");
+  await expect(page.getByRole("heading", { name: "QA Page 00" })).toBeVisible();
+  await page.getByRole("button", { name: "Berikutnya" }).click();
+  await expect(page.getByRole("heading", { name: "QA Page 25" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "QA Page 00" })).toHaveCount(0);
+});
+
 test("owner lock hides report details in other tabs", async ({ page, context }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
@@ -184,10 +283,19 @@ test("voided credit sale does not count as new debt or debt payment", async ({ p
 test("offline reload returns the cached landing page", async ({ page, context }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Bilang saja/ })).toBeVisible();
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await expect.poll(
+    () => page.evaluate(() => Boolean(navigator.serviceWorker.controller))
+  ).toBe(true);
   await context.setOffline(true);
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("heading", { name: /Bilang saja/ })).toBeVisible();
-  await context.setOffline(false);
+  try {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: /Bilang saja/ })).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
 });
 
 test("parallel sale, restock, and debt-payment retries have one effect", async ({ page }) => {
@@ -356,7 +464,9 @@ test("parallel sale, restock, and debt-payment retries have one effect", async (
         return { status: response.status, body: await response.json() };
       })
     );
-    const customerResponse = await fetch("/api/customers");
+    const customerResponse = await fetch(
+      `/api/customers?${new URLSearchParams({ search: customerName, pageSize: "1" })}`
+    );
     const customerData = await customerResponse.json();
     const customer = customerData.customers.find(
       (item: { name: string }) => item.name === customerName

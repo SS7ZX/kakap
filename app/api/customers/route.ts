@@ -4,7 +4,7 @@ import { getSession, getOwnerMode } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import { sanitizeNoSQL, toObjectId } from "@/lib/security";
 import { Customer } from "@/models/Customer";
-import { LedgerEntry } from "@/models/LedgerEntry";
+import { getCustomerList } from "@/lib/customer-list";
 
 const CreateCustomerSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -12,7 +12,14 @@ const CreateCustomerSchema = z.object({
   phone: z.string().trim().max(30).optional(),
 });
 
-export async function GET() {
+const CustomerListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(100000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  search: z.string().trim().max(80).default(""),
+  filter: z.enum(["all", "debt", "paid"]).default("all"),
+});
+
+export async function GET(req: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Sesi tidak sah" }, { status: 401 });
@@ -21,35 +28,24 @@ export async function GET() {
     return NextResponse.json({ error: "Aktifkan mode pemilik terlebih dahulu" }, { status: 403 });
   }
 
+  const { searchParams } = new URL(req.url);
+  const parsedQuery = CustomerListQuerySchema.safeParse(
+    Object.fromEntries(searchParams.entries())
+  );
+  if (!parsedQuery.success) {
+    return NextResponse.json({ error: "Parameter daftar pelanggan tidak valid" }, { status: 400 });
+  }
+  const { page, pageSize, search, filter } = parsedQuery.data;
+
   await connectDB();
   const shopId = toObjectId(session.shopId);
-  const customers = await Customer.find({ shopId }).sort({ name: 1 }).lean();
-
-  const data = await Promise.all(
-    customers.map(async (customer) => {
-      const entries = await LedgerEntry.find({
-        shopId,
-        customerId: customer._id,
-      })
-        .sort({ createdAt: -1 })
-        .limit(5)
-        .lean();
-      const allEntries = await LedgerEntry.find({
-        shopId,
-        customerId: customer._id,
-      })
-        .select("type amount")
-        .lean();
-      const balance = allEntries.reduce(
-        (sum, entry) =>
-          sum + (entry.type === "debt" ? entry.amount : -entry.amount),
-        0
-      );
-      return { ...customer, balance, recentEntries: entries };
-    })
-  );
-
-  return NextResponse.json({ customers: data });
+  const data = await getCustomerList(shopId, {
+    page,
+    pageSize,
+    search,
+    filter,
+  });
+  return NextResponse.json(data);
 }
 
 export async function POST(req: Request) {

@@ -47,14 +47,15 @@ Pemeriksaan lanjutan memperbaiki inisialisasi saldo pelanggan lama dari ledger, 
 
 ### Bukti follow-up
 
-- `npm test`: 32/32 lulus, termasuk MongoDB in-memory replica set, saldo legacy, dan agregasi ledger void.
+- `npm test`: 33/33 lulus, termasuk MongoDB in-memory replica set, saldo legacy, agregasi ledger void, dan pagination kasbon.
 - `npx tsc --noEmit`, `npm run lint`, dan `npm run build`: lulus.
 - `npm audit`: 0 vulnerability.
 - `npm run evaluate:parser`: 100/100 corpus utama; blind 24/30 (6 mismatch belum dituning).
-- E2E pada production build dan MongoDB in-memory: 10/10 lulus. Termasuk laporan kasbon void, detail laporan tertutup di tab lain setelah mode dikunci, uji paralel 20 request untuk sale/restock/payment, serta persaingan pembayaran atas saldo terbatas.
+- E2E pada production build dan MongoDB in-memory: 11/11 lulus. Termasuk pagination kasbon, laporan kasbon void, detail laporan tertutup di tab lain setelah mode dikunci, uji paralel 20 request untuk sale/restock/payment, serta persaingan pembayaran atas saldo terbatas.
+- Benchmark MongoDB in-memory (bukan Atlas): 500 pelanggan/20.000 mutasi ledger, fetch halaman 25 pelanggan beserta saldo dan 5 mutasi terbaru terukur 399 ms saat test terisolasi (685–746 ms dalam test suite paralel).
 - `git diff --check`: lulus.
 - Aksesibilitas E2E tetap terbatas ke landing dan hanya memeriksa dampak axe serius/kritis.
 
 ### Residual terbuka
 
-Rate limiting masih per-proses; belum ada lockout persisten lintas instance. Arus balik void memakai pembayaran tercatat dan tidak memverifikasi pengembalian uang secara fisik; data restock legacy tanpa `paidAmount` perlu rekonsiliasi. Pembayaran cicilan belum dialokasikan ke transaksi kasbon tertentu, sehingga void sale-credit setelah cicilan ditolak. Belum ada uji database produksi/migrasi, tenant HTTP terisolasi, gangguan storage/jaringan penuh, benchmark data skala besar, Lighthouse terkini, mic fisik, atau studi lima pemilik warung.
+Rate limiting masih per-proses; belum ada lockout persisten lintas instance. Arus balik void memakai pembayaran tercatat dan tidak memverifikasi pengembalian uang secara fisik; data restock legacy tanpa `paidAmount` perlu rekonsiliasi. Pembayaran cicilan belum dialokasikan ke transaksi kasbon tertentu, sehingga void sale-credit setelah cicilan ditolak. Belum ada uji database produksi/migrasi, tenant HTTP terisolasi, gangguan storage/jaringan penuh, benchmark 1.000 produk/20.000 transaksi atau Atlas, Lighthouse terkini, mic fisik, atau studi lima pemilik warung.
