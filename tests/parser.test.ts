@@ -45,6 +45,17 @@ test("rules parse sale and partial credit", () => {
   assert.equal(credit.customer_name?.toLowerCase(), "pak budi");
 });
 
+test("mandatory sale does not duplicate Es Teh or create a combined unknown item", () => {
+  const text = normalizeUtterance(
+    "jual dua nasi goreng dan satu es teh"
+  ).normalizedText;
+  const parsed = parseWithRules(text, catalog, customers);
+  assert.equal(parsed.intent, "sale");
+  assert.equal(parsed.items.length, 2);
+  const esTeh = parsed.items.find((item) => item.name.toLowerCase() === "es teh");
+  assert.equal(esTeh?.qty, 1);
+});
+
 test("rules parse restock and debt payment", () => {
   const restockText = normalizeUtterance(
     "beli telur dua kilo enam puluh ribu"

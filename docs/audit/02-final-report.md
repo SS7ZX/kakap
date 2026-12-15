@@ -15,6 +15,8 @@ Hasil verifikasi ulang pada 2026-12-15:
 - 360 px dan 390 px lulus pemeriksaan tanpa overflow.
 - 768 px, 1280 px, dan 1920 px lulus pemeriksaan tanpa overflow.
 - Parser aturan 60/60 corpus lulus pada katalog demo.
+- Playwright produksi: 4 test mobile lulus.
+- Lighthouse mobile: Performance 99; Accessibility 98; Best Practices 100.
 
 Tanggal: 2026-12-15
 

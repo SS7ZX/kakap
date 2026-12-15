@@ -209,6 +209,31 @@ export function parseWithRules(
     }
   }
 
+  const knownItemNames = new Set(
+    catalog.flatMap((prod) =>
+      [prod.name, ...(prod.aliases || [])].map((name) => name.toLowerCase())
+    )
+  );
+  const cleanedItems = items.filter((item) => {
+    const name = item.name.toLowerCase();
+    if (knownItemNames.has(name)) return true;
+    const containsKnownName = [...knownItemNames].some(
+      (knownName) => name !== knownName && name.includes(knownName)
+    );
+    return !containsKnownName;
+  });
+  const mergedItems = new Map<string, LLMOutput["items"][number]>();
+  for (const item of cleanedItems) {
+    const key = item.name.toLowerCase();
+    const existing = mergedItems.get(key);
+    if (existing) {
+      existing.qty += item.qty;
+    } else {
+      mergedItems.set(key, { ...item });
+    }
+  }
+  items.splice(0, items.length, ...mergedItems.values());
+
   let totalAmount: number | null = null;
   if (isRestock) {
     const nums = [...text.matchAll(/\b(\d{4,})\b/g)].map((m) =>

@@ -9,7 +9,9 @@
     "prestart": "tsx scripts/check-production-env.ts",
     "lint": "eslint",
     "test": "tsx --test tests/**/*.test.ts",
-    "evaluate:parser": "tsx scripts/evaluate-parser.ts"
+    "evaluate:parser": "tsx scripts/evaluate-parser.ts",
+    "e2e": "playwright test",
+    "e2e:production": "tsx scripts/run-production-audit.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -25,6 +27,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/bcryptjs": "^2.4.6",
@@ -34,6 +38,7 @@
     "@types/uuid": "^10.0.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "lighthouse": "^13.8.0",
     "mongodb-memory-server": "^12.0.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",

@@ -220,6 +220,19 @@ export async function GET(req: Request) {
       totalReceivable: ownerMode ? totalReceivable : 0,
     },
     lowStockProducts: ownerMode ? lowStockProducts : [],
+    recentTransactions: ownerMode
+      ? todayTransactions.slice(0, 10).map((tx) => ({
+          _id: String(tx._id),
+          type: tx.type,
+          total: tx.total,
+          paidAmount: tx.paidAmount,
+          customerName: tx.customerName,
+          rawTranscript: tx.rawTranscript,
+          source: tx.source,
+          createdAt: tx.createdAt,
+        }))
+      : [],
+    trend7Days: ownerMode ? [...trendMap.values()] : [],
   };
 
   if (!ownerMode) {

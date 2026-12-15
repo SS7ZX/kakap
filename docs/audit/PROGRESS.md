@@ -39,3 +39,9 @@
 
 - Evaluator: 60/60 intent benar pada parser aturan, akurasi 100%.
 - Test otomatis ditambahkan memakai katalog dan pelanggan yang sama dengan seed demo.
+
+### Fase E2E dan Lighthouse
+
+- Playwright production mobile: 4 test lulus.
+- Axe landing: tidak ada serious/critical yang terdeteksi.
+- Lighthouse: Performance 99, Accessibility 98, Best Practices 100.

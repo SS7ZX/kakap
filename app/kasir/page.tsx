@@ -119,7 +119,7 @@ export default function KasirPage() {
         </div>
 
         {/* Peringatan Stok Menipis & Perkiraan Habis */}
-        {daily && daily.lowStockProducts.length > 0 && (
+        {daily && (daily.lowStockProducts?.length ?? 0) > 0 && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-start gap-2.5 text-sm text-amber-950">
             <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
             <div className="flex-1">
@@ -152,7 +152,7 @@ export default function KasirPage() {
           <h2 className="font-bold text-base text-[#0F2942]">
             Transaksi Hari Ini ({daily?.summary.saleCount ?? 0})
           </h2>
-          {daily && daily.recentTransactions.length > 0 ? (
+          {daily && (daily.recentTransactions?.length ?? 0) > 0 ? (
             <div className="divide-y divide-slate-100">
               {daily.recentTransactions.map((tx) => (
                 <div
