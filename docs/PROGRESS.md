@@ -179,3 +179,10 @@ Perubahan dan bukti terbaru pada branch ini:
 - Perubahan memakai idempotency key dan timestamp antrean yang sama, mempertahankan item lokal sampai server berhasil menerima koreksi, lalu menghapus salinan antrean. Jika item berubah di tab lain, update ditolak agar perubahan terbaru tidak tertimpa.
 - Uji E2E production memasukkan transaksi invalid (nama barang kosong), memeriksa alasan Bahasa Indonesia, memperbaiki nama menjadi barang katalog, dan membuktikan server menerima transaksi serta antrean hilang setelah sukses. Unit menguji koreksi transaksi dan pembayaran.
 - Verifikasi terbaru untuk semua perubahan berjalan: `npm test -- --test-concurrency=1` 54/54; `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm run evaluate:parser` (100/100 intent; entity development set 20/20 per bidang; blind 24/30); `npm run e2e` 36/36 pada build production dan MongoDB replica set in-memory.
+
+### Clean clone dan pembaruan akhir
+
+- Dari clone bersih: `npm ci` berhasil; 56/56 unit/integrasi, TypeScript, lint, build produksi, serta 37/37 E2E production lulus. Pengujian finansial tetap memakai MongoDB replica set in-memory, bukan database pengguna/Atlas.
+- Clean install mencatat peer-dependency warning karena beberapa plugin ESLint transitive belum mencantumkan ESLint 10 pada peer range; dokumentasi Next.js lokal menyebut `eslint-config-next@16.4+` mendukung ESLint 10. Lint dan build pada versi terpasang berhasil.
+- E2E production yang sama dijalankan kembali setelah mengganti opsi Mongoose `new: true/false` dengan `returnDocument: "after"/"before"` pada API. 37/37 lulus dan tidak ada lagi opsi legacy tersebut pada route API.
+- Verifikasi pada worktree setelah perubahan Mongoose: `npm test -- --test-concurrency=1` 56/56, `npx tsc --noEmit`, `npm run lint`, `npm run build`, dan `npm run e2e` 37/37 lulus.

@@ -65,7 +65,7 @@ export async function POST(req: Request) {
           ownerPinHash: { $exists: false },
         },
         { $set: { ownerPinHash } },
-        { new: true }
+        { returnDocument: "after" }
       );
       if (!initialized) {
         return NextResponse.json(

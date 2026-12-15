@@ -170,7 +170,7 @@ export async function POST(req: Request) {
               },
               { $inc: { stock: -item.qty } },
               {
-                new: true,
+                returnDocument: "after",
                 ...(dbSession ? { session: dbSession } : {}),
               }
             );

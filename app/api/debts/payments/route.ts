@@ -136,8 +136,8 @@ export async function POST(req: Request) {
         },
         { $inc: { debtBalance: -parsed.data.amount } },
         dbSession
-          ? { new: true, session: dbSession }
-          : { new: true }
+          ? { returnDocument: "after", session: dbSession }
+          : { returnDocument: "after" }
       );
       if (!atomicCustomer) {
         throw new Error("Saldo kasbon tidak cukup untuk pembayaran ini.");

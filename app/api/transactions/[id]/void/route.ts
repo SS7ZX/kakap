@@ -65,7 +65,7 @@ export async function POST(
         },
       },
       {
-        new: false,
+        returnDocument: "before",
         ...(dbSession ? { session: dbSession } : {}),
       }
     );
@@ -157,7 +157,9 @@ export async function POST(
               debtBalance: { $gte: reversedDebt },
             },
             { $inc: { debtBalance: -reversedDebt } },
-            dbSession ? { new: true, session: dbSession } : { new: true }
+            dbSession
+              ? { returnDocument: "after", session: dbSession }
+              : { returnDocument: "after" }
           );
           if (!updatedCustomer) {
             throw new Error("Saldo kasbon berubah. Coba koreksi transaksi lagi.");

@@ -55,7 +55,7 @@ export async function PATCH(req: Request) {
   const shop = await Shop.findOneAndUpdate(
     { _id: toObjectId(session.shopId) },
     { $set: parsed.data },
-    { new: true, runValidators: true }
+    { returnDocument: "after", runValidators: true }
   ).lean();
 
   if (!shop) {

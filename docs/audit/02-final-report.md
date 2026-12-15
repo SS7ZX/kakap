@@ -19,8 +19,11 @@ Audit meliputi alur transaksi dan kasbon, isolasi tenant, autentikasi, parser, a
 | `npm audit` | TERBUKTI — 0 vulnerability |
 | `npm run evaluate:parser` | TERBUKTI — intent 100/100 pada corpus pengembangan; entitas 24/24 pada set pengembangan kecil; blind 24/30 |
 | `npm run e2e` | TERBUKTI — 37/37 pada build production dan MongoDB replica set in-memory |
+| Clean clone: `npm ci`, test, typecheck, lint, build, E2E | TERBUKTI — install bersih berhasil; 56/56 unit/integrasi dan 37/37 E2E lulus, typecheck/lint/build berhasil |
 | Lighthouse mobile production | TERBUKTI — semua 8 rute di bawah memenuhi Performance ≥90, Accessibility ≥95, Best Practices ≥95 |
 | Viewport Playwright | TERBUKTI — 8 rute pada lebar 320, 360, 390, 640, 768, 1280, dan 1920 px tidak overflow horizontal |
+
+Clean install mencatat peer-dependency warning karena beberapa plugin ESLint transitive belum mencantumkan ESLint 10 pada peer range. Dokumentasi Next.js lokal menyebut `eslint-config-next@16.4+` mendukung ESLint 10; lint dan build clean clone lulus. Setelah audit, opsi Mongoose `new: true/false` pada route API diganti menjadi `returnDocument: "after"/"before"`; test, build, dan 37/37 E2E production tetap lulus.
 
 ### Skor Lighthouse Performance / Accessibility / Best Practices
 
@@ -63,7 +66,7 @@ Pengukuran memakai Chromium mobile emulasi; rute privat memakai sesi demo pemili
 - Blind parser tetap 24/30 dan tidak dipakai menyetel aturan; enam mismatch perlu evaluasi produk/validasi manusia.
 - CSV saat ini mencadangkan transaksi untuk satu tanggal terpilih; **bukan backup penuh** katalog, profil, pelanggan, dan ledger.
 - Lighthouse mengukur delapan rute utama; browser, jaringan, dan perangkat lain dapat menghasilkan skor berbeda.
-- E2E server menampilkan peringatan deprecasi Mongoose untuk opsi `new` pada `findOneAndUpdate`; ini belum ditangani.
+- Peringatan Mongoose untuk opsi legacy `new` ditangani dengan `returnDocument`; regresi transaksi, void, pembayaran, dan API tetap lulus pada suite test dan E2E.
 
 ## Keputusan rilis
 

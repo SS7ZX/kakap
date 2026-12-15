@@ -56,7 +56,7 @@ export async function PATCH(
   const updated = await Product.findOneAndUpdate(
     { _id: toObjectId(id), shopId: toObjectId(session.shopId) },
     update,
-    { new: true }
+    { returnDocument: "after" }
   ).lean();
 
   if (!updated) {
