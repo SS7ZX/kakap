@@ -187,6 +187,87 @@ test("main application routes have no axe violations", async ({ page }) => {
   await expectNoAxeViolations("owner report");
 });
 
+test("product APIs reject fractional rupiah prices and costs", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+  const setup = await page.evaluate(async () => {
+    const response = await fetch("/api/shop/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "verify", pin: "1234" }),
+    });
+    const data = await response.json();
+    return { status: response.status, valid: data.valid };
+  });
+  expect(setup).toEqual({ status: 200, valid: true });
+
+  const result = await page.evaluate(async (suffix) => {
+    const post = async (name: string, price: number, cost: number) => {
+      const response = await fetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          price,
+          cost,
+          stock: 2,
+          unit: "pcs",
+        }),
+      });
+      return response.status;
+    };
+    const fractionalPriceStatus = await post(`Fractional Price ${suffix}`, 500.5, 200);
+    const fractionalCostStatus = await post(`Fractional Cost ${suffix}`, 500, 200.5);
+    const createResponse = await fetch("/api/products", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: `Integer Price ${suffix}`,
+        price: 500,
+        cost: 200,
+        stock: 2,
+        unit: "pcs",
+      }),
+    });
+    const created = await createResponse.json();
+    const fractionalPatchPrice = await fetch(`/api/products/${created.product._id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ price: 500.5 }),
+    });
+    const fractionalPatchCost = await fetch(`/api/products/${created.product._id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cost: 200.5 }),
+    });
+    const getResponse = await fetch("/api/products");
+    const products = await getResponse.json();
+    const product = products.products.find(
+      (item: { _id: string }) => item._id === created.product._id
+    );
+    return {
+      fractionalPriceStatus,
+      fractionalCostStatus,
+      createStatus: createResponse.status,
+      fractionalPatchPriceStatus: fractionalPatchPrice.status,
+      fractionalPatchCostStatus: fractionalPatchCost.status,
+      persistedPrice: product.price,
+      persistedCost: product.cost,
+    };
+  }, Date.now().toString());
+
+  expect(result).toEqual({
+    fractionalPriceStatus: 400,
+    fractionalCostStatus: 400,
+    createStatus: 201,
+    fractionalPatchPriceStatus: 400,
+    fractionalPatchCostStatus: 400,
+    persistedPrice: 500,
+    persistedCost: 200,
+  });
+});
+
 test("restock confirmation reaches 60000 and storefront loads", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
