@@ -791,6 +791,86 @@ test("voided credit sale does not count as new debt or debt payment", async ({ p
   expect(result.after.summary.totalReceivable).toBe(result.before.summary.totalReceivable);
 });
 
+test("manual offline sync flushes pending debt payments", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const setup = await page.evaluate(async () => {
+    const owner = await fetch("/api/shop/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "verify", pin: "1234" }),
+    });
+    if (!owner.ok) return { status: owner.status };
+
+    const productsResponse = await fetch("/api/products");
+    const products = await productsResponse.json();
+    const product = products.products.find(
+      (item: { name: string }) => item.name === "Nasi Goreng"
+    );
+    if (!product) return { status: 404 };
+
+    const customerName = `Offline Payment ${Date.now()}`;
+    const credit = await fetch("/api/transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "sale_credit",
+        items: [{
+          productId: product._id,
+          name: product.name,
+          qty: 0.1,
+          unitPrice: product.price,
+        }],
+        customerName,
+        paidAmount: 0,
+        idempotencyKey: `offline-credit-${Date.now()}`,
+        source: "typed",
+        parserSource: "rule_fallback",
+      }),
+    });
+    if (!credit.ok) return { status: credit.status };
+
+    const auth = await fetch("/api/auth/me");
+    const authBody = await auth.json();
+    const shopId = authBody.session.shopId;
+    const queuedPayment = {
+      shopId,
+      customerName,
+      amount: 100,
+      idempotencyKey: `offline-payment-${Date.now()}`,
+      queuedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(
+      `kara_offline_payment_queue_v1_${shopId}`,
+      JSON.stringify([queuedPayment])
+    );
+    return { status: 200, customerName };
+  });
+  expect(setup.status).toBe(200);
+  if (setup.status !== 200 || typeof setup.customerName !== "string") {
+    throw new Error("Failed to prepare a debt payment for offline sync.");
+  }
+  const customerName = setup.customerName;
+
+  await page.reload();
+  const syncButton = page.getByRole("button", { name: "Sinkronkan" });
+  await expect(syncButton).toBeVisible();
+  await syncButton.click();
+  await expect(page.getByText("1 item offline berhasil disinkronkan ke server.")).toBeVisible();
+  await expect(syncButton).toHaveCount(0);
+
+  const customer = await page.evaluate(async (customerName) => {
+    const response = await fetch(
+      `/api/customers?${new URLSearchParams({ search: customerName, pageSize: "1" })}`
+    );
+    const data = await response.json();
+    return data.customers[0];
+  }, customerName);
+  expect(customer.balance).toBe(1400);
+});
+
 test("offline reload returns the cached landing page", async ({ page, context }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Bilang saja/ })).toBeVisible();

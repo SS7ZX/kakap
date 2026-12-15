@@ -555,11 +555,17 @@ export function VoiceCashier({
             type="button"
             onClick={async () => {
               const synced = await flushOfflineQueue(shopId);
+              const paymentsSynced = await flushOfflinePayments(shopId);
               setOfflineCount(
                 getOfflineQueueForShop(shopId).length +
                 getOfflinePaymentQueue(shopId).length
               );
-              if (synced > 0) onTransactionSaved();
+              if (synced > 0 || paymentsSynced > 0) {
+                setSuccessMsg(
+                  `${synced + paymentsSynced} item offline berhasil disinkronkan ke server.`
+                );
+                onTransactionSaved();
+              }
             }}
             className="text-xs font-bold bg-amber-600 text-white px-3 py-1.5 rounded-lg flex items-center gap-1"
           >

@@ -268,7 +268,7 @@ export default function KatalogPage() {
                   <div className="flex justify-between text-xs text-slate-500 mb-1"><span>Stok</span><span className="tabular-nums">{product.stock} / ambang {product.lowStockThreshold}</span></div>
                   <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div style={{ width: `${stockRatio}%` }} className={`h-full ${low ? "bg-amber-500" : "bg-[#0F766E]"}`} /></div>
                 </div>
-                {!staffLocked && <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                {!staffLocked && <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                   <div className="flex items-center gap-2">
                     <button type="button" onClick={() => adjustStock(product, -1)} className="w-12 h-12 rounded-xl border border-slate-300 font-bold">-</button>
                     <span className="min-w-[44px] text-center font-extrabold tabular-nums">{product.stock}</span>
