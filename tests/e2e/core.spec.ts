@@ -46,6 +46,128 @@ test("landing, demo login, cash sale, and receipt", async ({ page }) => {
   await expect(page.getByText("Transaksi tersimpan")).toBeVisible();
 });
 
+test("transaction retries accept the same payload and reject idempotency-key collisions", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const result = await page.evaluate(async () => {
+    const productsResponse = await fetch("/api/products");
+    const productsBody = await productsResponse.json();
+    const product = productsBody.products.find(
+      (item: { name: string }) => item.name === "Nasi Goreng"
+    );
+    if (!product) throw new Error("Demo fixture is missing Nasi Goreng.");
+
+    const idempotencyKey = `replay-collision-${Date.now()}`;
+    const payload = {
+      type: "sale",
+      items: [{
+        productId: product._id,
+        name: product.name,
+        qty: 1,
+        unitPrice: product.price,
+      }],
+      paidAmount: product.price,
+      source: "typed",
+      parserSource: "rule_fallback",
+      idempotencyKey,
+    };
+    const initial = await fetch("/api/transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const replay = await fetch("/api/transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const collision = await fetch("/api/transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...payload,
+        items: [{ ...payload.items[0], qty: 2 }],
+        paidAmount: product.price * 2,
+      }),
+    });
+    const after = await fetch("/api/products");
+    const afterBody = await after.json();
+    const updatedProduct = afterBody.products.find(
+      (item: { _id: string }) => item._id === product._id
+    );
+
+    return {
+      initialStatus: initial.status,
+      replayStatus: replay.status,
+      replayBody: await replay.json(),
+      collisionStatus: collision.status,
+      collisionBody: await collision.json(),
+      stockBefore: product.stock,
+      stockAfter: updatedProduct?.stock,
+    };
+  });
+
+  expect(result.initialStatus).toBe(200);
+  expect(result.replayStatus).toBe(200);
+  expect(result.replayBody.duplicate).toBe(true);
+  expect(result.collisionStatus).toBe(409);
+  expect(result.collisionBody.error).toMatch(/idempotensi/i);
+  expect(result.stockAfter).toBe(result.stockBefore - 1);
+});
+
+test("transaction aggregate is capped and oversized restock rolls back its product write", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const result = await page.evaluate(async () => {
+    const owner = await fetch("/api/shop/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "verify", pin: "1234" }),
+    });
+    if (!owner.ok) return { ownerStatus: owner.status };
+
+    const name = `Oversized Restock ${Date.now()}`;
+    const response = await fetch("/api/transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "restock",
+        items: [{
+          productId: null,
+          name,
+          qty: 2,
+          unitPrice: 75_000_000,
+          unitCost: 75_000_000,
+        }],
+        paidAmount: 0,
+        source: "typed",
+        parserSource: "rule_fallback",
+        idempotencyKey: `oversized-total-${Date.now()}`,
+      }),
+    });
+    const body = await response.json();
+    const product = await fetch(
+      `/api/products?${new URLSearchParams({ search: name, page: "1", pageSize: "10" })}`
+    );
+    const productBody = await product.json();
+    return {
+      ownerStatus: owner.status,
+      status: response.status,
+      body,
+      productCount: productBody.total,
+    };
+  });
+
+  expect(result.ownerStatus).toBe(200);
+  expect(result.status).toBe(400);
+  expect(result.body.error).toMatch(/total transaksi/i);
+  expect(result.productCount).toBe(0);
+});
+
 test("partial credit and store owner PIN gate", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();

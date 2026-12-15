@@ -193,3 +193,35 @@ Perubahan dan bukti terbaru pada branch ini:
 - Diagram UML diperbaiki agar menyebut ekspor CSV harian (bukan PDF) dan commit/rollback transaksi (bukan fallback MongoDB standalone).
 - Pembacaan source mencatat tiga area yang perlu keputusan dan test terarah sebelum klaim lebih jauh: parser memuat seluruh katalog/pelanggan untuk pencocokan lokal; penggunaan ulang idempotency key transaksi tidak membandingkan payload baru dengan yang tersimpan; dan belum terlihat batas agregat total transaksi.
 - `docs/demo-script.md` dilengkapi menjadi runbook rehearsal aman, naskah 3 menit dan walkthrough 8–12 menit, langkah kasir/kasbon/cicilan/kulakan/katalog/etalase/laporan/CSV/cetak/tutup hari, alur void/offline opsional, cabang kegagalan, reset demo, checklist operator, dan klaim yang aman; README menautkannya.
+
+### Hardening integritas transaksi — 2026-12-15
+
+- Branch kerja: `audit/transaction-integrity-v5`, berbasis commit `81856ff`.
+- Reproduksi merah membuktikan dua masalah sebelum perbaikan: key idempotensi yang sama dengan payload transaksi berbeda diterima sebagai replay (HTTP 200), dan kulakan agregat Rp150.000.000 berhasil tersimpan.
+- API transaksi kini menyimpan SHA-256 fingerprint dari payload yang sudah divalidasi. Replay payload identik tetap idempoten; penggunaan key yang sama untuk payload berbeda ditolak dengan HTTP 409, termasuk pada race insert yang bertemu unique index.
+- Total agregat transaksi dihitung dari harga katalog di server dan dibatasi maksimum Rp100.000.000. Validasi berlangsung di dalam transaksi MongoDB agar perubahan stok/produk ikut rollback; nilai juga wajib safe integer Rupiah.
+- Dua regresi E2E baru membuktikan retry identik hanya mengurangi stok sekali, payload collision ditolak, dan produk hasil kulakan berlebih tidak tersisa. Kedua tes gagal sebelum perbaikan dan lulus sesudahnya.
+- **Kompatibilitas legacy:** transaksi yang sudah ada sebelum field fingerprint diperkenalkan tidak dapat dibuktikan identik. Retry dengan key lama tersebut kini ditolak 409 secara konservatif; jangan lakukan migrasi atau backfill fingerprint berdasarkan tebakan. Operasional perlu memeriksa riwayat transaksi dan memakai key baru hanya setelah memastikan hasil lama. Belum ada migrasi database yang dijalankan.
+- **Parser belum dipotong kandidatnya.** Route parser masih memuat seluruh nama produk/alias dan pelanggan tenant. Pembatasan kandidat tanpa retrieval relevansi dan uji akurasi typo/nama ambigu berisiko membuat parser melewatkan barang yang benar. Pengukuran saat ini yang tersedia hanya 1.000 produk untuk endpoint katalog (helper 12 ms), bukan benchmark endpoint parser atau Atlas; optimasi parser skala besar tetap BELUM TERBUKTI.
+
+#### Verifikasi putaran ini
+
+| Perintah / pemeriksaan | Hasil |
+|---|---|
+| Tes regresi sebelum perbaikan | TERBUKTI — kedua tes gagal sesuai bug: collision memperoleh 200, total kulakan Rp150 juta tersimpan |
+| Tes regresi setelah perbaikan | TERBUKTI — 2/2 lulus |
+| `npm test -- --test-concurrency=1` | TERBUKTI — 56/56 unit dan integrasi |
+| `npx tsc --noEmit` | TERBUKTI — lulus |
+| `npm run lint` | TERBUKTI — lulus |
+| `npm run build` | TERBUKTI — build produksi Next.js 16.5.1 lulus |
+| `npm run e2e` | TERBUKTI — 39/39 E2E lulus pada build produksi dan MongoDB replica set in-memory; termasuk regresi transaksi, akses lintas tenant, antrean offline, aksesibilitas axe, keamanan header, dan viewport |
+| `npm run evaluate:parser` | TERBUKTI — intent 100/100; entitas pada set pengembangan 24/24 untuk produk, qty, nominal, pelanggan; blind 24/30 dengan 6 mismatch tetap terbuka |
+| `npm audit` | TERBUKTI — 0 kerentanan |
+| `git diff --check` | TERBUKTI — tidak ada whitespace error |
+
+#### Batas pemeriksaan
+
+- Tidak ada transaksi uji yang ditulis ke database pengguna; E2E memakai MongoDB replica set in-memory.
+- Belum diuji pada MongoDB/Atlas non-lokal, data transaksi legacy nyata, atau proses deploy/migrasi indeks produksi.
+- Hasil audit dependency hanya menyatakan `npm audit` pada lockfile saat pemeriksaan; bukan jaminan keamanan runtime.
+- Temuan parser skala besar tetap terbuka dan tidak diklaim selesai; corpus parser tetap 100/100 intent dan blind set terakhir 24/30 sebagaimana tercatat di bagian sebelumnya.

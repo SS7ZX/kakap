@@ -1,5 +1,6 @@
 // app/api/transactions/route.ts
 import { NextResponse } from "next/server";
+import { createHash } from "node:crypto";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { connectDB, runWithOptionalTransaction } from "@/lib/db";
@@ -12,6 +13,7 @@ import { ensureDebtBalance } from "@/lib/debt-balance";
 import {
   calculateLineTotal,
   hasAtMostTwoDecimalPlaces,
+  MAX_TRANSACTION_TOTAL,
 } from "@/lib/money";
 import {
   escapeRegex,
@@ -56,6 +58,7 @@ export async function POST(req: Request) {
   let idempotencyContext: {
     shopId: mongoose.Types.ObjectId;
     key: string;
+    requestFingerprint: string;
   } | null = null;
 
   try {
@@ -83,6 +86,14 @@ export async function POST(req: Request) {
 
     await connectDB();
     const shopObjId = toObjectId(session.shopId);
+    const requestFingerprint = createHash("sha256")
+      .update(JSON.stringify(parsed.data))
+      .digest("hex");
+    idempotencyContext = {
+      shopId: shopObjId,
+      key: parsed.data.idempotencyKey,
+      requestFingerprint,
+    };
 
     const existingTx = await Transaction.findOne({
       shopId: shopObjId,
@@ -90,13 +101,18 @@ export async function POST(req: Request) {
     }).lean();
 
     if (existingTx) {
+      if (existingTx.requestFingerprint !== requestFingerprint) {
+        return NextResponse.json(
+          {
+            error:
+              "Kunci idempotensi sudah digunakan untuk transaksi berbeda. Periksa riwayat sebelum mencoba lagi.",
+          },
+          { status: 409 }
+        );
+      }
       return NextResponse.json({ ok: true, transaction: existingTx, duplicate: true });
     }
 
-    idempotencyContext = {
-      shopId: shopObjId,
-      key: parsed.data.idempotencyKey,
-    };
     let createdTx: mongoose.FlattenMaps<unknown> | null = null;
     await runWithOptionalTransaction(async (dbSession) => {
       const processedItems = [];
@@ -197,6 +213,14 @@ export async function POST(req: Request) {
             : productDoc.price;
         const lineTotal = calculateLineTotal(item.qty, resolvedUnitPrice);
         computedTotal += lineTotal;
+        if (
+          !Number.isSafeInteger(computedTotal) ||
+          computedTotal > MAX_TRANSACTION_TOTAL
+        ) {
+          throw new Error(
+            `Total transaksi melebihi batas Rp ${MAX_TRANSACTION_TOTAL.toLocaleString("id-ID")}.`
+          );
+        }
 
         processedItems.push({
           productId: productDoc._id,
@@ -291,6 +315,7 @@ export async function POST(req: Request) {
             wasEdited: parsed.data.wasEdited,
             durationMs: parsed.data.durationMs,
             idempotencyKey: parsed.data.idempotencyKey,
+            requestFingerprint,
           },
         ],
         dbSession ? { session: dbSession } : undefined
@@ -356,11 +381,16 @@ export async function POST(req: Request) {
         idempotencyKey: idempotencyContext.key,
       }).lean();
       if (duplicate) {
-        return NextResponse.json({
-          ok: true,
-          transaction: duplicate,
-          duplicate: true,
-        });
+        if (duplicate.requestFingerprint !== idempotencyContext.requestFingerprint) {
+          return NextResponse.json(
+            {
+              error:
+                "Kunci idempotensi sudah digunakan untuk transaksi berbeda. Periksa riwayat sebelum mencoba lagi.",
+            },
+            { status: 409 }
+          );
+        }
+        return NextResponse.json({ ok: true, transaction: duplicate, duplicate: true });
       }
     }
     const message =

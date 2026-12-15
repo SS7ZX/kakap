@@ -1,3 +1,5 @@
+export const MAX_TRANSACTION_TOTAL = 100_000_000;
+
 export function calculateLineTotal(qty: number, unitPrice: number): number {
   return Math.round(qty * unitPrice);
 }

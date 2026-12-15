@@ -24,6 +24,7 @@ export interface ITransaction extends Document {
   wasEdited: boolean;
   durationMs: number;
   idempotencyKey: string;
+  requestFingerprint?: string;
   voidedAt?: Date;
   voidReason?: string;
   createdAt: Date;
@@ -64,6 +65,7 @@ const TransactionSchema = new Schema<ITransaction>({
   wasEdited: { type: Boolean, default: false },
   durationMs: { type: Number, default: 4200, min: 0 },
   idempotencyKey: { type: String, required: true },
+  requestFingerprint: { type: String, match: /^[a-f0-9]{64}$/ },
   voidedAt: { type: Date },
   voidReason: { type: String, maxlength: 200 },
   createdAt: { type: Date, default: Date.now },
