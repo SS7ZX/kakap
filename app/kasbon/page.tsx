@@ -152,7 +152,7 @@ export default function KasbonPage() {
         <form onSubmit={addCustomer} className="bg-white p-4 rounded-2xl border border-slate-200 grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2">
           <input required value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Nama pelanggan" className="min-h-[48px] px-3 rounded-xl border border-slate-300" />
           <input value={newPhone} onChange={(event) => setNewPhone(event.target.value)} inputMode="tel" placeholder="WhatsApp 628..." className="min-h-[48px] px-3 rounded-xl border border-slate-300 tabular-nums" />
-          <button type="submit" className="min-h-[48px] px-4 rounded-xl bg-[#0D9488] text-white font-bold flex items-center justify-center gap-2"><Plus className="w-4 h-4" /><span>Tambah Pelanggan</span></button>
+          <button type="submit" className="min-h-[48px] px-4 rounded-xl bg-[#0F766E] text-white font-bold flex items-center justify-center gap-2"><Plus className="w-4 h-4" /><span>Tambah Pelanggan</span></button>
         </form>
 
         <div className="flex flex-wrap gap-2">
@@ -161,7 +161,7 @@ export default function KasbonPage() {
             ["debt", "Ada Tunggakan"],
             ["paid", "Lunas"],
           ] as const).map(([value, label]) => (
-            <button key={value} type="button" onClick={() => { setFilter(value); setPage(1); }} className={`min-h-[48px] px-4 rounded-xl text-sm font-bold ${filter === value ? "bg-[#0D9488] text-white" : "border border-slate-300 bg-white"}`}>{label}</button>
+            <button key={value} type="button" onClick={() => { setFilter(value); setPage(1); }} className={`min-h-[48px] px-4 rounded-xl text-sm font-bold ${filter === value ? "bg-[#0F766E] text-white" : "border border-slate-300 bg-white"}`}>{label}</button>
           ))}
         </div>
 
@@ -259,7 +259,7 @@ export default function KasbonPage() {
                     </div>
                     <div className="flex gap-2">
                       <input type="number" value={payAmount} onChange={(event) => setPayAmount(event.target.value)} className="flex-1 min-h-[48px] px-3 rounded-xl border border-slate-300 font-bold tabular-nums" />
-                      <button type="button" onClick={() => handleRecordPayment(customer._id)} className="min-h-[48px] px-5 rounded-xl bg-[#0D9488] text-white font-bold">Simpan</button>
+                      <button type="button" onClick={() => handleRecordPayment(customer._id)} className="min-h-[48px] px-5 rounded-xl bg-[#0F766E] text-white font-bold">Simpan</button>
                     </div>
                   </div>
                 )}

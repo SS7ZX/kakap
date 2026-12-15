@@ -48,6 +48,50 @@ test("landing accessibility has no serious axe violations", async ({ page }) => 
   expect(serious).toEqual([]);
 });
 
+test("main application routes have no axe violations", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const expectNoAxeViolations = async (screen: string) => {
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(
+      results.violations,
+      `${screen}: ${results.violations.map((item) => `${item.id} (${item.impact})`).join(", ")}`
+    ).toEqual([]);
+  };
+
+  for (const route of [
+    "/",
+    "/login",
+    "/kasir",
+    "/kasbon",
+    "/katalog",
+    "/laporan",
+    "/pengaturan",
+    "/toko/warung-bu-sari",
+  ]) {
+    await page.goto(route);
+    await expectNoAxeViolations(route);
+  }
+
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Daftar di sini" }).click();
+  await expectNoAxeViolations("login registration form");
+
+  const ownerMode = await page.evaluate(async () => {
+    const response = await fetch("/api/shop/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "verify", pin: "1234" }),
+    });
+    return response.json();
+  });
+  expect(ownerMode.valid).toBe(true);
+  await page.goto("/laporan");
+  await expectNoAxeViolations("owner report");
+});
+
 test("restock confirmation reaches 60000 and storefront loads", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
@@ -298,13 +342,33 @@ test("main screens do not overflow horizontally from 320 to 1920 pixels", async 
     await page.setViewportSize({ width, height: 900 });
     for (const route of routes) {
       await page.goto(route);
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(() => document.fonts.ready);
       const dimensions = await page.evaluate(() => ({
         clientWidth: document.documentElement.clientWidth,
         scrollWidth: document.documentElement.scrollWidth,
+        overflowing: Array.from(document.querySelectorAll("body *"))
+          .map((element) => {
+            const rect = element.getBoundingClientRect();
+            return {
+              tag: element.tagName,
+              className: typeof element.className === "string" ? element.className : "",
+              right: Math.round(rect.right),
+              width: Math.round(rect.width),
+              clientWidth: element.clientWidth,
+              scrollWidth: element.scrollWidth,
+            };
+          })
+          .filter((element) =>
+            element.right > document.documentElement.clientWidth + 1 ||
+            element.width > document.documentElement.clientWidth + 1 ||
+            element.scrollWidth > element.clientWidth + 1
+          )
+          .slice(0, 12),
       }));
       expect(
         dimensions.scrollWidth,
-        `${route} overflows horizontally at ${width}px`
+        `${route} overflows horizontally at ${width}px: ${JSON.stringify(dimensions.overflowing)}`
       ).toBeLessThanOrEqual(dimensions.clientWidth);
     }
   }

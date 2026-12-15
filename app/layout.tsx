@@ -38,7 +38,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="id" className={`${headingFont.variable} ${bodyFont.variable}`}>
-      <body className="min-h-screen bg-[#F8FAFC] text-[#0F2942] antialiased selection:bg-[#0D9488]/20">
+      <body className="min-h-screen bg-[#F8FAFC] text-[#0F2942] antialiased selection:bg-[#0F766E]/20">
         <ServiceWorker />
         {children}
       </body>

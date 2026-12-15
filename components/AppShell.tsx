@@ -108,7 +108,7 @@ export function AppShell({
       <header className="sticky top-0 z-30 bg-[#0F2942] text-white px-4 py-3 no-print">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-[#0D9488] flex items-center justify-center font-extrabold text-lg">
+            <div className="w-10 h-10 rounded-xl bg-[#0F766E] flex items-center justify-center font-extrabold text-lg">
               K
             </div>
             <div>
@@ -158,7 +158,7 @@ export function AppShell({
                   <Icon className="w-4 h-4" />
                   {item.label}
                   {active && (
-                    <span className="absolute bottom-0 left-3 right-3 h-1 rounded-t bg-[#0D9488]" />
+                    <span className="absolute bottom-0 left-3 right-3 h-1 rounded-t bg-[#0F766E]" />
                   )}
                 </Link>
               );
@@ -186,7 +186,7 @@ export function AppShell({
               )}
             </span>
             <div className="hidden lg:flex items-center gap-1.5 text-xs text-teal-200 bg-slate-700 px-2.5 py-1 rounded-lg">
-              <ShieldCheck className="w-4 h-4 text-[#0D9488]" />
+              <ShieldCheck className="w-4 h-4 text-[#0F766E]" />
               <span>Data Terisolasi</span>
             </div>
           </div>
@@ -222,12 +222,12 @@ export function AppShell({
                 aria-current={active ? "page" : undefined}
                 className={`relative min-h-[54px] flex flex-col items-center justify-center rounded-xl text-xs font-semibold transition ${
                   active
-                    ? "bg-teal-50 text-[#0D9488]"
+                    ? "bg-teal-50 text-[#0F766E]"
                     : "text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {active && (
-                  <span className="absolute top-0 left-3 right-3 h-1 rounded-b bg-[#0D9488]" />
+                  <span className="absolute top-0 left-3 right-3 h-1 rounded-b bg-[#0F766E]" />
                 )}
                 <Icon className="w-5 h-5 mb-0.5" />
                 <span>{item.label}</span>

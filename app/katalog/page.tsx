@@ -205,7 +205,7 @@ export default function KatalogPage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="bg-white p-4 rounded-2xl border border-slate-200"><p className="text-xs text-slate-500">Total Jenis Barang</p><p className="text-xl font-extrabold tabular-nums">{listInfo.total.toLocaleString("id-ID")}</p></div>
           <div className="bg-white p-4 rounded-2xl border border-slate-200"><p className="text-xs text-slate-500">Stok Menipis</p><p className="text-xl font-extrabold text-amber-700 tabular-nums">{listInfo.lowStockCount.toLocaleString("id-ID")}</p></div>
-          <div className="bg-white p-4 rounded-2xl border border-slate-200"><p className="text-xs text-slate-500">Nilai Modal Stok</p><p className="text-xl font-extrabold text-[#0D9488] tabular-nums">{listInfo.inventoryValue === null ? "Terkunci" : `Rp ${listInfo.inventoryValue.toLocaleString("id-ID")}`}</p></div>
+          <div className="bg-white p-4 rounded-2xl border border-slate-200"><p className="text-xs text-slate-500">Nilai Modal Stok</p><p className="text-xl font-extrabold text-[#0F766E] tabular-nums">{listInfo.inventoryValue === null ? "Terkunci" : `Rp ${listInfo.inventoryValue.toLocaleString("id-ID")}`}</p></div>
         </div>
 
         <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
@@ -215,7 +215,7 @@ export default function KatalogPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             {([["all", "Semua"], ["low", "Stok Menipis"], ["public", "Tampil di Etalase"]] as const).map(([value, label]) => (
-              <button key={value} type="button" onClick={() => { setFilter(value); setPage(1); }} className={`min-h-[48px] px-4 rounded-xl text-sm font-bold ${filter === value ? "bg-[#0D9488] text-white" : "border border-slate-300 bg-white"}`}>{label}</button>
+              <button key={value} type="button" onClick={() => { setFilter(value); setPage(1); }} className={`min-h-[48px] px-4 rounded-xl text-sm font-bold ${filter === value ? "bg-[#0F766E] text-white" : "border border-slate-300 bg-white"}`}>{label}</button>
             ))}
           </div>
         </div>
@@ -228,7 +228,7 @@ export default function KatalogPage() {
             <input type="number" required value={form.cost} onChange={(event) => setForm({ ...form, cost: event.target.value })} placeholder="HPP" className="min-h-[48px] px-3 rounded-xl border border-slate-300" />
             <input type="number" value={form.stock} onChange={(event) => setForm({ ...form, stock: event.target.value })} placeholder="Stok" className="min-h-[48px] px-3 rounded-xl border border-slate-300" />
             <input value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })} placeholder="Satuan" className="min-h-[48px] px-3 rounded-xl border border-slate-300" />
-            <button type="submit" className="col-span-2 sm:col-span-1 min-h-[48px] rounded-xl bg-[#0D9488] text-white font-bold flex items-center justify-center gap-2"><Plus className="w-4 h-4" />{editing ? "Simpan" : "Tambah"}</button>
+            <button type="submit" className="col-span-2 sm:col-span-1 min-h-[48px] rounded-xl bg-[#0F766E] text-white font-bold flex items-center justify-center gap-2"><Plus className="w-4 h-4" />{editing ? "Simpan" : "Tambah"}</button>
             {editing && <button type="button" onClick={() => setEditing(null)} className="col-span-2 sm:col-span-1 min-h-[48px] rounded-xl border border-slate-300 font-bold">Batal</button>}
           </form>
         )}
@@ -254,7 +254,7 @@ export default function KatalogPage() {
                 <div className="flex justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2"><h2 className="font-extrabold">{product.name}</h2>{low && <span className="text-xs font-bold bg-amber-100 text-amber-800 px-2 py-1 rounded-full">Menipis</span>}</div>
-                    <p className="font-bold text-[#0D9488] tabular-nums">Rp {product.price.toLocaleString("id-ID")} / {product.unit}</p>
+                    <p className="font-bold text-[#0F766E] tabular-nums">Rp {product.price.toLocaleString("id-ID")} / {product.unit}</p>
                     {!staffLocked && (
                       <div className="flex flex-wrap gap-2 mt-1">
                         <p className="text-xs text-slate-500">Modal Rp {(product.cost ?? 0).toLocaleString("id-ID")}</p>
@@ -266,15 +266,15 @@ export default function KatalogPage() {
                 </div>
                 <div>
                   <div className="flex justify-between text-xs text-slate-500 mb-1"><span>Stok</span><span className="tabular-nums">{product.stock} / ambang {product.lowStockThreshold}</span></div>
-                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div style={{ width: `${stockRatio}%` }} className={`h-full ${low ? "bg-amber-500" : "bg-[#0D9488]"}`} /></div>
+                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div style={{ width: `${stockRatio}%` }} className={`h-full ${low ? "bg-amber-500" : "bg-[#0F766E]"}`} /></div>
                 </div>
-                {!staffLocked && <div className="flex items-center justify-between gap-2">
+                {!staffLocked && <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-2">
                     <button type="button" onClick={() => adjustStock(product, -1)} className="w-12 h-12 rounded-xl border border-slate-300 font-bold">-</button>
                     <span className="min-w-[44px] text-center font-extrabold tabular-nums">{product.stock}</span>
                     <button type="button" onClick={() => adjustStock(product, 1)} className="w-12 h-12 rounded-xl border border-slate-300 font-bold">+</button>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap justify-end gap-2">
                     <button type="button" onClick={async () => { await fetch(`/api/products/${product._id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isPublic: !product.isPublic }) }); loadProducts(); }} className="min-h-[48px] px-3 rounded-xl border border-slate-300 flex items-center gap-2">{product.isPublic ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}<span className="text-xs font-bold">{product.isPublic ? "Etalase" : "Sembunyikan"}</span></button>
                     <button type="button" onClick={() => deleteProduct(product._id)} className="min-h-[48px] px-3 rounded-xl text-rose-700 border border-slate-300 flex items-center gap-2"><Trash2 className="w-4 h-4" /><span className="text-xs font-bold">Hapus</span></button>
                   </div>

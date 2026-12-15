@@ -63,7 +63,7 @@ export function DigitalReceiptModal({
     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
       <div role="dialog" aria-modal="true" aria-labelledby="receipt-title" className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-xl">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-emerald-600 font-bold">
+          <div className="flex items-center gap-2 text-[#15803D] font-bold">
             <CheckCircle2 className="w-6 h-6" />
             <span id="receipt-title">Transaksi Tersimpan</span>
           </div>

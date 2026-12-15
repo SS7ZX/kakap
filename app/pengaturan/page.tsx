@@ -267,7 +267,7 @@ export default function PengaturanPage() {
             }`}
           >
             {notice.type === "success" ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="w-5 h-5 text-[#15803D] shrink-0" />
             ) : (
               <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
             )}
@@ -279,7 +279,7 @@ export default function PengaturanPage() {
         {isStaffLocked ? (
           <div className="bg-white p-6 rounded-2xl border-2 border-amber-400 space-y-4">
             <div className="flex items-center gap-2.5 text-amber-800">
-              <Lock className="w-6 h-6 text-amber-600" />
+              <Lock className="w-6 h-6 text-[#92400E]" />
               <div>
                 <h2 className="font-extrabold text-lg text-[#0F2942]">
                   Pengaturan Dikunci (Mode Kasir Aktif)
@@ -320,16 +320,17 @@ export default function PengaturanPage() {
               className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4"
             >
               <div className="flex items-center gap-2 font-bold text-base text-[#0F2942]">
-                <Store className="w-5 h-5 text-[#0D9488]" />
+                <Store className="w-5 h-5 text-[#0F766E]" />
                 <h2>Profil Warung & Etalase Publik</h2>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                  <label htmlFor="settings-shop-name" className="block text-xs font-bold text-slate-600 mb-1">
                     Nama Warung / Usaha
                   </label>
                   <input
+                    id="settings-shop-name"
                     type="text"
                     required
                     value={shopName}
@@ -339,10 +340,11 @@ export default function PengaturanPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                  <label htmlFor="settings-whatsapp" className="block text-xs font-bold text-slate-600 mb-1">
                     Nomor WhatsApp Pemilik (Awali 62)
                   </label>
                   <input
+                    id="settings-whatsapp"
                     type="text"
                     value={whatsappNumber}
                     onChange={(e) => setWhatsappNumber(e.target.value)}
@@ -352,10 +354,11 @@ export default function PengaturanPage() {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                  <label htmlFor="settings-tagline" className="block text-xs font-bold text-slate-600 mb-1">
                     Slogan / Keterangan Etalase Daring
                   </label>
                   <input
+                    id="settings-tagline"
                     type="text"
                     value={tagline}
                     onChange={(e) => setTagline(e.target.value)}
@@ -365,10 +368,11 @@ export default function PengaturanPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                  <label htmlFor="settings-daily-target" className="block text-xs font-bold text-slate-600 mb-1">
                     Target Omzet Harian (Rp)
                   </label>
                   <input
+                    id="settings-daily-target"
                     type="number"
                     min={0}
                     step={10000}
@@ -382,7 +386,7 @@ export default function PengaturanPage() {
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="min-h-[48px] px-5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white font-bold text-sm flex items-center gap-2 transition"
+                className="min-h-[48px] px-5 rounded-xl bg-[#0F766E] hover:bg-[#0F766E] text-white font-bold text-sm flex items-center gap-2 transition"
               >
                 <Save className="w-4 h-4" />
                 <span>
@@ -395,7 +399,7 @@ export default function PengaturanPage() {
             <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 font-bold text-base text-[#0F2942]">
-                  <KeyRound className="w-5 h-5 text-[#0D9488]" />
+                  <KeyRound className="w-5 h-5 text-[#0F766E]" />
                   <h2>PIN Pemilik & Kunci Mode Kasir</h2>
                 </div>
                 <span
@@ -474,7 +478,7 @@ export default function PengaturanPage() {
 
         {/* 4. Ringkasan Tata Kelola Keamanan Usaha */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
-          <div className="flex items-center gap-2 text-[#0D9488] font-bold">
+          <div className="flex items-center gap-2 text-[#0F766E] font-bold">
             <ShieldCheck className="w-5 h-5" />
             <h2>Perlindungan Privasi & Keamanan Data Usaha</h2>
           </div>

@@ -72,7 +72,7 @@ export function StorefrontQRModal({
               >
                 {copied ? (
                   <>
-                    <Check className="w-4 h-4 text-emerald-600" />
+                    <Check className="w-4 h-4 text-[#15803D]" />
                     <span>Tersalin</span>
                   </>
                 ) : (
@@ -86,7 +86,7 @@ export function StorefrontQRModal({
                 href={`/toko/${slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 min-h-[46px] px-3 rounded-xl bg-[#0D9488] text-white text-sm font-bold flex items-center justify-center gap-1.5"
+                className="flex-1 min-h-[46px] px-3 rounded-xl bg-[#0F766E] text-white text-sm font-bold flex items-center justify-center gap-1.5"
               >
                 <ExternalLink className="w-4 h-4" />
                 <span>Buka Etalase</span>

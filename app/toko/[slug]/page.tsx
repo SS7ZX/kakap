@@ -167,7 +167,7 @@ export default function PublicStorefrontPage({
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F2942] pb-36">
       <header className="bg-[#0F2942] text-white px-4 py-6">
         <div className="max-w-2xl mx-auto flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-[#0D9488] flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-[#0F766E] flex items-center justify-center shrink-0">
             <Store className="w-6 h-6" />
           </div>
           <div>
@@ -180,7 +180,7 @@ export default function PublicStorefrontPage({
       <main className="max-w-2xl mx-auto px-4 pt-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-bold text-base">Daftar Menu & Barang Tersedia</h2>
-          <span className="text-xs bg-teal-50 text-[#0D9488] font-bold px-2.5 py-1 rounded-full">
+          <span className="text-xs bg-teal-50 text-[#0F766E] font-bold px-2.5 py-1 rounded-full">
             Stok Terkini
           </span>
         </div>
@@ -197,8 +197,8 @@ export default function PublicStorefrontPage({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setAvailabilityFilter("all")} className={`min-h-[48px] px-4 rounded-xl text-sm font-bold ${availabilityFilter === "all" ? "bg-[#0D9488] text-white" : "bg-white border border-slate-300"}`}>Semua Menu</button>
-          <button type="button" onClick={() => setAvailabilityFilter("available")} className={`min-h-[48px] px-4 rounded-xl text-sm font-bold ${availabilityFilter === "available" ? "bg-[#0D9488] text-white" : "bg-white border border-slate-300"}`}>Tersedia Sekarang</button>
+          <button type="button" onClick={() => setAvailabilityFilter("all")} className={`min-h-[48px] px-4 rounded-xl text-sm font-bold ${availabilityFilter === "all" ? "bg-[#0F766E] text-white" : "bg-white border border-slate-300"}`}>Semua Menu</button>
+          <button type="button" onClick={() => setAvailabilityFilter("available")} className={`min-h-[48px] px-4 rounded-xl text-sm font-bold ${availabilityFilter === "available" ? "bg-[#0F766E] text-white" : "bg-white border border-slate-300"}`}>Tersedia Sekarang</button>
           {selectedItems.length > 0 && (
             <button type="button" onClick={() => { setCart({}); localStorage.removeItem(`kara_storefront_cart_${slug}`); }} className="min-h-[48px] px-4 rounded-xl border border-rose-300 text-rose-700 text-sm font-bold">Kosongkan Keranjang</button>
           )}
@@ -215,7 +215,7 @@ export default function PublicStorefrontPage({
               >
                 <div>
                   <h3 className="font-bold text-[#0F2942]">{p.name}</h3>
-                  <p className="text-sm font-extrabold text-[#0D9488]">
+                  <p className="text-sm font-extrabold text-[#0F766E]">
                     Rp {p.price.toLocaleString("id-ID")}{" "}
                     <span className="text-xs font-normal text-slate-500">
                       / {p.unit}
@@ -247,7 +247,7 @@ export default function PublicStorefrontPage({
                       type="button"
                       onClick={() => updateCart(p._id, 1, p.stock)}
                       aria-label={`Tambah ${p.name}`}
-                      className="w-11 h-11 rounded-xl bg-[#0D9488] text-white flex items-center justify-center"
+                      className="w-11 h-11 rounded-xl bg-[#0F766E] text-white flex items-center justify-center"
                     >
                       <Plus className="w-4 h-4" />
                     </button>

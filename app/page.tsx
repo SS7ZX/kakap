@@ -100,6 +100,7 @@ export default function LandingPage() {
         </div>
       </header>
 
+      <main>
       <section className="bg-[#0F2942] text-white px-4 py-10 sm:py-14">
         <div className="max-w-6xl mx-auto grid lg:grid-cols-[1.05fr_.95fr] gap-8 items-center">
           <div className="min-w-0 space-y-6">
@@ -124,7 +125,7 @@ export default function LandingPage() {
           </div>
 
           <div className="min-w-0 bg-white text-[#0F2942] rounded-2xl border border-slate-200 p-5 space-y-4">
-            <div className="flex items-center gap-2"><Mic className="w-5 h-5 text-[#0D9488]" /><h2 className="font-extrabold text-lg">Contoh percakapan</h2></div>
+            <div className="flex items-center gap-2"><Mic className="w-5 h-5 text-[#0F766E]" /><h2 className="font-extrabold text-lg">Contoh percakapan</h2></div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {(Object.keys(voiceScenarios) as (keyof typeof voiceScenarios)[]).map((key) => (
                 <button key={key} type="button" onClick={() => { setScenario(key); setScenarioSaved(false); }} className={`min-h-[48px] px-3 rounded-xl text-xs font-bold ${scenario === key ? "bg-[#0F766E] text-white" : "border border-slate-300 bg-white"}`}>{voiceScenarios[key].label}</button>
@@ -139,7 +140,7 @@ export default function LandingPage() {
                 <span className="text-sm text-slate-600">Total</span>
                 <strong className="text-xl text-[#0F766E]">Rp {activeScenario.total.toLocaleString("id-ID")}</strong>
               </div>
-              <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 p-3 text-amber-950"><CheckCircle2 className="w-5 h-5 shrink-0 text-[#0D9488]" /><span className="font-bold">{scenarioSaved ? "Contoh disimpan; stok belum berubah pada demo publik." : activeScenario.impact}</span></div>
+              <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 p-3 text-amber-950"><CheckCircle2 className="w-5 h-5 shrink-0 text-[#0F766E]" /><span className="font-bold">{scenarioSaved ? "Contoh disimpan; stok belum berubah pada demo publik." : activeScenario.impact}</span></div>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => setScenarioSaved(false)} className="min-h-[48px] rounded-xl border border-slate-300 font-bold">Ubah</button>
                 <button type="button" onClick={() => setScenarioSaved(true)} className="min-h-[48px] rounded-xl bg-[#0F766E] text-white font-bold">Simpan contoh</button>
@@ -198,6 +199,7 @@ export default function LandingPage() {
       <section id="faq" className="bg-white border-t border-slate-200 px-4 py-12"><div className="max-w-4xl mx-auto"><h2 className="text-2xl sm:text-3xl font-extrabold mb-6">Pertanyaan umum</h2><div className="space-y-3">{faqs.map(([question, answer]) => (<details key={question} className="bg-[#F8FAFC] border border-slate-200 rounded-xl p-4"><summary className="min-h-[48px] flex items-center font-extrabold cursor-pointer">{question}</summary><p className="text-sm text-slate-600">{answer}</p></details>))}</div></div></section>
 
       <section className="px-4 py-10"><div className="max-w-6xl mx-auto bg-[#0F766E] text-white rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"><div><h2 className="text-xl font-extrabold">Siap mencatat warung cukup bicara</h2><p className="text-sm text-white">Buka demo Warung Bu Sari atau daftarkan warung Anda</p></div><div className="flex gap-2"><button type="button" onClick={handleTryDemo} className="min-h-[48px] px-4 rounded-xl bg-[#0F2942] text-white font-bold">Coba Demo</button><Link href="/login" className="min-h-[48px] px-4 rounded-xl border border-white text-white font-bold flex items-center">Daftar Warung</Link></div></div></section>
+      </main>
       <footer className="bg-[#0F2942] text-white px-4 py-8"><div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5"><div><strong className="text-xl">Kara</strong>      <p className="text-sm text-slate-300">Kasir suara untuk warung dan UMKM mikro</p></div><div className="flex gap-2"><button type="button" onClick={handleTryDemo} className="min-h-[48px] px-4 rounded-xl bg-[#0F766E] font-bold">Coba Demo</button><Link href="/login" className="min-h-[48px] px-4 rounded-xl border border-slate-500 font-bold flex items-center">Daftar Warung</Link></div></div></footer>
     </div>
   );

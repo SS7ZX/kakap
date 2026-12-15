@@ -85,6 +85,7 @@ export default function KasirPage() {
   return (
     <AppShell shopName={session.shopName} isDemo={session.isDemo}>
       <div className="space-y-5">
+        <h1 className="text-2xl font-extrabold text-[#0F2942]">Kasir</h1>
         {reportError && (
           <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
             {reportError} <button type="button" onClick={loadData} className="ml-2 min-h-[44px] underline">Coba lagi</button>
@@ -101,13 +102,13 @@ export default function KasirPage() {
             </div>
             <div>
               <p className="text-xs text-slate-500 font-medium">Untung Kasar</p>
-              <p className="text-base sm:text-lg font-extrabold text-[#0D9488] tabular-nums">
+              <p className="text-base sm:text-lg font-extrabold text-[#0F766E] tabular-nums">
                 Rp {(daily?.summary.grossProfit ?? 0).toLocaleString("id-ID")}
               </p>
             </div>
             <div>
               <p className="text-xs text-slate-500 font-medium">Kasbon Baru</p>
-              <p className="text-base sm:text-lg font-extrabold text-amber-600 tabular-nums">
+              <p className="text-base sm:text-lg font-extrabold text-[#92400E] tabular-nums">
                 Rp {(daily?.summary.newDebt ?? 0).toLocaleString("id-ID")}
               </p>
             </div>
@@ -116,12 +117,12 @@ export default function KasirPage() {
           <div>
             <div className="flex justify-between text-xs text-slate-500 mb-1">
               <span>Target Harian: Rp {targetToday.toLocaleString("id-ID")}</span>
-              <span className="font-bold text-[#0D9488] tabular-nums">{targetPct}%</span>
+              <span className="font-bold text-[#0F766E] tabular-nums">{targetPct}%</span>
             </div>
             <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
               <div
                 style={{ width: `${targetPct}%` }}
-                className="h-full bg-[#0D9488] transition-all"
+                className="h-full bg-[#0F766E] transition-all"
               />
             </div>
           </div>
@@ -130,7 +131,7 @@ export default function KasirPage() {
         {/* Peringatan Stok Menipis & Perkiraan Habis */}
         {daily && (daily.lowStockProducts?.length ?? 0) > 0 && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-start gap-2.5 text-sm text-amber-950">
-            <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <AlertCircle className="w-5 h-5 text-[#92400E] shrink-0 mt-0.5" />
             <div className="flex-1">
               <span className="font-bold">Stok menipis: </span>
               {daily.lowStockProducts
@@ -193,8 +194,8 @@ export default function KasirPage() {
                   <span
                     className={`font-bold text-sm tabular-nums ${
                       tx.type === "sale_credit"
-                        ? "text-amber-600"
-                        : "text-[#0D9488]"
+                        ? "text-[#92400E]"
+                        : "text-[#0F766E]"
                     }`}
                   >
                     Rp {tx.total.toLocaleString("id-ID")}

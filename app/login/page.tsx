@@ -55,7 +55,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col justify-center px-4 py-8">
+    <main className="min-h-screen bg-[#F8FAFC] flex flex-col justify-center px-4 py-8">
       <div className="max-w-md w-full mx-auto space-y-5">
         <Link
           href="/"
@@ -78,7 +78,7 @@ export default function LoginPage() {
             type="button"
             onClick={handleDemo}
             disabled={loading}
-            className="w-full min-h-[50px] rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white font-bold flex items-center justify-center gap-2 transition"
+            className="w-full min-h-[50px] rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-bold flex items-center justify-center gap-2 transition"
           >
             <Mic className="w-5 h-5" />
             <span>Masuk sebagai Demo (1 Klik)</span>
@@ -86,7 +86,7 @@ export default function LoginPage() {
 
           <div className="relative flex py-1 items-center">
             <div className="flex-grow border-t border-slate-200" />
-            <span className="shrink mx-3 text-xs text-slate-400 font-semibold">
+            <span className="shrink mx-3 text-xs text-slate-600 font-semibold">
               ATAU AKUN WARUNG
             </span>
             <div className="flex-grow border-t border-slate-200" />
@@ -162,13 +162,13 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => setMode(mode === "login" ? "register" : "login")}
-              className="font-bold text-[#0D9488] hover:underline"
+              className="font-bold text-[#0F766E] hover:underline"
             >
               {mode === "login" ? "Daftar di sini" : "Masuk"}
             </button>
           </p>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

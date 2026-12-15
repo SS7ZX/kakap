@@ -582,7 +582,7 @@ export function VoiceCashier({
         >
           {voiceFeedbackOn ? (
             <>
-              <Volume2 className="w-4 h-4 text-[#0D9488]" />
+              <Volume2 className="w-4 h-4 text-[#0F766E]" />
               <span className="hidden sm:inline">Suara Aktif</span>
             </>
           ) : (
@@ -604,7 +604,7 @@ export function VoiceCashier({
               className={`relative w-22 h-22 rounded-full flex items-center justify-center text-white shadow-lg transition transform active:scale-95 ${
                 isListening
                   ? "bg-rose-600 ring-8 ring-rose-100"
-                  : "bg-[#0D9488] hover:bg-[#0F766E]"
+                  : "bg-[#0F766E] hover:bg-[#0F766E]"
               }`}
             >
               {isListening ? (
@@ -629,7 +629,7 @@ export function VoiceCashier({
             <p className={`mt-3 min-h-[36px] inline-flex items-center px-3 rounded-full font-bold ${
               isListening
                 ? "bg-rose-50 text-rose-700 border border-rose-200"
-                : "bg-teal-50 text-[#0D9488] border border-teal-200"
+                : "bg-teal-50 text-[#0F766E] border border-teal-200"
             }`} aria-live="polite">
               {isListening
                 ? "Sedang Mendengarkan"
@@ -641,7 +641,7 @@ export function VoiceCashier({
           </div>
         ) : (
           <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 text-amber-900 p-3 rounded-xl text-sm text-left">
-            <Info className="w-5 h-5 shrink-0 text-amber-600" />
+            <Info className="w-5 h-5 shrink-0 text-[#92400E]" />
             <span>
               Browser ini belum mendukung pengenalan suara langsung. Gunakan kolom ketik di bawah dengan kalimat yang sama.
             </span>
@@ -686,7 +686,7 @@ export function VoiceCashier({
                 setTranscript(phrase);
                 handleAnalyze(phrase);
               }}
-              className="min-h-[40px] shrink-0 text-xs bg-slate-100 hover:bg-teal-50 hover:text-[#0D9488] text-slate-700 px-4 rounded-full transition text-left"
+              className="min-h-[40px] shrink-0 text-xs bg-slate-100 hover:bg-teal-50 hover:text-[#0F766E] text-slate-700 px-4 rounded-full transition text-left"
             >
               {phrase}
             </button>
@@ -703,7 +703,7 @@ export function VoiceCashier({
 
       {successMsg && (
         <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 px-4 py-3 rounded-xl flex items-center gap-2 text-sm font-medium">
-          <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />
+          <CheckCircle2 className="w-5 h-5 shrink-0 text-[#15803D]" />
           <span>{successMsg}</span>
         </div>
       )}
@@ -739,7 +739,7 @@ export function VoiceCashier({
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-[#0D9488]">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">
                 Konfirmasi Hasil Tafsir
               </span>
               <p className="text-sm text-slate-600">
@@ -751,7 +751,7 @@ export function VoiceCashier({
               </p>
             </div>
             <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#0D9488]" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[#0F766E]" />
               {draft.parserSource === "gemini"
                 ? "AI Tervalidasi"
                 : "Parser Aturan"}
@@ -762,7 +762,7 @@ export function VoiceCashier({
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm text-amber-900 space-y-1">
               {draft.confidence < 0.6 && (
                 <p className="font-bold flex items-center gap-1.5">
-                  <AlertTriangle className="w-4 h-4 text-amber-600" />
+                  <AlertTriangle className="w-4 h-4 text-[#92400E]" />
                   Tingkat keyakinan rendah ({Math.round(draft.confidence * 100)}%). Periksa detail sebelum simpan.
                 </p>
               )}
@@ -847,7 +847,7 @@ export function VoiceCashier({
                   type="button"
                   disabled={isSaving}
                   onClick={handleConfirmSave}
-                  className="flex-1 min-h-[48px] rounded-xl bg-[#0D9488] text-white font-bold hover:bg-[#0F766E]"
+                  className="flex-1 min-h-[48px] rounded-xl bg-[#0F766E] text-white font-bold hover:bg-[#0F766E]"
                 >
                   {isSaving ? "Menyimpan..." : "Simpan Pembayaran"}
                 </button>
@@ -1013,7 +1013,7 @@ export function VoiceCashier({
                   <button
                     type="button"
                     onClick={addEmptyItem}
-                    className="text-xs font-bold text-[#0D9488] flex items-center gap-1"
+                    className="text-xs font-bold text-[#0F766E] flex items-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" /> Tambah Baris
                   </button>
@@ -1072,7 +1072,7 @@ export function VoiceCashier({
                         }
                         className="w-full min-h-[48px] px-2 rounded-lg border border-slate-300 text-sm text-right font-semibold tabular-nums bg-white"
                       />
-                      <p className="text-[11px] text-right font-bold text-[#0D9488] tabular-nums mt-1">
+                      <p className="text-[11px] text-right font-bold text-[#0F766E] tabular-nums mt-1">
                         Rp {(item.qty * item.unitPrice).toLocaleString("id-ID")}
                       </p>
                     </div>
@@ -1109,7 +1109,7 @@ export function VoiceCashier({
                   type="button"
                   disabled={isSaving || draft.items.length === 0}
                   onClick={handleConfirmSave}
-                  className="flex-1 min-h-[48px] rounded-xl bg-[#0D9488] text-white font-bold hover:bg-[#0F766E] disabled:opacity-50"
+                  className="flex-1 min-h-[48px] rounded-xl bg-[#0F766E] text-white font-bold hover:bg-[#0F766E] disabled:opacity-50"
                 >
                   {isSaving ? "Menyimpan..." : "Simpan Transaksi"}
                 </button>

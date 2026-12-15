@@ -312,6 +312,7 @@ export default function LaporanPage() {
             <span>Cetak Rekap Arus Kas (PDF)</span>
           </button>
           <input
+            aria-label="Tanggal laporan"
             type="date"
             value={selectedDate}
             onChange={(event) => setSelectedDate(event.target.value)}
@@ -346,19 +347,19 @@ export default function LaporanPage() {
           </div>
           <div className="bg-white p-4 rounded-2xl border border-slate-200">
             <p className="text-xs text-slate-500">Untung Kasar Hari Ini</p>
-            <p className="text-lg font-extrabold text-[#0D9488]">
+            <p className="text-lg font-extrabold text-[#0F766E]">
               {staffLocked ? "Terkunci" : `Rp ${report.summary.grossProfit.toLocaleString("id-ID")}`}
             </p>
           </div>
           <div className="bg-white p-4 rounded-2xl border border-slate-200">
             <p className="text-xs text-slate-500">Kasbon Baru</p>
-            <p className="text-lg font-extrabold text-amber-600">
+            <p className="text-lg font-extrabold text-[#92400E]">
               Rp {report.summary.newDebt.toLocaleString("id-ID")}
             </p>
           </div>
           <div className="bg-white p-4 rounded-2xl border border-slate-200">
             <p className="text-xs text-slate-500">Kasbon Terbayar</p>
-            <p className="text-lg font-extrabold text-emerald-600">
+            <p className="text-lg font-extrabold text-[#15803D]">
               Rp {report.summary.paidDebt.toLocaleString("id-ID")}
             </p>
           </div>
@@ -377,23 +378,23 @@ export default function LaporanPage() {
         <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Activity className="w-5 h-5 text-[#0D9488]" />
+              <Activity className="w-5 h-5 text-[#0F766E]" />
               <h2 className="font-bold text-base text-[#0F2942]">
                 Indikator Kesehatan Usaha (7 Hari)
               </h2>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-2xl font-extrabold text-[#0D9488] tabular-nums">
+              <span className="text-2xl font-extrabold text-[#0F766E] tabular-nums">
                 {report.businessHealth.score}/100
               </span>
-              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-teal-50 text-[#0D9488]">
+              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-teal-50 text-[#0F766E]">
                 {report.businessHealth.status}
               </span>
             </div>
 
-            <div className="grid grid-cols-10 gap-1" aria-label={`Skor kesehatan usaha ${report.businessHealth.score} dari 100`}>
+            <div role="img" className="grid grid-cols-10 gap-1" aria-label={`Skor kesehatan usaha ${report.businessHealth.score} dari 100`}>
               {Array.from({ length: 10 }, (_, index) => (
-                <span key={index} className={`h-3 rounded ${report.businessHealth.score >= (index + 1) * 10 ? "bg-[#0D9488]" : "bg-slate-200"}`} />
+                <span key={index} className={`h-3 rounded ${report.businessHealth.score >= (index + 1) * 10 ? "bg-[#0F766E]" : "bg-slate-200"}`} />
               ))}
             </div>
           </div>
@@ -454,7 +455,7 @@ export default function LaporanPage() {
                   </span>
                   <div
                     style={{ height: `${heightPct}%` }}
-                    className="w-full max-w-[36px] rounded-t-lg bg-[#0D9488] transition-all"
+                    className="w-full max-w-[36px] rounded-t-lg bg-[#0F766E] transition-all"
                   />
                   <span className="text-[11px] font-semibold text-slate-700 text-center">
                     {day.date}
@@ -481,7 +482,7 @@ export default function LaporanPage() {
               <span className="text-xs text-slate-500 block">
                 Untung Kotor 30 Hari
               </span>
-              <span className="font-extrabold text-[#0D9488]">
+              <span className="font-extrabold text-[#0F766E]">
                 {staffLocked ? "Terkunci" : `Rp ${report.monthlyRecap.grossProfit30Days.toLocaleString("id-ID")}`}
               </span>
             </div>
@@ -512,10 +513,11 @@ export default function LaporanPage() {
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
+              <label htmlFor="extra-daily-sales" className="block text-xs font-semibold text-slate-600 mb-1">
                 Tambahan Pembeli per Hari: <strong>+{extraDailySales} transaksi</strong>
               </label>
               <input
+                id="extra-daily-sales"
                 type="range"
                 min={1}
                 max={15}
@@ -525,11 +527,12 @@ export default function LaporanPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
+              <label htmlFor="average-profit-per-transaction" className="block text-xs font-semibold text-slate-600 mb-1">
                 Rata-rata Untung per Transaksi:{" "}
                 <strong>Rp {avgProfitPerTx.toLocaleString("id-ID")}</strong>
               </label>
               <input
+                id="average-profit-per-transaction"
                 type="range"
                 min={3000}
                 max={25000}
@@ -544,7 +547,7 @@ export default function LaporanPage() {
             <span className="text-sm text-slate-600">
               Potensi tambahan untung bersih dalam 30 hari:
             </span>
-            <span className="text-lg font-extrabold text-[#0D9488]">
+            <span className="text-lg font-extrabold text-[#0F766E]">
               +Rp {projectedExtraMonthlyProfit.toLocaleString("id-ID")}
             </span>
           </div>
@@ -566,7 +569,7 @@ export default function LaporanPage() {
                   <span className="font-semibold text-sm">
                     {idx + 1}. {p.name} ({p.qty} terjual)
                   </span>
-                  <span className="font-bold text-sm text-[#0D9488]">
+                  <span className="font-bold text-sm text-[#0F766E]">
                     Rp {p.revenue.toLocaleString("id-ID")}
                   </span>
                 </div>

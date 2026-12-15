@@ -100,7 +100,7 @@ export function OwnerPinGate({
           <div role="dialog" aria-modal="true" aria-labelledby="pin-title" className="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <KeyRound className="w-5 h-5 text-[#0D9488]" />
+                <KeyRound className="w-5 h-5 text-[#0F766E]" />
                 <h2 id="pin-title" className="font-extrabold text-[#0F2942]">Masuk Mode Pemilik</h2>
               </div>
               <button type="button" onClick={() => setOpen(false)} className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-xl hover:bg-slate-100" aria-label="Tutup">
@@ -119,7 +119,7 @@ export function OwnerPinGate({
                 className="w-full min-h-[48px] px-4 rounded-xl border border-slate-300 text-center font-extrabold tracking-widest"
               />
               {error && <p className="text-sm font-semibold text-rose-700">{error}</p>}
-              <button type="submit" disabled={loading || pin.length !== 4} className="w-full min-h-[48px] rounded-xl bg-[#0D9488] text-white font-bold">
+              <button type="submit" disabled={loading || pin.length !== 4} className="w-full min-h-[48px] rounded-xl bg-[#0F766E] text-white font-bold">
                 {loading ? "Memverifikasi" : "Buka Mode Pemilik"}
               </button>
             </form>
