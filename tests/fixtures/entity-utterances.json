@@ -1,0 +1,162 @@
+[
+  {
+    "utterance": "jual dua nasi goreng dan satu es teh",
+    "intent": "sale",
+    "items": [{ "name": "Nasi Goreng", "qty": 2 }, { "name": "Es Teh", "qty": 1 }],
+    "amount": null,
+    "paidAmount": null,
+    "customer": null
+  },
+  {
+    "utterance": "jual satu mie goreng",
+    "intent": "sale",
+    "items": [{ "name": "Mie Goreng", "qty": 1 }],
+    "amount": null,
+    "paidAmount": null,
+    "customer": null
+  },
+  {
+    "utterance": "jual satu ayam satu es teh",
+    "intent": "sale",
+    "items": [{ "name": "Ayam Goreng", "qty": 1 }, { "name": "Es Teh", "qty": 1 }],
+    "amount": null,
+    "paidAmount": null,
+    "customer": null
+  },
+  {
+    "utterance": "jual lima gorengan satu kopi",
+    "intent": "sale",
+    "items": [{ "name": "Kopi Hitam", "qty": 1 }, { "name": "Gorengan", "qty": 5 }],
+    "amount": null,
+    "paidAmount": null,
+    "customer": null
+  },
+  {
+    "utterance": "jual satu burger spesial",
+    "intent": "sale",
+    "items": [{ "name": "burger spesial", "qty": 1 }],
+    "amount": null,
+    "paidAmount": null,
+    "customer": null
+  },
+  {
+    "utterance": "jual laptop bekas",
+    "intent": "unknown",
+    "items": [],
+    "amount": null,
+    "paidAmount": null,
+    "customer": null
+  },
+  {
+    "utterance": "beli beras lima kilo seratus ribu",
+    "intent": "restock",
+    "items": [{ "name": "Beras", "qty": 5 }],
+    "amount": 100000,
+    "paidAmount": null,
+    "customer": null
+  },
+  {
+    "utterance": "kulakan minyak dua liter tiga puluh ribu",
+    "intent": "restock",
+    "items": [{ "name": "Minyak Goreng", "qty": 2 }],
+    "amount": 30000,
+    "paidAmount": null,
+    "customer": null
+  },
+  {
+    "utterance": "kulakan telur dua setengah kilo empat puluh ribu",
+    "intent": "restock",
+    "items": [{ "name": "Telur Ayam", "qty": 2.5 }],
+    "amount": 40000,
+    "paidAmount": null,
+    "customer": null
+  },
+  {
+    "utterance": "kulakan telur seperempat kilo lima ribu",
+    "intent": "restock",
+    "items": [{ "name": "Telur Ayam", "qty": 0.25 }],
+    "amount": 5000,
+    "paidAmount": null,
+    "customer": null
+  },
+  {
+    "utterance": "kulakan beras tiga perempat kilo",
+    "intent": "restock",
+    "items": [{ "name": "Beras", "qty": 0.75 }],
+    "amount": null,
+    "paidAmount": null,
+    "customer": null
+  },
+  {
+    "utterance": "pak budi bayar utang lima belas ribu",
+    "intent": "debt_payment",
+    "items": [],
+    "amount": 15000,
+    "paidAmount": null,
+    "customer": "Pak Budi"
+  },
+  {
+    "utterance": "bu wati bayar kasbon dua puluh lima ribu",
+    "intent": "debt_payment",
+    "items": [],
+    "amount": 25000,
+    "paidAmount": null,
+    "customer": "Bu Wati"
+  },
+  {
+    "utterance": "jual dua nasi goreng bayar dua puluh ribu sisanya pak budi utang",
+    "intent": "sale_credit",
+    "items": [{ "name": "Nasi Goreng", "qty": 2 }],
+    "amount": null,
+    "paidAmount": 20000,
+    "customer": "Pak Budi"
+  },
+  {
+    "utterance": "jual satu mie goreng bayar lima ribu sisanya bu rina utang",
+    "intent": "sale_credit",
+    "items": [{ "name": "Mie Goreng", "qty": 1 }],
+    "amount": null,
+    "paidAmount": 5000,
+    "customer": "Bu Rina"
+  },
+  {
+    "utterance": "jual dua air mineral",
+    "intent": "sale",
+    "items": [{ "name": "Air Mineral", "qty": 2 }],
+    "amount": null,
+    "paidAmount": null,
+    "customer": null
+  },
+  {
+    "utterance": "jual satu kopi hitam",
+    "intent": "sale",
+    "items": [{ "name": "Kopi Hitam", "qty": 1 }],
+    "amount": null,
+    "paidAmount": null,
+    "customer": null
+  },
+  {
+    "utterance": "berapa omzet hari ini",
+    "intent": "query",
+    "items": [],
+    "amount": null,
+    "paidAmount": null,
+    "customer": null
+  },
+  {
+    "utterance": "stok telur berapa",
+    "intent": "query",
+    "items": [],
+    "amount": null,
+    "paidAmount": null,
+    "customer": null
+  },
+  {
+    "utterance": "hapus semua data",
+    "intent": "unknown",
+    "items": [],
+    "amount": null,
+    "paidAmount": null,
+    "customer": null
+  }
+]

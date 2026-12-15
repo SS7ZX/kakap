@@ -4,6 +4,7 @@ import { parseTranscript, parseWithRules } from "../lib/parser";
 import { normalizeUtterance } from "../lib/normalizer";
 import utterances from "./fixtures/utterances.json";
 import blindUtterances from "./fixtures/blind-utterances.json";
+import entityUtterances from "./fixtures/entity-utterances.json";
 
 const catalog = [
   { _id: "1", name: "Nasi Goreng", aliases: ["nasgor"], price: 15000, cost: 9000, stock: 28, unit: "porsi" },
@@ -175,13 +176,56 @@ test("rules parse restock and debt payment", () => {
   assert.equal(payment.amount, 20000);
 });
 
-test("utterance corpus contains at least 60 cases", () => {
+test("fractional restock quantities preserve halves and quarters", () => {
+  const examples = [
+    { utterance: "kulakan beras dua setengah kilo empat puluh ribu", qty: 2.5, amount: 40000 },
+    { utterance: "kulakan telur seperempat kilo lima ribu", qty: 0.25, amount: 5000 },
+    { utterance: "tambah stok beras tiga perempat kilo", qty: 0.75, amount: null },
+  ];
+
+  for (const example of examples) {
+    const text = normalizeUtterance(example.utterance).normalizedText;
+    const parsed = parseWithRules(text, catalog, customers);
+    assert.equal(parsed.intent, "restock", example.utterance);
+    assert.equal(
+      parsed.items.find((item) =>
+        ["beras", "telur ayam"].includes(item.name.toLowerCase())
+      )?.qty,
+      example.qty,
+      example.utterance
+    );
+    assert.equal(parsed.amount, example.amount, example.utterance);
+  }
+});
+
+test("utterance corpus contains at least 100 labeled cases", () => {
   assert.ok(utterances.length >= 100);
   assert.ok(utterances.every((item) => item.utterance && item.intent));
 });
 
 test("blind utterance set contains 30 cases and is not used to tune rules", () => {
   assert.equal(blindUtterances.length, 30);
+});
+
+test("parser entity cases preserve products, quantities, amounts, and customers", () => {
+  for (const fixture of entityUtterances) {
+    const text = normalizeUtterance(fixture.utterance).normalizedText;
+    const parsed = parseWithRules(text, catalog, customers);
+    const sortItems = (items: Array<{ name: string; qty: number }>) =>
+      items
+        .map((item) => ({ name: item.name.toLowerCase(), qty: item.qty }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+    assert.equal(parsed.intent, fixture.intent, fixture.utterance);
+    assert.deepEqual(sortItems(parsed.items), sortItems(fixture.items), fixture.utterance);
+    assert.equal(parsed.amount, fixture.amount, fixture.utterance);
+    assert.equal(parsed.paid_amount, fixture.paidAmount, fixture.utterance);
+    assert.equal(
+      parsed.customer_name?.toLowerCase() ?? null,
+      fixture.customer?.toLowerCase() ?? null,
+      fixture.utterance
+    );
+  }
 });
 
 test("full local parser corpus reaches 100 percent intent accuracy", () => {

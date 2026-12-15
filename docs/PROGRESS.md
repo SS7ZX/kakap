@@ -136,3 +136,11 @@ Perubahan dan bukti terbaru pada branch ini:
 - Helper juga menolak struktur JSON dengan nesting lebih dari 64 tingkat agar payload kecil tetapi sangat dalam tidak memicu stack overflow pada sanitasi rekursif.
 - Unit membuktikan payload valid, payload stream oversized tanpa mengandalkan header, `Content-Length` oversized, JSON malformed, dan JSON terlalu dalam. E2E production membuktikan `POST /api/transactions` menolak body 70 KiB dengan HTTP 413.
 - Verifikasi untuk perubahan ini: `npm test -- --test-concurrency=1` 50/50; `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm run e2e` 35/35 pada build production dan MongoDB replica set in-memory. E2E final dijalankan setelah health check server menyatakan siap.
+
+### Parser: jumlah pecahan dan metrik ekstraksi
+
+- Uji merah pada ucapan kulakan menemukan normalisasi `dua setengah kilo` menghasilkan qty 2, bukan 2,5; `seperempat` dan `tiga perempat` juga tidak menjadi jumlah numerik. Normalizer kini menangani 0,25/0,75, parser mempertahankan decimal quantity saat membaca angka sebelum/sesudah nama produk, dan deteksi restock menerima ukuran pecahan.
+- Kasus regresi menguji qty 2,5 / 0,25 / 0,75 serta nominal kulakan; perubahan ini tidak mengubah hasil intent corpus utama.
+- `npm run evaluate:parser`: set utama 100/100 intent (100%); 20 contoh berlabel entitas memperoleh 20/20 kecocokan produk, qty, nominal, dan pelanggan. Angka entitas adalah set pengembangan kecil, bukan hasil validasi independen atau klaim akurasi produksi.
+- Blind set tetap 24/30 intent. Aturannya tidak dituning menggunakan blind set; set blind saat ini hanya memiliki label intent, sehingga metrik produk/qty/nominal/pelanggan belum tersedia untuk data blind. Enam mismatch tetap dicatat sebagai risiko.
+- Verifikasi terbaru setelah perubahan parser: `npm test -- --test-concurrency=1` 52/52; `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm run evaluate:parser`; `npm run e2e` 35/35 pada build production dan MongoDB replica set in-memory.

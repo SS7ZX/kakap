@@ -8,6 +8,13 @@ interface Fixture {
   intent: string;
 }
 
+interface EntityFixture extends Fixture {
+  items: Array<{ name: string; qty: number }>;
+  amount: number | null;
+  paidAmount: number | null;
+  customer: string | null;
+}
+
 const catalog = [
   { _id: "1", name: "Nasi Goreng", aliases: ["nasgor", "nasi goreng biasa"], price: 15000, cost: 9000, stock: 28, unit: "porsi" },
   { _id: "2", name: "Mie Goreng", aliases: ["mie", "indomie goreng"], price: 12000, cost: 7000, stock: 24, unit: "porsi" },
@@ -34,8 +41,10 @@ const customers = [
 
 const fixturePath = path.join(process.cwd(), "tests", "fixtures", "utterances.json");
 const blindPath = path.join(process.cwd(), "tests", "fixtures", "blind-utterances.json");
+const entityPath = path.join(process.cwd(), "tests", "fixtures", "entity-utterances.json");
 const fixtures = JSON.parse(fs.readFileSync(fixturePath, "utf8")) as Fixture[];
 const blindFixtures = JSON.parse(fs.readFileSync(blindPath, "utf8")) as Fixture[];
+const entityFixtures = JSON.parse(fs.readFileSync(entityPath, "utf8")) as EntityFixture[];
 
 const mismatches: Array<{ utterance: string; expected: string; actual: string }> = [];
 const counts: Record<string, { correct: number; total: number }> = {};
@@ -57,6 +66,66 @@ for (const fixture of fixtures) {
 }
 
 const correct = fixtures.length - mismatches.length;
+const entityMetrics = {
+  products: { correct: 0, total: entityFixtures.length },
+  quantities: { correct: 0, total: entityFixtures.length },
+  amounts: { correct: 0, total: entityFixtures.length },
+  customers: { correct: 0, total: entityFixtures.length },
+};
+const entityMismatches: Array<{
+  utterance: string;
+  field: string;
+  expected: unknown;
+  actual: unknown;
+}> = [];
+
+function sortedProducts(items: Array<{ name: string; qty: number }>) {
+  return items
+    .map((item) => item.name.toLowerCase())
+    .sort((a, b) => a.localeCompare(b));
+}
+
+function sortedQuantities(items: Array<{ name: string; qty: number }>) {
+  return items
+    .map((item) => ({ name: item.name.toLowerCase(), qty: item.qty }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+for (const fixture of entityFixtures) {
+  const normalized = normalizeUtterance(fixture.utterance).normalizedText;
+  const parsed = parseWithRules(normalized, catalog, customers);
+  const actualProducts = sortedProducts(parsed.items);
+  const expectedProducts = sortedProducts(fixture.items);
+  const actualQuantities = sortedQuantities(parsed.items);
+  const expectedQuantities = sortedQuantities(fixture.items);
+  const actualAmounts = { amount: parsed.amount, paidAmount: parsed.paid_amount };
+  const expectedAmounts = {
+    amount: fixture.amount,
+    paidAmount: fixture.paidAmount,
+  };
+  const actualCustomer = parsed.customer_name?.toLowerCase() ?? null;
+  const expectedCustomer = fixture.customer?.toLowerCase() ?? null;
+  const checks = [
+    ["products", expectedProducts, actualProducts],
+    ["quantities", expectedQuantities, actualQuantities],
+    ["amounts", expectedAmounts, actualAmounts],
+    ["customers", expectedCustomer, actualCustomer],
+  ] as const;
+
+  for (const [field, expected, actual] of checks) {
+    if (JSON.stringify(expected) === JSON.stringify(actual)) {
+      entityMetrics[field].correct += 1;
+    } else {
+      entityMismatches.push({
+        utterance: fixture.utterance,
+        field,
+        expected,
+        actual,
+      });
+    }
+  }
+}
+
 console.log(JSON.stringify({
   parser: "rule_fallback",
   total: fixtures.length,
@@ -64,6 +133,19 @@ console.log(JSON.stringify({
   accuracy: Number((correct / fixtures.length * 100).toFixed(1)),
   counts,
   mismatches,
+  entityMetrics: {
+    cases: entityFixtures.length,
+    accuracy: Object.fromEntries(
+      Object.entries(entityMetrics).map(([field, metric]) => [
+        field,
+        {
+          ...metric,
+          accuracy: Number((metric.correct / metric.total * 100).toFixed(1)),
+        },
+      ])
+    ),
+    mismatches: entityMismatches,
+  },
   blind: (() => {
     const blindMismatches: Array<{ utterance: string; expected: string; actual: string }> = [];
     for (const fixture of blindFixtures) {

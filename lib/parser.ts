@@ -120,7 +120,7 @@ export function parseWithRules(
   const isRestock =
     /^(beli|kulakan|stok|stock|tambah|tambah stok|tambahkan stok)\b/i.test(text) ||
     /\b(seperempat|perempat|dua setengah|tiga perempat)\b/i.test(text) ||
-    /^\s*(?:0\.5|1\.5|2\.5|3\.5|4\.5|5\.5)\s*(?:kilo|kg)\b/i.test(text) ||
+    /^\s*\d+(?:\.\d+)?\s*(?:kilo|kg)\b/i.test(text) ||
     /^(dua|tiga|empat|lima|se)?tengah kilo\b/i.test(text) ||
     /\b(setengah|dua setengah)\s+(kilo|kg)\b/i.test(text);
   const isCredit = /\b(utang|kasbon|ngutang|bon)\b/i.test(text);
@@ -159,24 +159,24 @@ export function parseWithRules(
     for (const alias of allNames) {
       const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const qtyBefore = new RegExp(
-        `(\\d+)\\s*(?:porsi|gelas|bungkus|kg|kilo|pcs|buah|biji|potong|liter|botol)?\\s*${escaped}`,
+        `(\\d+(?:\\.\\d+)?)\\s*(?:porsi|gelas|bungkus|kg|kilo|pcs|buah|biji|potong|liter|botol)?\\s*${escaped}`,
         "i"
       );
-      const qtyAfter = new RegExp(`${escaped}\\s*(\\d+)`, "i");
+      const qtyAfter = new RegExp(`${escaped}\\s*(\\d+(?:\\.\\d+)?)`, "i");
       const mBefore = text.match(qtyBefore);
       const mAfter = text.match(qtyAfter);
 
       if (mBefore) {
         items.push({
           name: prod.name,
-          qty: parseInt(mBefore[1], 10) || 1,
+          qty: Number(mBefore[1]) || 1,
           unit_price: null,
         });
         break;
       } else if (mAfter) {
         items.push({
           name: prod.name,
-          qty: parseInt(mAfter[1], 10) || 1,
+          qty: Number(mAfter[1]) || 1,
           unit_price: null,
         });
         break;
@@ -217,10 +217,10 @@ export function parseWithRules(
       words.every((word) => text.includes(word)) &&
       !items.some((item) => item.name.toLowerCase() === prod.name.toLowerCase())
     ) {
-      const qtyMatch = text.match(new RegExp(`(\\d+)\\s*(?:porsi|gelas|bungkus|kg|kilo|pcs|buah|biji|potong|liter|botol)?\\s*(?:${words.join("|")})`, "i"));
+      const qtyMatch = text.match(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(?:porsi|gelas|bungkus|kg|kilo|pcs|buah|biji|potong|liter|botol)?\\s*(?:${words.join("|")})`, "i"));
       items.push({
         name: prod.name,
-        qty: qtyMatch ? parseInt(qtyMatch[1], 10) || 1 : 1,
+        qty: qtyMatch ? Number(qtyMatch[1]) || 1 : 1,
         unit_price: null,
       });
     }

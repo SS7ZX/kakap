@@ -73,6 +73,12 @@ function parseIndonesianNumberPhrase(phrase: string): number | null {
     } else if (token === "setengah") {
       current += 0.5;
       matchedAny = true;
+    } else if (token === "seperempat") {
+      current += 0.25;
+      matchedAny = true;
+    } else if (token === "perempat") {
+      current = current > 0 ? current * 0.25 : 0.25;
+      matchedAny = true;
     } else if (UNIT_WORDS[token] !== undefined) {
       current += UNIT_WORDS[token];
       matchedAny = true;
@@ -106,7 +112,7 @@ export function normalizeUtterance(rawTranscript: string): NormalizationResult {
   }
 
   const numWordPattern =
-    /\b((?:nol|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|sebelas|seratus|seribu|sejuta|belas|puluh|ratus|ribu|juta|setengah|\d+)(?:\s+(?:nol|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|sebelas|seratus|seribu|sejuta|belas|puluh|ratus|ribu|juta|setengah|\d+))*)\b/gi;
+    /\b((?:nol|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|sebelas|seratus|seribu|sejuta|belas|puluh|ratus|ribu|juta|setengah|seperempat|perempat|\d+)(?:\s+(?:nol|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|sebelas|seratus|seribu|sejuta|belas|puluh|ratus|ribu|juta|setengah|seperempat|perempat|\d+))*)\b/gi;
 
   text = text.replace(numWordPattern, (match) => {
     const parsed = parseIndonesianNumberPhrase(match);

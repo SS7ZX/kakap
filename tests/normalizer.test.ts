@@ -13,7 +13,16 @@ test("normalizes market slang", () => {
   assert.match(result.normalizedText, /5000/);
 });
 
-test("keeps ambiguity for split half quantities", () => {
+test("normalizes half and quarter quantities", () => {
   const result = normalizeUtterance("beli dua setengah kilo telur");
-  assert.ok(result.normalizedText.length > 0);
+  assert.match(result.normalizedText, /2\.5 kilo telur/);
+
+  assert.match(
+    normalizeUtterance("seperempat kilo telur").normalizedText,
+    /0\.25 kilo telur/
+  );
+  assert.match(
+    normalizeUtterance("tiga perempat kilo beras").normalizedText,
+    /0\.75 kilo beras/
+  );
 });
