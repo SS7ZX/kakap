@@ -1344,6 +1344,141 @@ test("lost sale response after server commit retries through offline queue with 
   }
 });
 
+test("lost debt-payment response after server commit retries with the same idempotency key", async ({ page, context }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const setup = await page.evaluate(async () => {
+    const failed = (status: number) => ({
+      status,
+      shopId: "",
+      customerId: "",
+      balanceBefore: null as number | null,
+    });
+    const owner = await fetch("/api/shop/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "verify", pin: "1234" }),
+    });
+    if (!owner.ok) return failed(owner.status);
+
+    const productsResponse = await fetch("/api/products");
+    const products = await productsResponse.json();
+    const product = products.products.find(
+      (item: { name: string }) => item.name === "Nasi Goreng"
+    );
+    if (!product) return failed(404);
+
+    const credit = await fetch("/api/transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "sale_credit",
+        items: [{
+          productId: product._id,
+          name: product.name,
+          qty: 0.1,
+          unitPrice: product.price,
+        }],
+        customerName: "Pak Budi",
+        paidAmount: 0,
+        idempotencyKey: `lost-payment-credit-${Date.now()}`,
+        source: "typed",
+        parserSource: "rule_fallback",
+      }),
+    });
+    if (!credit.ok) return failed(credit.status);
+
+    const customersResponse = await fetch(
+      `/api/customers?${new URLSearchParams({ search: "Pak Budi", pageSize: "10" })}`
+    );
+    const customers = await customersResponse.json();
+    const customer = customers.customers.find(
+      (item: { name: string }) => item.name === "Pak Budi"
+    );
+    if (!customer) return failed(404);
+
+    const auth = await fetch("/api/auth/me");
+    const authBody = await auth.json();
+    return {
+      status: 200,
+      shopId: authBody.session.shopId as string,
+      customerId: customer._id as string,
+      balanceBefore: customer.balance as number,
+    };
+  });
+  expect(setup.status).toBe(200);
+  if (setup.status !== 200 || typeof setup.balanceBefore !== "number") {
+    throw new Error("Failed to prepare a customer debt payment.");
+  }
+
+  let idempotencyKey = "";
+  let committedResponseStatus = 0;
+  await page.route("**/api/debts/payments", async (route) => {
+    idempotencyKey = route.request().postDataJSON().idempotencyKey;
+    const response = await route.fetch();
+    committedResponseStatus = response.status();
+    await route.abort("failed");
+  });
+
+  await page.getByPlaceholder("Atau ketik transaksi di sini...").fill(
+    "Pak Budi bayar utang seratus"
+  );
+  await page.getByRole("button", { name: "Proses" }).click();
+  await expect(page.getByText("Konfirmasi Hasil Tafsir")).toBeVisible();
+  await expect(
+    page.getByText("Saldo kasbon pelanggan berkurang sesuai pembayaran")
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Simpan Pembayaran" }).click();
+  await expect(
+    page.getByText("Terjadi kesalahan jaringan atau penyimpanan saat menyimpan.")
+  ).toBeVisible();
+  expect(committedResponseStatus).toBe(200);
+  expect(idempotencyKey.length).toBeGreaterThanOrEqual(8);
+
+  const balanceAfterCommit = await page.evaluate(async (customerId) => {
+    const response = await fetch(
+      `/api/customers/${customerId}/ledger?pageSize=100`
+    );
+    const data = await response.json();
+    return data.balance as number;
+  }, setup.customerId);
+  expect(balanceAfterCommit).toBe(setup.balanceBefore - 100);
+
+  await context.setOffline(true);
+  try {
+    await page.getByRole("button", { name: "Simpan Pembayaran" }).click();
+    await expect(
+      page.getByText("Pembayaran kasbon disimpan di antrean offline.")
+    ).toBeVisible();
+    const queuedKey = await page.evaluate((shopId) => {
+      const queue = JSON.parse(
+        localStorage.getItem(`kara_offline_payment_queue_v1_${shopId}`) || "[]"
+      );
+      return queue[0]?.idempotencyKey;
+    }, setup.shopId);
+    expect(queuedKey).toBe(idempotencyKey);
+
+    await page.unroute("**/api/debts/payments");
+    await context.setOffline(false);
+    await expect(
+      page.getByText("1 item offline berhasil disinkronkan ke server.")
+    ).toBeVisible();
+    const balanceAfterRetry = await page.evaluate(async (customerId) => {
+      const response = await fetch(
+        `/api/customers/${customerId}/ledger?pageSize=100`
+      );
+      const data = await response.json();
+      return data.balance as number;
+    }, setup.customerId);
+    expect(balanceAfterRetry).toBe(balanceAfterCommit);
+  } finally {
+    await context.setOffline(false);
+    await page.unroute("**/api/debts/payments");
+  }
+});
+
 test("offline reload returns the cached landing page", async ({ page, context }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Bilang saja/ })).toBeVisible();
