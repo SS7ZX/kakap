@@ -279,6 +279,37 @@ test("catalog pagination searches aliases and hides owner data in cashier mode",
   await expect(page.getByText(/Modal Rp/)).toHaveCount(0);
 });
 
+test("main screens do not overflow horizontally from 320 to 1920 pixels", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const routes = [
+    "/",
+    "/login",
+    "/kasir",
+    "/kasbon",
+    "/katalog",
+    "/laporan",
+    "/pengaturan",
+    "/toko/warung-bu-sari",
+  ];
+  for (const width of [320, 360, 390, 768, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const route of routes) {
+      await page.goto(route);
+      const dimensions = await page.evaluate(() => ({
+        clientWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+      }));
+      expect(
+        dimensions.scrollWidth,
+        `${route} overflows horizontally at ${width}px`
+      ).toBeLessThanOrEqual(dimensions.clientWidth);
+    }
+  }
+});
+
 test("owner lock hides report details in other tabs", async ({ page, context }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();

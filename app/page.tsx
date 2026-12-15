@@ -102,10 +102,10 @@ export default function LandingPage() {
 
       <section className="bg-[#0F2942] text-white px-4 py-10 sm:py-14">
         <div className="max-w-6xl mx-auto grid lg:grid-cols-[1.05fr_.95fr] gap-8 items-center">
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             <h1 className="max-w-xl text-5xl sm:text-6xl font-extrabold leading-[0.98] tracking-tight">
               Bilang saja.<br />
-              Langsung<br className="hidden sm:block" />
+              Langsung<br />
               tercatat.
             </h1>
             <p className="max-w-lg text-base sm:text-lg text-slate-200 leading-relaxed">
@@ -123,7 +123,7 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="bg-white text-[#0F2942] rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div className="min-w-0 bg-white text-[#0F2942] rounded-2xl border border-slate-200 p-5 space-y-4">
             <div className="flex items-center gap-2"><Mic className="w-5 h-5 text-[#0D9488]" /><h2 className="font-extrabold text-lg">Contoh percakapan</h2></div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {(Object.keys(voiceScenarios) as (keyof typeof voiceScenarios)[]).map((key) => (

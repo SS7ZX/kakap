@@ -185,13 +185,13 @@ export default function KasbonPage() {
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-3 text-sm text-slate-600" aria-live="polite">
+        <div className="flex flex-col gap-2 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between" aria-live="polite">
           <span>
             {loading
               ? "Memuat pelanggan..."
               : `${pageInfo.total} pelanggan · Halaman ${pageInfo.totalPages === 0 ? 0 : page} dari ${pageInfo.totalPages}`}
           </span>
-          <div className="flex gap-2">
+          <div className="flex justify-between gap-2 sm:justify-start">
             <button
               type="button"
               onClick={() => setPage((current) => Math.max(1, current - 1))}

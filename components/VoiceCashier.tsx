@@ -654,7 +654,7 @@ export function VoiceCashier({
             e.preventDefault();
             handleAnalyze();
           }}
-          className="mt-4 flex gap-2"
+          className="mt-4 flex min-w-0 gap-2"
         >
           <input
             type="text"
@@ -664,7 +664,7 @@ export function VoiceCashier({
               setTranscript(e.target.value);
             }}
             placeholder="Atau ketik transaksi di sini..."
-            className="flex-1 min-h-[48px] px-4 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-[#0D9488]"
+            className="min-w-0 flex-1 min-h-[48px] px-4 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-[#0D9488]"
           />
           <button
             type="submit"
