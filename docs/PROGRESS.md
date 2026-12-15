@@ -60,7 +60,7 @@ Perubahan dan bukti terbaru pada branch ini:
 
 | Perintah / pemeriksaan | Hasil |
 |---|---|
-| `npm test` | TERBUKTI — 37/37 unit dan integrasi lulus, termasuk quota rate-limit atomik di MongoDB in-memory |
+| `npm test` | TERBUKTI — 38/38 unit dan integrasi lulus, termasuk quota rate-limit atomik di MongoDB in-memory |
 | `npx tsc --noEmit` | TERBUKTI — lulus |
 | `npm run lint` | TERBUKTI — lulus |
 | `npm run build` | TERBUKTI — build produksi lulus |
@@ -93,7 +93,7 @@ Perubahan dan bukti terbaru pada branch ini:
 ### Belum terbukti / batas yang tersisa
 
 - Blind set tidak diubah untuk mengejar skornya; 6/30 hasil masih salah dan perlu keputusan produk/validasi manusia.
-- Login/PIN memakai limiter berbagi MongoDB (15 login/email per 15 menit, 12 percobaan PIN/toko per 15 menit, dan batas global login 300/menit). Endpoint demo, pendaftaran, dan parser masih memakai limiter in-memory per proses. Tidak ada throttling berbasis IP karena header proxy tidak dipercaya; bucket tetap fixed-window dan menghitung permintaan sukses maupun gagal.
+- Login, PIN, demo, pendaftaran, dan parser memakai limiter berbagi MongoDB. Batas: 15 login/email per 15 menit + 300 global/menit; 12 PIN/toko per 15 menit; 30 demo/menit; 10 pendaftaran/email per menit + 100 global/jam; 40 parse/toko per menit. Tidak ada throttling berbasis IP karena header proxy tidak dipercaya; bucket fixed-window menghitung permintaan sukses maupun gagal.
 - Belum diuji terhadap MongoDB non-lokal, migrasi/index pada data lama nyata, dua tenant HTTP terpisah, atau gangguan jaringan/storage penuh.
 - Arus balik void memakai nominal pembayaran yang tercatat; aplikasi tidak dapat membuktikan uang benar-benar dikembalikan secara fisik. Data restock lama tanpa `paidAmount` diperkirakan dari total dan ditandai perlu rekonsiliasi.
 - Untuk penjualan kasbon dengan cicilan sebelumnya, alokasi pembayaran ke transaksi tertentu belum tersedia; void otomatis ditolak dan koreksi perlu rekonsiliasi manual.
