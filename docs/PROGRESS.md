@@ -54,6 +54,7 @@ Perubahan dan bukti terbaru pada branch ini:
 - Tutup-hari membaca transaksi dan ledger dalam satu snapshot transaksi. Penerimaan awal DP tetap dihitung walaupun transaksi kemudian voided; utang baru dari transaksi voided dan entri koreksi void tidak dihitung sebagai pembayaran kas.
 - Hasil parser kasir tidak mengirimkan HPP/stok ke pengguna non-owner. Peringatan barang katalog yang keliru pada penjualan multi-barang diperbaiki.
 - Semua endpoint yang sudah membatasi request kini memakai bucket MongoDB atomik dengan indeks unik dan TTL, sehingga kuota berlaku lintas proses; identifier disimpan sebagai SHA-256 dan respons 429 memberi `Retry-After`.
+- Pemilik baru dapat menetapkan PIN pertama hanya untuk toko miliknya; update bersyarat mencegah dua request setup saling menimpa dan sesi owner aktif setelah PIN berhasil disimpan.
 - Playwright menambahkan uji 20 request HTTP paralel untuk sale, restock, dan pembayaran dengan idempotency key yang sama, serta dua pembayaran berbeda yang bersaing atas saldo terbatas.
 
 ### Verifikasi terbaru
@@ -66,7 +67,7 @@ Perubahan dan bukti terbaru pada branch ini:
 | `npm run build` | TERBUKTI — build produksi lulus |
 | `npm audit` | TERBUKTI — 0 vulnerability |
 | `npm run evaluate:parser` | TERBUKTI — corpus utama 100/100; blind 24/30 |
-| `npm run e2e:production` + `npm run e2e` | TERBUKTI — 18/18 browser test lulus terhadap build produksi dan MongoDB in-memory. Mencakup tanpa pelanggaran axe pada 8 rute utama, form daftar, laporan pemilik dan dialog PIN; pagination katalog/kasbon, pencarian alias, penyembunyian HPP Mode Kasir, 8 rute pada 320/360/390/640/768/1280/1920 px tanpa overflow horizontal, lock lintas-tab, uji paralel sale/restock/payment, lockout login/PIN dan `Retry-After`, fokus keyboard dialog, Escape, pemulihan fokus, dan reduced motion. |
+| `npm run e2e:production` + `npm run e2e` | TERBUKTI — 19/19 browser test lulus terhadap build produksi dan MongoDB in-memory. Mencakup setup PIN pemilik baru, tanpa pelanggaran axe pada 8 rute utama, form daftar, laporan pemilik dan dialog PIN; pagination katalog/kasbon, pencarian alias, penyembunyian HPP Mode Kasir, 8 rute pada 320/360/390/640/768/1280/1920 px tanpa overflow horizontal, lock lintas-tab, uji paralel sale/restock/payment, lockout login/PIN dan `Retry-After`, fokus keyboard dialog, Escape, pemulihan fokus, dan reduced motion. |
 | `npx lighthouse http://localhost:3003 --chrome-flags='--headless' --form-factor=mobile --only-categories=performance,accessibility,best-practices` | TERBUKTI — final build, landing production: Performance 100, Accessibility 100, Best Practices 100; memenuhi ambang lomba, tetapi skor ini hanya mengukur landing dan tidak mewakili semua rute/perangkat. |
 | `git diff --check` | TERBUKTI — tidak ada whitespace error |
 
