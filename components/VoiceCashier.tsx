@@ -518,7 +518,7 @@ export function VoiceCashier({
     } catch (error) {
       if (error instanceof DOMException && error.name === "QuotaExceededError") {
         setErrorMsg(
-          "Penyimpanan perangkat penuh. Transaksi belum tersimpan; kosongkan ruang lalu coba lagi. Draf tetap tersedia."
+          "Penyimpanan perangkat penuh. Catatan belum tersimpan; kosongkan ruang lalu coba lagi. Draf tetap tersedia."
         );
       } else {
         setErrorMsg("Terjadi kesalahan jaringan atau penyimpanan saat menyimpan.");

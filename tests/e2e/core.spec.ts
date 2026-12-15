@@ -1040,7 +1040,7 @@ test("full device storage keeps the cashier draft and explains that it was not s
     await page.getByRole("button", { name: "Simpan Transaksi" }).click();
     await expect(
       page.getByText(
-        "Penyimpanan perangkat penuh. Transaksi belum tersimpan; kosongkan ruang lalu coba lagi. Draf tetap tersedia."
+        "Penyimpanan perangkat penuh. Catatan belum tersimpan; kosongkan ruang lalu coba lagi. Draf tetap tersedia."
       )
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Simpan Transaksi" })).toBeVisible();
