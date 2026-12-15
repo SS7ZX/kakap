@@ -52,13 +52,15 @@ npm run dev
 
 ## Akun Demo
 
-Demo tersedia jika database uji sudah di-seed:
+Tombol **Masuk sebagai Demo** membuat salinan toko terisolasi untuk sesi tersebut; perubahan satu pengunjung tidak mengubah data demo pengunjung lain. Login email/kata sandi untuk akun template demo sengaja ditolak agar toko template tidak dipakai langsung.
+
+Pada database lokal yang sudah di-seed, template demo menyediakan:
 
 - Email: `demo@kara.id`
 - Kata sandi: `DemoKara2027!`
 - PIN pemilik: `1234`
 
-Data demo dapat dipakai untuk presentasi tetapi tersimpan pada data demo bersama. Pengujian perubahan data demo sebaiknya menggunakan database uji khusus.
+Gunakan tombol demo untuk presentasi. Kredensial template hanya untuk fixture lokal; jangan seed atau jalankan pengujian mutasi pada database produksi.
 
 ## Struktur Utama
 
