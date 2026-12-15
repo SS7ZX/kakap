@@ -35,7 +35,7 @@
 
 ## BELUM DIUJI
 
-- Dua toko melalui HTTP eksternal.
+- Matriks IDOR exhaustif untuk seluruh route API. E2E sudah menguji akses silang pada produk, pelanggan/ledger/pembayaran, transaksi/void, dan laporan.
 - Mongo standalone nyata.
 - Mic fisik Android di ruang bising.
 - Lima pemilik warung yang benar-benar memakai aplikasi.
@@ -51,7 +51,7 @@ Pemeriksaan lanjutan memperbaiki inisialisasi saldo pelanggan lama dari ledger, 
 - `npx tsc --noEmit`, `npm run lint`, dan `npm run build`: lulus.
 - `npm audit`: 0 vulnerability.
 - `npm run evaluate:parser`: 100/100 corpus utama; blind 24/30 (6 mismatch belum dituning).
-- E2E pada production build dan MongoDB in-memory: 19/19 lulus dalam satu run penuh. Cakupan termasuk setup PIN pemilik baru, axe pada 8 rute utama, form daftar, laporan pemilik, dan dialog PIN; pagination kasbon/katalog, pencarian alias, penyembunyian HPP Mode Kasir, matriks overflow 8 rute × 7 lebar 320–1920 px, laporan kasbon void, detail laporan tertutup di tab lain setelah mode dikunci, uji paralel 20 request untuk sale/restock/payment, persaingan pembayaran atas saldo terbatas, lockout login/PIN dengan header `Retry-After`, fokus dialog/escape/pemulihan fokus, dan reduced motion.
+- E2E pada production build dan MongoDB in-memory: 20/20 lulus dalam satu run penuh. Cakupan termasuk setup PIN pemilik baru, isolasi tenant lintas resource produk/pelanggan/ledger/pembayaran/transaksi/void/laporan, axe pada 8 rute utama, form daftar, laporan pemilik, dan dialog PIN; pagination kasbon/katalog, pencarian alias, penyembunyian HPP Mode Kasir, matriks overflow 8 rute × 7 lebar 320–1920 px, laporan kasbon void, detail laporan tertutup di tab lain setelah mode dikunci, uji paralel 20 request untuk sale/restock/payment, persaingan pembayaran atas saldo terbatas, lockout login/PIN dengan header `Retry-After`, fokus dialog/escape/pemulihan fokus, dan reduced motion.
 - Rate limit login/PIN/demo/pendaftaran/parser memakai bucket MongoDB dengan upsert atomik, unique index dan TTL; 20 operasi konkuren menghasilkan tepat 12 kuota yang diizinkan, dan tes reconnect membuktikan kuota tersimpan di database. Batas: login 15/email per 15 menit plus 300 global per menit; PIN 12/toko per 15 menit; demo 30/menit; pendaftaran 10/email per menit plus 100 global per jam; parser 40/toko per menit. Fixed-window menghitung semua permintaan, termasuk yang sukses; proxy/IP throttling belum tersedia karena header tidak dipercaya.
 - Lighthouse production mobile landing page pada final build: Performance 100, Accessibility 100, Best Practices 100. Ini membuktikan target pada landing saja; belum mewakili semua layar.
 - Benchmark MongoDB in-memory (bukan Atlas): 500 pelanggan/20.000 mutasi ledger, fetch halaman 25 pelanggan beserta saldo dan 5 mutasi terbaru terukur 399 ms saat test terisolasi (685–746 ms dalam test suite paralel).
@@ -61,4 +61,4 @@ Pemeriksaan lanjutan memperbaiki inisialisasi saldo pelanggan lama dari ledger, 
 
 ### Residual terbuka
 
-Rate limiter berbagi MongoDB untuk semua route yang sebelumnya telah menerapkan throttling; route API lain belum memiliki throttle sendiri, dan identitas IP sengaja tidak diambil dari header tak tepercaya. Arus balik void memakai pembayaran tercatat dan tidak memverifikasi pengembalian uang secara fisik; data restock legacy tanpa `paidAmount` perlu rekonsiliasi. Pembayaran cicilan belum dialokasikan ke transaksi kasbon tertentu, sehingga void sale-credit setelah cicilan ditolak. Belum ada uji database produksi/migrasi, tenant HTTP terisolasi, gangguan storage/jaringan penuh, benchmark HTTP/Atlas skala besar, Lighthouse rute selain landing, mic fisik, atau studi lima pemilik warung.
+Rate limiter berbagi MongoDB untuk semua route yang sebelumnya telah menerapkan throttling; route API lain belum memiliki throttle sendiri, dan identitas IP sengaja tidak diambil dari header tak tepercaya. Isolasi lintas tenant diuji untuk resource inti, tetapi belum menjadi matriks bagi semua route. Arus balik void memakai pembayaran tercatat dan tidak memverifikasi pengembalian uang secara fisik; data restock legacy tanpa `paidAmount` perlu rekonsiliasi. Pembayaran cicilan belum dialokasikan ke transaksi kasbon tertentu, sehingga void sale-credit setelah cicilan ditolak. Belum ada uji database produksi/migrasi, gangguan storage/jaringan penuh, benchmark HTTP/Atlas skala besar, Lighthouse rute selain landing, mic fisik, atau studi lima pemilik warung.

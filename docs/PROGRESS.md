@@ -24,7 +24,7 @@ Review independen ditemukan dan ditangani:
 - Restock/pembayaran menggunakan integer Rupiah dan qty 2 desimal.
 - Validasi tanggal kalender dan zona Jakarta ditambahkan.
 
-Masih BELUM DIUJI: dua toko via HTTP, 20 parallel HTTP, standalone nyata, dan mic fisik.
+Masih BELUM DIUJI: matriks IDOR exhaustif pada semua route API, MongoDB standalone nyata, dan mic fisik. Uji dua tenant untuk resource utama dan 20 request paralel sudah ada.
 
 ## Bagian D — Fitur bernilai
 Ditambahkan: tutup hari, uang cepat kasbon/tunai, antrean offline pembayaran, dan tawaran simpan koreksi nama sebagai alias.
@@ -67,7 +67,7 @@ Perubahan dan bukti terbaru pada branch ini:
 | `npm run build` | TERBUKTI — build produksi lulus |
 | `npm audit` | TERBUKTI — 0 vulnerability |
 | `npm run evaluate:parser` | TERBUKTI — corpus utama 100/100; blind 24/30 |
-| `npm run e2e:production` + `npm run e2e` | TERBUKTI — 19/19 browser test lulus terhadap build produksi dan MongoDB in-memory. Mencakup setup PIN pemilik baru, tanpa pelanggaran axe pada 8 rute utama, form daftar, laporan pemilik dan dialog PIN; pagination katalog/kasbon, pencarian alias, penyembunyian HPP Mode Kasir, 8 rute pada 320/360/390/640/768/1280/1920 px tanpa overflow horizontal, lock lintas-tab, uji paralel sale/restock/payment, lockout login/PIN dan `Retry-After`, fokus keyboard dialog, Escape, pemulihan fokus, dan reduced motion. |
+| `npm run e2e:production` + `npm run e2e` | TERBUKTI — 20/20 browser test lulus terhadap build produksi dan MongoDB in-memory. Mencakup setup PIN pemilik baru, isolasi dua tenant pada katalog, pelanggan, ledger/pembayaran, transaksi/void, dan laporan; tanpa pelanggaran axe pada 8 rute utama, form daftar, laporan pemilik dan dialog PIN; pagination katalog/kasbon, pencarian alias, penyembunyian HPP Mode Kasir, 8 rute pada 320/360/390/640/768/1280/1920 px tanpa overflow horizontal, lock lintas-tab, uji paralel sale/restock/payment, lockout login/PIN dan `Retry-After`, fokus keyboard dialog, Escape, pemulihan fokus, dan reduced motion. |
 | `npx lighthouse http://localhost:3003 --chrome-flags='--headless' --form-factor=mobile --only-categories=performance,accessibility,best-practices` | TERBUKTI — final build, landing production: Performance 100, Accessibility 100, Best Practices 100; memenuhi ambang lomba, tetapi skor ini hanya mengukur landing dan tidak mewakili semua rute/perangkat. |
 | `git diff --check` | TERBUKTI — tidak ada whitespace error |
 
@@ -95,7 +95,8 @@ Perubahan dan bukti terbaru pada branch ini:
 
 - Blind set tidak diubah untuk mengejar skornya; 6/30 hasil masih salah dan perlu keputusan produk/validasi manusia.
 - Login, PIN, demo, pendaftaran, dan parser memakai limiter berbagi MongoDB. Batas: 15 login/email per 15 menit + 300 global/menit; 12 PIN/toko per 15 menit; 30 demo/menit; 10 pendaftaran/email per menit + 100 global/jam; 40 parse/toko per menit. Tidak ada throttling berbasis IP karena header proxy tidak dipercaya; bucket fixed-window menghitung permintaan sukses maupun gagal.
-- Belum diuji terhadap MongoDB non-lokal, migrasi/index pada data lama nyata, dua tenant HTTP terpisah, atau gangguan jaringan/storage penuh.
+- E2E dua tenant membuktikan ID resource toko A tidak dapat dibaca/diubah/dihapus atau dipakai membayar/membatalkan dari toko B pada alur utama; saldo dan stok tenant A tetap. Belum merupakan matriks test seluruh route API.
+- Belum diuji terhadap MongoDB non-lokal, migrasi/index pada data lama nyata, matriks IDOR seluruh route API, atau gangguan jaringan/storage penuh.
 - Arus balik void memakai nominal pembayaran yang tercatat; aplikasi tidak dapat membuktikan uang benar-benar dikembalikan secara fisik. Data restock lama tanpa `paidAmount` diperkirakan dari total dan ditandai perlu rekonsiliasi.
 - Untuk penjualan kasbon dengan cicilan sebelumnya, alokasi pembayaran ke transaksi tertentu belum tersedia; void otomatis ditolak dan koreksi perlu rekonsiliasi manual.
 - Axe kini tidak menemukan pelanggaran pada delapan rute utama, form daftar, laporan pemilik, dan dialog PIN. Keyboard manual penuh, zoom browser 200% nyata, serta audit visual penuh tetap belum diuji; respons pada lebar 640 px hanya proxy reflow. Reduced motion sudah diuji otomatis pada elemen yang bertransisi.
