@@ -90,6 +90,7 @@ npm run lint
 npm run build
 npm audit
 npm run evaluate:parser
+npm run e2e
 ```
 
 ## Status Offline

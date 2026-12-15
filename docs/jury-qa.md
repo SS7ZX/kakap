@@ -22,7 +22,7 @@ Transaksi dan pembayaran menggunakan kunci idempotensi. Penyimpanan transaksi ju
 
 ## Apakah semua hitungan sudah dibuktikan?
 
-Belum seluruhnya. Unit test tersedia untuk normalisasi, parser aturan, dan zona waktu. Pengujian MongoDB paralel, rollback standalone, dan browser end-to-end masih memerlukan database uji lokal yang benar-benar tersedia.
+Sebagian sudah dibuktikan dengan test unit, replica set in-memory, Playwright, dan Lighthouse. Uji dua toko melalui HTTP, migrasi database lama nyata, mic perangkat fisik, dan warung nyata masih perlu dilakukan manual.
 
 ## Bagaimana untung dihitung?
 
@@ -41,5 +41,5 @@ API sensitif seperti katalog, laporan, shop, pin set, dan reset demo memeriksa c
 - Uji transaksi MongoDB paralel dan rollback.
 - Uji dua toko.
 - Uji browser pada ukuran HP.
-- Uji Lighthouse.
 - Uji demo tanpa internet.
+- Uji dua toko secara HTTP.

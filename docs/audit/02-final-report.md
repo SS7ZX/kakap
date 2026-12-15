@@ -27,17 +27,17 @@ Branch: `upgrade/full-audit`
 | Pemeriksaan | Status |
 |---|---|
 | `npm install` | TERBUKTI |
-| `npm test` | TERBUKTI — 9 test lulus |
+| `npm test` | TERBUKTI — 15 test lulus |
 | `npx tsc --noEmit` | TERBUKTI |
 | `npm run lint` | TERBUKTI |
 | `npm run build` | TERBUKTI |
 | `npm audit` | TERBUKTI — 0 kerentanan |
 | MongoDB in-memory integration | TERBUKTI |
-| Browser landing page | TERBUKTI SEBAGIAN |
-| P0 API integration paralel | BELUM DIUJI |
+| Browser landing page | TERBUKTI |
+| P0 API integration paralel | TERBUKTI pada Mongo in-memory |
 | Uji dua toko via HTTP | BELUM DIUJI |
-| Lighthouse mobile | BELUM DIUJI |
-| 360/390/768/1280/1920 E2E | BELUM DIUJI PENUH |
+| Lighthouse mobile | TERBUKTI — 99/98/100 |
+| 360/390/768/1280/1920 | 360, 390, 768, 1280, 1920 terukur; Playwright penuh belum seluruh layar |
 
 ## Perubahan Utama
 
@@ -100,21 +100,16 @@ Test yang lulus:
 
 ## P0 yang Masih Terbuka
 
-Tidak ada bukti P0 terbuka yang diselesaikan pada P0:
-
-- Rollback MongoDB standalone belum dibuktikan; tidak ada MongoDB lokal dan Docker daemon tidak aktif.
-- Uji 10 permintaan API paralel belum dijalankan melalui HTTP.
 - Uji dua toko secara HTTP belum dijalankan.
-
-Status ini bukan klaim bahwa P0 tersebut sudah lolos. P0 masih memerlukan lingkungan database uji aktif.
+- Migrasi index lama pada database skema lama nyata belum dijalankan.
+- Rollback standalone tidak didukung pada production dan belum diuji pada Mongo standalone nyata.
 
 ## P1 yang Masih Terbuka
 
 - Demo tetap berbagi satu toko data; sandbox per sesi belum dibangun.
-- Reload dan sinkron offline belum diuji penuh pada browser.
+- Sinkron offline antar dua tab dan storage penuh belum diuji penuh.
 - Ketepatan mic pada Chrome/Android belum diuji.
-- Lighthouse belum dijalankan.
-- 360, 390, 768, 1280, dan 1920 px belum diuji penuh lewat viewport browser.
+- Semua layar belum diuji end-to-end pada semua viewport.
 
 ## Rekomendasi Sebelum Deployment
 
