@@ -67,6 +67,7 @@ Pengukuran memakai Chromium mobile emulasi; rute privat memakai sesi demo pemili
 - CSV saat ini mencadangkan transaksi untuk satu tanggal terpilih; **bukan backup penuh** katalog, profil, pelanggan, dan ledger.
 - Lighthouse mengukur delapan rute utama; browser, jaringan, dan perangkat lain dapat menghasilkan skor berbeda.
 - Peringatan Mongoose untuk opsi legacy `new` ditangani dengan `returnDocument`; regresi transaksi, void, pembayaran, dan API tetap lulus pada suite test dan E2E.
+- Pembacaan source untuk panduan proyek menemukan tiga batas yang belum memiliki regresi terarah: parser memuat seluruh produk/pelanggan toko untuk pencocokan lokal; route transaksi mengembalikan transaksi lama ketika kunci idempotensi dipakai ulang tanpa membandingkan isi payload; dan tidak terlihat validasi maksimum atas total hasil penjumlahan seluruh item. Ini perlu diputuskan dan diuji sebelum memperluas klaim performa atau menerima nilai transaksi ekstrem.
 
 ## Keputusan rilis
 

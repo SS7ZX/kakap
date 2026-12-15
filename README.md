@@ -113,3 +113,5 @@ Kode proyek ini menggunakan Next.js, React, Mongoose, Zod, Jose, bcryptjs, Lucid
 ## Dokumentasi Arsitektur
 
 Diagram UML use case, domain, sequence, activity, dan state machine tersedia di [Dokumentasi Arsitektur UML](docs/UML_ARCHITECTURE.md).
+
+Penjelasan mendalam tentang produk, arsitektur, model data, alur uang/suara/offline, API, keamanan, `tsconfig.json`, setup, dan batas pengujian tersedia di [Panduan Lengkap Proyek Kara](docs/PROJECT-EXPLANATION.md).

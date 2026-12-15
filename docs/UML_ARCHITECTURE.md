@@ -19,7 +19,7 @@ flowchart LR
     Kasir --> UC5["Antrean Offline"]
     Pemilik --> UC3
     Pemilik --> UC6["Buku Kasbon dan Pengingat WA"]
-    Pemilik --> UC7["Laporan Untung dan Rekap PDF"]
+    Pemilik --> UC7["Laporan Untung dan Ekspor CSV Harian"]
     Pemilik --> UC8["Mode PIN Pemilik"]
     Pemilik --> UC9["Etalase QR Publik"]
     Pembeli --> UC10["Pemesanan QR dan WhatsApp"]
@@ -51,7 +51,7 @@ classDiagram
         +String email
         +String passwordHash
         +ObjectId shopId
-        +owner_demo role
+        +String role
         +Date createdAt
     }
     class Product {
@@ -61,6 +61,7 @@ classDiagram
         +String[] aliases
         +Number price
         +Number cost
+        +Number costRevision
         +Number stock
         +String unit
         +Number lowStockThreshold
@@ -71,13 +72,15 @@ classDiagram
         +ObjectId _id
         +ObjectId shopId
         +String name
+        +String phone
         +String phoneMasked
+        +Number debtBalance
         +Date createdAt
     }
     class Transaction {
         +ObjectId _id
         +ObjectId shopId
-        +sale_sale_credit_restock type
+        +String type
         +Object[] items
         +Number total
         +ObjectId customerId
@@ -89,20 +92,38 @@ classDiagram
         +Boolean wasEdited
         +Number durationMs
         +String idempotencyKey
+        +Date voidedAt
+        +String voidReason
         +Date createdAt
     }
     class LedgerEntry {
         +ObjectId _id
         +ObjectId shopId
         +ObjectId customerId
-        +debt_payment type
+        +String type
         +Number amount
         +ObjectId transactionId
+        +String note
+        +String idempotencyKey
+        +Date createdAt
+    }
+    class DayClose {
+        +ObjectId _id
+        +ObjectId shopId
+        +String dateKey
+        +Number openingCash
+        +Number cashIn
+        +Number cashOut
+        +Number debtNew
+        +Number debtPaid
+        +Number closingCash
+        +Number difference
         +String note
         +Date createdAt
     }
 
     Shop "1" --> "many" User : shopId
+    Shop "1" --> "many" DayClose : shopId
     Shop "1" --> "many" Product : shopId
     Shop "1" --> "many" Customer : shopId
     Shop "1" --> "many" Transaction : shopId
@@ -111,6 +132,8 @@ classDiagram
     Transaction "0..1" --> "1" Customer : customerId
     LedgerEntry "0..1" --> "1" Transaction : transactionId
 ```
+
+Nilai `User.role` adalah `owner` atau `demo`; jenis `Transaction.type` adalah `sale`, `sale_credit`, atau `restock`; jenis `LedgerEntry.type` adalah `debt` atau `payment`.
 
 ## 3. Sequence Diagram: Voice and Text Cashier
 
@@ -144,7 +167,7 @@ sequenceDiagram
     Owner->>Voice: edit atau setujui
     Voice->>Tx: idempotencyKey dan source
     Tx->>DB: runWithOptionalTransaction
-    DB-->>Tx: commit atau fallback standalone
+    DB-->>Tx: commit atau rollback
     Tx-->>Voice: transaksi tersimpan
     Voice->>Receipt: data struk
     Receipt-->>Owner: WhatsApp share

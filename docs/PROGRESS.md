@@ -186,3 +186,9 @@ Perubahan dan bukti terbaru pada branch ini:
 - Clean install mencatat peer-dependency warning karena beberapa plugin ESLint transitive belum mencantumkan ESLint 10 pada peer range; dokumentasi Next.js lokal menyebut `eslint-config-next@16.4+` mendukung ESLint 10. Lint dan build pada versi terpasang berhasil.
 - E2E production yang sama dijalankan kembali setelah mengganti opsi Mongoose `new: true/false` dengan `returnDocument: "after"/"before"` pada API. 37/37 lulus dan tidak ada lagi opsi legacy tersebut pada route API.
 - Verifikasi pada worktree setelah perubahan Mongoose: `npm test -- --test-concurrency=1` 56/56, `npx tsc --noEmit`, `npm run lint`, `npm run build`, dan `npm run e2e` 37/37 lulus.
+
+### Panduan penjelasan proyek
+
+- Dibuat `docs/PROJECT-EXPLANATION.md` sebagai penjelasan copy-paste untuk produk, peta source, model data, alur uang/kasbon/stok, suara, tenant, offline, endpoint, design system, setup, hasil test, batas audit, dan `tsconfig.json`; README menautkannya.
+- Diagram UML diperbaiki agar menyebut ekspor CSV harian (bukan PDF) dan commit/rollback transaksi (bukan fallback MongoDB standalone).
+- Pembacaan source mencatat tiga area yang perlu keputusan dan test terarah sebelum klaim lebih jauh: parser memuat seluruh katalog/pelanggan untuk pencocokan lokal; penggunaan ulang idempotency key transaksi tidak membandingkan payload baru dengan yang tersimpan; dan belum terlihat batas agregat total transaksi.
