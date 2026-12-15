@@ -12,7 +12,7 @@ test("landing, demo login, cash sale, and receipt", async ({ page }) => {
     }
   });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Catat penjualan sambil melayani pembeli" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bilang saja.*Langsung.*tercatat/i })).toBeVisible();
 
   await page.getByRole("button", { name: "Coba Demo" }).first().click();
   await expect(page).toHaveURL(/\/kasir$/);
@@ -61,4 +61,30 @@ test("restock confirmation reaches 60000 and storefront loads", async ({ page })
 
   await page.goto("/toko/warung-bu-sari");
   await expect(page.getByText("Warung Bu Sari (Demo)").first()).toBeVisible();
+});
+
+test("owner PIN opens close-day controls", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  await page.evaluate(async () => {
+    await fetch("/api/shop/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "verify", pin: "1234" }),
+    });
+  });
+
+  await page.goto("/laporan");
+  await expect(page.getByRole("heading", { name: "Tutup hari" })).toBeVisible();
+});
+
+test("offline reload returns the cached landing page", async ({ page, context }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /Bilang saja/ })).toBeVisible();
+  await context.setOffline(true);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: /Bilang saja/ })).toBeVisible();
+  await context.setOffline(false);
 });

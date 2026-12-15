@@ -30,13 +30,17 @@ Masih BELUM DIUJI: dua toko via HTTP, 20 parallel HTTP, standalone nyata, dan mi
 Ditambahkan: tutup hari, uang cepat kasbon/tunai, antrean offline pembayaran, dan tawaran simpan koreksi nama sebagai alias.
 
 ## Bagian E — Rombak UI/UX
-
-BELUM DIMULAI.
+Landing disesuaikan menjadi hero tiga baris plus struk, strip langkah, dan aksi utama.
+Navigasi bawah Jual, Kasbon, Stok, Laporan ditambahkan.
+Modal memakai dialog/escape; grid item responsif; uang cepat ditambahkan.
+Screenshot V3 disimpan pada docs/audit.
 
 ## Bagian F — Verifikasi
-
-BELUM DIMULAI setelah perubahan baru.
+- 22 test lulus.
+- Corpus 100/100 lulus.
+- 6 Playwright mobile lulus.
+- Lighthouse V3 100/98/100.
+- Build/lint/type/audit lulus.
 
 ## Bagian G — Putaran independen
-
-BELUM DIMULAI.
+Diproses melalui review keamanan, data, dan UX. P0/P1 utama ditangani; pengujian manusia tetap terbuka.
