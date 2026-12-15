@@ -871,6 +871,47 @@ test("manual offline sync flushes pending debt payments", async ({ page }) => {
   expect(customer.balance).toBe(1400);
 });
 
+test("failed offline payments show the server reason and require confirmation to discard", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const setup = await page.evaluate(async () => {
+    const auth = await fetch("/api/auth/me");
+    const authBody = await auth.json();
+    const shopId = authBody.session.shopId;
+    const payment = {
+      shopId,
+      customerName: `Missing Offline Customer ${Date.now()}`,
+      amount: 100,
+      idempotencyKey: `offline-missing-${Date.now()}`,
+      queuedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(
+      `kara_offline_payment_queue_v1_${shopId}`,
+      JSON.stringify([payment])
+    );
+    return { status: 200 };
+  });
+  expect(setup.status).toBe(200);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Sinkronkan" }).click();
+  const error = page.getByText("Aktifkan mode pemilik terlebih dahulu");
+  await expect(error).toBeVisible();
+  const discardButton = page.getByRole("button", {
+    name: "Hapus antrean setelah dicatat ulang",
+  });
+  await page.once("dialog", (dialog) => dialog.dismiss());
+  await discardButton.click();
+  await expect(error).toBeVisible();
+
+  await page.once("dialog", (dialog) => dialog.accept());
+  await discardButton.click();
+  await expect(error).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sinkronkan" })).toHaveCount(0);
+});
+
 test("offline reload returns the cached landing page", async ({ page, context }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Bilang saja/ })).toBeVisible();

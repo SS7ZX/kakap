@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useCallback, useState, useRef, useEffect } from "react";
 import { v4 as uuidv4 } from "uuid";
 import {
   Mic,
@@ -23,6 +23,9 @@ import {
   enqueueOfflinePayment,
   flushOfflinePayments,
   getOfflinePaymentQueue,
+  getOfflineQueueFailures,
+  removeFailedOfflineQueueItem,
+  type OfflineQueueFailure,
 } from "@/lib/offline-queue";
 import { DigitalReceiptModal, ReceiptData } from "./DigitalReceiptModal";
 
@@ -90,9 +93,18 @@ export function VoiceCashier({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [offlineCount, setOfflineCount] = useState(0);
+  const [offlineFailures, setOfflineFailures] = useState<OfflineQueueFailure[]>([]);
   const [inputSource, setInputSource] = useState<"voice" | "typed">("typed");
   const [audioBars, setAudioBars] = useState<number[]>([3, 3, 3, 3, 3, 3, 3]);
   const [showDemoGuide, setShowDemoGuide] = useState(isDemo);
+
+  const refreshOfflineQueue = useCallback(() => {
+    setOfflineCount(
+      getOfflineQueueForShop(shopId).length +
+      getOfflinePaymentQueue(shopId).length
+    );
+    setOfflineFailures(getOfflineQueueFailures(shopId));
+  }, [shopId]);
 
   const [draft, setDraft] = useState<ParseResponse | null>(null);
   const [wasEdited, setWasEdited] = useState(false);
@@ -116,17 +128,11 @@ export function VoiceCashier({
   };
 
   useEffect(() => {
-    setOfflineCount(
-      getOfflineQueueForShop(shopId).length +
-      getOfflinePaymentQueue(shopId).length
-    );
+    refreshOfflineQueue();
     const syncNow = async () => {
       const synced = await flushOfflineQueue(shopId);
       const paymentsSynced = await flushOfflinePayments(shopId);
-      setOfflineCount(
-        getOfflineQueueForShop(shopId).length +
-        getOfflinePaymentQueue(shopId).length
-      );
+      refreshOfflineQueue();
       if (synced > 0 || paymentsSynced > 0) {
         setSuccessMsg(
           `${synced + paymentsSynced} item offline berhasil disinkronkan ke server.`
@@ -136,7 +142,7 @@ export function VoiceCashier({
     };
     window.addEventListener("online", syncNow);
     return () => window.removeEventListener("online", syncNow);
-  }, [onTransactionSaved, shopId]);
+  }, [onTransactionSaved, refreshOfflineQueue, shopId]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -547,30 +553,67 @@ export function VoiceCashier({
 
       {/* Indikator Antrean Offline jika ada */}
       {offlineCount > 0 && (
-        <div className="bg-amber-50 border border-amber-200 text-amber-950 px-4 py-3 rounded-xl flex items-center justify-between text-sm">
-          <span className="font-semibold">
-            {offlineCount} transaksi menunggu sinkronisasi jaringan
-          </span>
-          <button
-            type="button"
-            onClick={async () => {
-              const synced = await flushOfflineQueue(shopId);
-              const paymentsSynced = await flushOfflinePayments(shopId);
-              setOfflineCount(
-                getOfflineQueueForShop(shopId).length +
-                getOfflinePaymentQueue(shopId).length
-              );
-              if (synced > 0 || paymentsSynced > 0) {
-                setSuccessMsg(
-                  `${synced + paymentsSynced} item offline berhasil disinkronkan ke server.`
-                );
-                onTransactionSaved();
-              }
-            }}
-            className="text-xs font-bold bg-amber-600 text-white px-3 py-1.5 rounded-lg flex items-center gap-1"
-          >
-            <RefreshCw className="w-3.5 h-3.5" /> Sinkronkan
-          </button>
+        <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="font-semibold">
+              {offlineCount} item menunggu sinkronisasi
+            </span>
+            <button
+              type="button"
+              onClick={async () => {
+                const synced = await flushOfflineQueue(shopId);
+                const paymentsSynced = await flushOfflinePayments(shopId);
+                refreshOfflineQueue();
+                if (synced > 0 || paymentsSynced > 0) {
+                  setSuccessMsg(
+                    `${synced + paymentsSynced} item offline berhasil disinkronkan ke server.`
+                  );
+                  onTransactionSaved();
+                }
+              }}
+              className="min-h-[48px] rounded-lg bg-amber-700 px-3 py-2 text-xs font-bold text-white"
+            >
+              <RefreshCw className="mr-1 inline h-3.5 w-3.5" /> Sinkronkan
+            </button>
+          </div>
+          {offlineFailures.length > 0 && (
+            <ul className="space-y-3">
+              {offlineFailures.map((failure) => (
+                <li
+                  key={`${failure.type}-${failure.idempotencyKey}`}
+                  className="rounded-lg border border-amber-300 bg-white p-3"
+                >
+                  <p className="break-words font-bold">{failure.label}</p>
+                  <p className="mt-1 break-words text-amber-900">{failure.error}</p>
+                  <p className="mt-2 text-xs text-slate-700">
+                    Perbaiki penyebabnya lalu sinkronkan lagi. Jika sudah dicatat manual, hapus salinan antrean ini agar tidak tercatat dua kali.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const confirmed = window.confirm(
+                        "Hapus item offline dari perangkat ini? Pastikan transaksi sudah dicatat manual. Item yang dihapus tidak dapat dipulihkan."
+                      );
+                      if (!confirmed) return;
+                      try {
+                        removeFailedOfflineQueueItem(
+                          shopId,
+                          failure.type,
+                          failure.idempotencyKey
+                        );
+                        refreshOfflineQueue();
+                      } catch {
+                        setErrorMsg("Gagal menghapus item offline. Datanya masih tersimpan di perangkat.");
+                      }
+                    }}
+                    className="mt-3 min-h-[48px] rounded-lg border border-amber-700 px-3 py-2 font-bold text-amber-950"
+                  >
+                    Hapus antrean setelah dicatat ulang
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
