@@ -61,6 +61,16 @@ test("mandatory sale does not duplicate Es Teh or create a combined unknown item
   assert.equal(esTeh?.qty, 1);
 });
 
+test("Nasi Goreng fallback does not double a catalog match when it is listed later", () => {
+  const text = normalizeUtterance("jual 1 nasi goreng").normalizedText;
+  const parsed = parseWithRules(text, [
+    { _id: "other", name: "Kerupuk", aliases: [], price: 1000, cost: 500, stock: 20, unit: "pcs" },
+    ...catalog,
+  ], customers);
+  const nasiGoreng = parsed.items.find((item) => item.name.toLowerCase() === "nasi goreng");
+  assert.equal(nasiGoreng?.qty, 1);
+});
+
 test("known multi-item sale does not warn that an unmatched catalog item is missing", () => {
   const text = normalizeUtterance(
     "jual dua nasi goreng dan satu es teh"

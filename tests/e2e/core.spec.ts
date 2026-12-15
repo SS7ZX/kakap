@@ -943,6 +943,41 @@ test("full device storage keeps the cashier draft and explains that it was not s
   }
 });
 
+test("offline cash sale is queued and applied once after reconnecting", async ({ page, context }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const stockBefore = await page.evaluate(async () => {
+    const response = await fetch("/api/products");
+    const data = await response.json();
+    return data.products.find((product: { name: string }) => product.name === "Nasi Goreng").stock;
+  });
+  await page.getByPlaceholder("Atau ketik transaksi di sini...").fill("jual 1 nasi goreng");
+  await page.getByRole("button", { name: "Proses" }).click();
+  await expect(page.getByText("Konfirmasi Hasil Tafsir")).toBeVisible();
+
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Simpan Transaksi" }).click();
+  await expect(
+    page.getByText(/Transaksi disimpan di antrean offline/)
+  ).toBeVisible();
+  await expect(page.getByText("1 item menunggu sinkronisasi")).toBeVisible();
+
+  await context.setOffline(false);
+  await expect(
+    page.getByText("1 item offline berhasil disinkronkan ke server.")
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sinkronkan" })).toHaveCount(0);
+
+  const stockAfter = await page.evaluate(async () => {
+    const response = await fetch("/api/products");
+    const data = await response.json();
+    return data.products.find((product: { name: string }) => product.name === "Nasi Goreng").stock;
+  });
+  expect(stockBefore - stockAfter).toBe(1);
+});
+
 test("offline reload returns the cached landing page", async ({ page, context }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Bilang saja/ })).toBeVisible();
