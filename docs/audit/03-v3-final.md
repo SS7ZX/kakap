@@ -14,7 +14,7 @@
 | V3-10 | Tanggal Jakarta | P1 | TERBUKTI | Format dan kalender real diverifikasi |
 | V3-11 | Offline payment | P1 | TERBUKTI | Queue per toko ditambahkan untuk pembayaran |
 | V3-12 | Dialog dan navigasi | P1 | TERBUKTI | role dialog, escape, aria-current ditambahkan |
-| V3-13 | UI/landing | P1 | TERBUKTI | Screenshot V3 diperiksa pada 1024 px dan layout 360px tidak overflow |
+| V3-13 | UI/landing | P1 | TERBUKTI | Matriks 8 rute × 6 lebar (320, 360, 390, 768, 1280, 1920 px) tidak overflow horizontal |
 | V3-14 | Corpus | P1 | TERBUKTI | 100/100 tuning; blind 24/30 |
 
 ## Temuan keamanan audit awal (sudah ditangani)
@@ -27,10 +27,10 @@
 
 ## Verifikasi
 
-- 22 test unit/integrasi lulus.
+- 35 test unit/integrasi lulus pada verifikasi lanjutan.
 - 100 corpus utama lulus; 30 blind uji terpisah menghasilkan 24/30.
-- 6 test Playwright production mobile lulus.
-- Lighthouse: Performance 100, Accessibility 98, Best Practices 100.
+- 13 test Playwright production lulus; termasuk pagination katalog/kasbon, Mode Kasir, dan matriks tanpa overflow.
+- Lighthouse terakhir yang tercatat pada audit V3: Performance 100, Accessibility 98, Best Practices 100. Belum diukur ulang setelah perubahan lanjutan.
 - TypeScript, lint, build, dan npm audit lulus.
 
 ## BELUM DIUJI
@@ -47,15 +47,16 @@ Pemeriksaan lanjutan memperbaiki inisialisasi saldo pelanggan lama dari ledger, 
 
 ### Bukti follow-up
 
-- `npm test`: 33/33 lulus, termasuk MongoDB in-memory replica set, saldo legacy, agregasi ledger void, dan pagination kasbon.
+- `npm test`: 35/35 lulus, termasuk MongoDB in-memory replica set, saldo legacy, agregasi ledger void, serta pagination dan ringkasan 1.000 produk.
 - `npx tsc --noEmit`, `npm run lint`, dan `npm run build`: lulus.
 - `npm audit`: 0 vulnerability.
 - `npm run evaluate:parser`: 100/100 corpus utama; blind 24/30 (6 mismatch belum dituning).
-- E2E pada production build dan MongoDB in-memory: 11/11 lulus. Termasuk pagination kasbon, laporan kasbon void, detail laporan tertutup di tab lain setelah mode dikunci, uji paralel 20 request untuk sale/restock/payment, serta persaingan pembayaran atas saldo terbatas.
+- E2E pada production build dan MongoDB in-memory: 13/13 lulus. Termasuk pagination kasbon/katalog, pencarian alias, penyembunyian HPP Mode Kasir, uji 8 rute pada lebar 320–1920 px, laporan kasbon void, detail laporan tertutup di tab lain setelah mode dikunci, uji paralel 20 request untuk sale/restock/payment, serta persaingan pembayaran atas saldo terbatas.
 - Benchmark MongoDB in-memory (bukan Atlas): 500 pelanggan/20.000 mutasi ledger, fetch halaman 25 pelanggan beserta saldo dan 5 mutasi terbaru terukur 399 ms saat test terisolasi (685–746 ms dalam test suite paralel).
+- Fixture 1.000 produk menguji pagination 25/barang, filter stok, pencarian alias, total/low-stock/nilai modal, serta agregasi produk laporan; helper katalog sekitar 10–25 ms pada MongoDB in-memory. Metrik laporan 20.000 transaksi teragregasi sekitar 254–519 ms dalam uji in-memory yang bervariasi bebannya.
 - `git diff --check`: lulus.
-- Aksesibilitas E2E tetap terbatas ke landing dan hanya memeriksa dampak axe serius/kritis.
+- Aksesibilitas E2E tetap terbatas ke landing dan hanya memeriksa dampak axe serius/kritis. Matriks overflow membuktikan lebar rute, bukan keyboard, zoom 200%, reduced motion, atau layout visual menyeluruh.
 
 ### Residual terbuka
 
-Rate limiting masih per-proses; belum ada lockout persisten lintas instance. Arus balik void memakai pembayaran tercatat dan tidak memverifikasi pengembalian uang secara fisik; data restock legacy tanpa `paidAmount` perlu rekonsiliasi. Pembayaran cicilan belum dialokasikan ke transaksi kasbon tertentu, sehingga void sale-credit setelah cicilan ditolak. Belum ada uji database produksi/migrasi, tenant HTTP terisolasi, gangguan storage/jaringan penuh, benchmark 1.000 produk/20.000 transaksi atau Atlas, Lighthouse terkini, mic fisik, atau studi lima pemilik warung.
+Rate limiting masih per-proses; belum ada lockout persisten lintas instance. Arus balik void memakai pembayaran tercatat dan tidak memverifikasi pengembalian uang secara fisik; data restock legacy tanpa `paidAmount` perlu rekonsiliasi. Pembayaran cicilan belum dialokasikan ke transaksi kasbon tertentu, sehingga void sale-credit setelah cicilan ditolak. Belum ada uji database produksi/migrasi, tenant HTTP terisolasi, gangguan storage/jaringan penuh, benchmark HTTP/Atlas skala besar, Lighthouse terkini, mic fisik, atau studi lima pemilik warung.
