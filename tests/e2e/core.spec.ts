@@ -88,3 +88,176 @@ test("offline reload returns the cached landing page", async ({ page, context })
   await expect(page.getByRole("heading", { name: /Bilang saja/ })).toBeVisible();
   await context.setOffline(false);
 });
+
+test("parallel sale, restock, and debt-payment retries have one effect", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const ownerMode = await page.evaluate(async () => {
+    const response = await fetch("/api/shop/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "verify", pin: "1234" }),
+    });
+    return response.json();
+  });
+  expect(ownerMode.valid).toBe(true);
+
+  const saleResult = await page.evaluate(async () => {
+    const readProducts = async () => {
+      const response = await fetch("/api/products");
+      const data = await response.json();
+      return data.products.find((product: { name: string }) => product.name === "Nasi Goreng").stock;
+    };
+    const stockBefore = await readProducts();
+    const payload = {
+      type: "sale",
+      items: [{ name: "Nasi Goreng", qty: 0.01, unitPrice: 15000 }],
+      idempotencyKey: "parallel-sale-qa-2026",
+      source: "typed",
+      parserSource: "rule_fallback",
+    };
+    const responses = await Promise.all(
+      Array.from({ length: 20 }, async () => {
+        const response = await fetch("/api/transactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        return { status: response.status, body: await response.json() };
+      })
+    );
+    return { stockBefore, stockAfter: await readProducts(), responses };
+  });
+  expect(saleResult.responses.every((response) => response.status === 200)).toBe(true);
+  expect(new Set(saleResult.responses.map((response) => response.body.transaction._id)).size).toBe(1);
+  expect(Math.abs(saleResult.stockBefore - saleResult.stockAfter - 0.01)).toBeLessThan(0.000001);
+
+  const restockResult = await page.evaluate(async () => {
+    const readStock = async () => {
+      const response = await fetch("/api/products");
+      const data = await response.json();
+      return data.products.find((product: { name: string }) => product.name === "Telur Ayam").stock;
+    };
+    const stockBefore = await readStock();
+    const payload = {
+      type: "restock",
+      items: [{ name: "Telur Ayam", qty: 0.01, unitPrice: 25000 }],
+      idempotencyKey: "parallel-restock-qa-2026",
+      source: "typed",
+      parserSource: "rule_fallback",
+    };
+    const responses = await Promise.all(
+      Array.from({ length: 20 }, async () => {
+        const response = await fetch("/api/transactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        return { status: response.status, body: await response.json() };
+      })
+    );
+    return { stockBefore, stockAfter: await readStock(), responses };
+  });
+  expect(restockResult.responses.every((response) => response.status === 200)).toBe(true);
+  expect(new Set(restockResult.responses.map((response) => response.body.transaction._id)).size).toBe(1);
+  expect(Math.abs(restockResult.stockAfter - restockResult.stockBefore - 0.01)).toBeLessThan(0.000001);
+
+  const debtResult = await page.evaluate(async () => {
+    const customerName = "QA Parallel Debt Customer";
+    const credit = await fetch("/api/transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "sale_credit",
+        items: [{ name: "Nasi Goreng", qty: 0.1, unitPrice: 15000 }],
+        customerName,
+        paidAmount: 0,
+        idempotencyKey: "parallel-debt-setup-2026",
+        source: "typed",
+        parserSource: "rule_fallback",
+      }),
+    });
+    if (!credit.ok) {
+      return {
+        setupStatus: credit.status,
+        paymentStatuses: [],
+        paymentBodies: [],
+        balance: null,
+        paymentEntries: 0,
+      };
+    }
+    const paymentPayload = {
+      customerName,
+      amount: 1000,
+      idempotencyKey: "parallel-payment-qa-2026",
+    };
+    const payments = await Promise.all(
+      Array.from({ length: 20 }, async () => {
+        const response = await fetch("/api/debts/payments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(paymentPayload),
+        });
+        return { status: response.status, body: await response.json() };
+      })
+    );
+    const customerResponse = await fetch("/api/customers");
+    const customerData = await customerResponse.json();
+    const customer = customerData.customers.find(
+      (item: { name: string }) => item.name === customerName
+    );
+    return {
+      setupStatus: credit.status,
+      paymentStatuses: payments.map((payment) => payment.status),
+      paymentBodies: payments.map((payment) => payment.body),
+      balance: customer?.balance,
+      paymentEntries: customer?.recentEntries.filter(
+        (entry: { type: string; amount: number }) => entry.type === "payment" && entry.amount === 1000
+      ).length,
+    };
+  });
+  expect(debtResult.setupStatus).toBe(200);
+  expect(debtResult.paymentStatuses.every((status) => status === 200)).toBe(true);
+  expect(debtResult.balance).toBe(500);
+  expect(debtResult.paymentEntries).toBe(1);
+
+  const overpaymentResult = await page.evaluate(async () => {
+    const customerName = "QA Concurrent Overpayment Customer";
+    const credit = await fetch("/api/transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "sale_credit",
+        items: [{ name: "Nasi Goreng", qty: 0.1, unitPrice: 15000 }],
+        customerName,
+        paidAmount: 0,
+        idempotencyKey: "parallel-overpay-setup-2026",
+        source: "typed",
+        parserSource: "rule_fallback",
+      }),
+    });
+    if (!credit.ok) return { setupStatus: credit.status, statuses: [], balance: null };
+    const responses = await Promise.all(
+      ["parallel-overpay-a-2026", "parallel-overpay-b-2026"].map(async (idempotencyKey) => {
+        const response = await fetch("/api/debts/payments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ customerName, amount: 1000, idempotencyKey }),
+        });
+        return response.status;
+      })
+    );
+    const customersResponse = await fetch("/api/customers");
+    const data = await customersResponse.json();
+    const customer = data.customers.find(
+      (item: { name: string }) => item.name === customerName
+    );
+    return { setupStatus: credit.status, statuses: responses, balance: customer?.balance };
+  });
+  expect(overpaymentResult.setupStatus).toBe(200);
+  expect(overpaymentResult.statuses.filter((status) => status === 200)).toHaveLength(1);
+  expect(overpaymentResult.statuses.filter((status) => status === 400)).toHaveLength(1);
+  expect(overpaymentResult.balance).toBe(500);
+});

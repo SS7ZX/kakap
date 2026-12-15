@@ -40,3 +40,20 @@
 - Mic fisik Android di ruang bising.
 - Lima pemilik warung yang benar-benar memakai aplikasi.
 - Migrasi index pada database lama nyata.
+
+## Deep audit follow-up
+
+Pemeriksaan lanjutan memperbaiki inisialisasi saldo pelanggan lama dari ledger, pembayaran saldo bersyarat-atomik, replay idempotensi untuk transaksi/pembayaran/tutup hari, serta peringatan parser palsu pada penjualan multi-barang. Tutup-hari membaca transaksi dan ledger dalam satu transaksi snapshot.
+
+### Bukti follow-up
+
+- `npm test`: 27/27 lulus, termasuk MongoDB in-memory replica set dan saldo legacy.
+- `npx tsc --noEmit`, `npm run lint`, dan `npm run build`: lulus.
+- `npm audit`: 0 vulnerability.
+- `npm run evaluate:parser`: 100/100 corpus utama; blind 24/30 (6 mismatch belum dituning).
+- E2E pada production build dan MongoDB in-memory: 7/7 lulus. Uji paralel 20 request memverifikasi satu efek untuk sale, restock, dan payment; dua pembayaran berlainan yang bersaing juga hanya satu yang dapat memakai saldo terbatas.
+- Aksesibilitas E2E tetap terbatas ke landing dan hanya memeriksa dampak axe serius/kritis.
+
+### Residual terbuka
+
+Rate limiting masih per-proses; belum ada lockout persisten lintas instance. Arus kas refund saat void belum direpresentasikan sebagai mutasi terpisah, dan pembayaran cicilan belum dialokasikan ke transaksi kasbon tertentu. Belum ada uji database produksi/migrasi, tenant HTTP terisolasi, gangguan storage/jaringan penuh, benchmark data skala besar, Lighthouse terkini, mic fisik, atau studi lima pemilik warung.

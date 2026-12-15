@@ -53,8 +53,27 @@ test("mandatory sale does not duplicate Es Teh or create a combined unknown item
   const parsed = parseWithRules(text, catalog, customers);
   assert.equal(parsed.intent, "sale");
   assert.equal(parsed.items.length, 2);
+  assert.equal(
+    parsed.notes.some((note) => note.includes("belum ada di katalog")),
+    false
+  );
   const esTeh = parsed.items.find((item) => item.name.toLowerCase() === "es teh");
   assert.equal(esTeh?.qty, 1);
+});
+
+test("known multi-item sale does not warn that an unmatched catalog item is missing", () => {
+  const text = normalizeUtterance(
+    "jual dua nasi goreng dan satu es teh"
+  ).normalizedText;
+  const parsed = parseWithRules(text, [
+    { _id: "other", name: "Kerupuk", aliases: [], price: 1000, cost: 500, stock: 20, unit: "pcs" },
+    ...catalog,
+  ], customers);
+  assert.equal(parsed.items.length, 2);
+  assert.equal(
+    parsed.notes.some((note) => note.includes("belum ada di katalog")),
+    false
+  );
 });
 
 test("rules parse restock and debt payment", () => {

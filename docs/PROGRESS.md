@@ -44,3 +44,36 @@ Screenshot V3 disimpan pada docs/audit.
 
 ## Bagian G — Putaran independen
 Diproses melalui review keamanan, data, dan UX. P0/P1 utama ditangani; pengujian manusia tetap terbuka.
+
+## Deep audit follow-up
+
+Perubahan dan bukti terbaru pada branch ini:
+
+- Saldo kasbon untuk customer lama yang belum mempunyai `debtBalance` diinisialisasi dari ledger dalam transaksi MongoDB. Pembayaran mengurangi saldo dengan filter atomik `debtBalance >= nominal`; koreksi kasbon tidak mengurangi saldo di bawah nol.
+- Replay kunci idempotensi transaksi, pembayaran, dan tutup-hari mengembalikan hasil tersimpan; penggunaan ulang kunci pembayaran dengan isi berbeda ditolak.
+- Tutup-hari membaca transaksi dan ledger dalam satu snapshot transaksi. Penerimaan awal DP tetap dihitung walaupun transaksi kemudian voided; utang baru dari transaksi voided dan entri koreksi void tidak dihitung sebagai pembayaran kas.
+- Hasil parser kasir tidak mengirimkan HPP/stok ke pengguna non-owner. Peringatan barang katalog yang keliru pada penjualan multi-barang diperbaiki.
+- Playwright menambahkan uji 20 request HTTP paralel untuk sale, restock, dan pembayaran dengan idempotency key yang sama, serta dua pembayaran berbeda yang bersaing atas saldo terbatas.
+
+### Verifikasi terbaru
+
+| Perintah / pemeriksaan | Hasil |
+|---|---|
+| `npm test` | TERBUKTI — 27/27 unit dan integrasi lulus |
+| `npx tsc --noEmit` | TERBUKTI — lulus |
+| `npm run lint` | TERBUKTI — lulus |
+| `npm run build` | TERBUKTI — build produksi lulus |
+| `npm audit` | TERBUKTI — 0 vulnerability |
+| `npm run evaluate:parser` | TERBUKTI — corpus utama 100/100; blind 24/30 |
+| `npm run e2e:production` + `npm run e2e` | TERBUKTI — 7/7 browser test lulus terhadap build produksi dan MongoDB in-memory; uji paralel memverifikasi satu efek sale/restock/payment dan satu pembayaran menang pada saldo bersaing |
+| `git diff --check` | TERBUKTI — tidak ada whitespace error |
+
+### Belum terbukti / batas yang tersisa
+
+- Blind set tidak diubah untuk mengejar skornya; 6/30 hasil masih salah dan perlu keputusan produk/validasi manusia.
+- Rate limiter masih in-memory per proses, bukan penyimpanan bersama lintas instance; brute-force lockout persisten belum tersedia.
+- Belum diuji terhadap MongoDB non-lokal, migrasi/index pada data lama nyata, dua tenant HTTP terpisah, atau gangguan jaringan/storage penuh.
+- Void belum mencatat/refund arus kas yang benar-benar dikembalikan secara terpisah. Untuk penjualan kasbon dengan cicilan sebelumnya, alokasi pembayaran ke transaksi tertentu belum tersedia; koreksi kas tetap perlu rekonsiliasi manual.
+- E2E aksesibilitas hanya memeriksa landing untuk pelanggaran axe serius/kritis; seluruh halaman, keyboard/zoom 200%, reduced motion, dan seluruh rentang viewport belum diuji ulang.
+- Benchmark 1.000 produk/500 pelanggan/20.000 transaksi, Lighthouse terbaru setelah perubahan, perangkat mic di ruang bising, serta uji lima pemilik warung belum dijalankan.
+- Gemini hidup tidak diuji; verifikasi parser memakai fallback lokal agar tidak memakai layanan berbayar atau mengirim data uji keluar.

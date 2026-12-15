@@ -205,7 +205,6 @@ export function parseWithRules(
           qty: 1,
           unit_price: null,
         });
-        notes.push(`Produk "${unknownItem.slice(0, 80)}" belum ada di katalog.`);
       }
     }
   }
