@@ -13,16 +13,35 @@ test("landing, demo login, cash sale, and receipt", async ({ page }) => {
   });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Bilang saja.*Langsung.*tercatat/i })).toBeVisible();
+  const heroCtaHeight = await page
+    .getByRole("button", { name: "Coba demo gratis" })
+    .evaluate((element) => element.getBoundingClientRect().height);
+  expect(heroCtaHeight).toBeGreaterThanOrEqual(56);
 
   await page.getByRole("button", { name: "Coba Demo" }).first().click();
   await expect(page).toHaveURL(/\/kasir$/);
   await expect(page.getByText("Warung Bu Sari (Demo)").first()).toBeVisible({ timeout: 15000 });
+  const micButton = page.getByRole("button", { name: "Mulai bicara" });
+  if (await micButton.count()) {
+    const micHeight = await micButton.evaluate(
+      (element) => element.getBoundingClientRect().height
+    );
+    expect(micHeight).toBeGreaterThanOrEqual(80);
+  }
 
   const typedInput = page.getByPlaceholder("Atau ketik transaksi di sini...");
   await typedInput.fill("jual dua nasi goreng dan satu es teh");
+  const processButtonHeight = await page
+    .getByRole("button", { name: "Proses" })
+    .evaluate((element) => element.getBoundingClientRect().height);
+  expect(processButtonHeight).toBeGreaterThanOrEqual(56);
   await page.getByRole("button", { name: "Proses" }).click();
   await expect(page.getByText("Konfirmasi Hasil Tafsir")).toBeVisible();
   await expect(page.getByText("Rp 35.000").last()).toBeVisible();
+  const saveButtonHeight = await page
+    .getByRole("button", { name: "Simpan Transaksi" })
+    .evaluate((element) => element.getBoundingClientRect().height);
+  expect(saveButtonHeight).toBeGreaterThanOrEqual(56);
   await page.getByRole("button", { name: "Simpan" }).click();
   await expect(page.getByText("Transaksi tersimpan")).toBeVisible();
 });

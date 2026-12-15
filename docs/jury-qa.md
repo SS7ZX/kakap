@@ -1,45 +1,101 @@
 # Pertanyaan Juri dan Jawaban Kara
 
-## Apakah pengguna harus mengetik nama barang dan jumlah secara tepat?
+## 1. Masalah apa yang diselesaikan Kara?
 
-Tidak sepenuhnya. Parser mengenali nama barang, alias katalog, angka kata, angka digit, dan istilah pasar. Hasil tetap ditampilkan pada kartu konfirmasi agar pengguna dapat mengedit sebelum disimpan.
+Kara membantu warung mencatat penjualan, kasbon, kulakan, dan stok saat penjaga sedang melayani. Suara mempercepat input, tetapi input ketik tetap tersedia.
 
-## Jika internet mati, apakah aplikasi tetap dapat digunakan?
+## 2. Mengapa memakai suara?
 
-Untuk penggunaan terbatas, ya. Transaksi yang sudah dikonfirmasi dapat dimasukkan ke antrean `localStorage` dan dikirim kembali saat online. Parsing server, login, dan laporan tetap membutuhkan koneksi atau kemampuan parser lokal yang tersedia. Reload offline hanya dijamin pada shell yang telah tersedia di cache.
+Pengguna dapat menyebut barang dan jumlah tanpa mengisi beberapa kolom. Suara bukan satu-satunya cara: pengguna selalu dapat mengetik atau mengoreksi draf.
 
-## Bagaimana keamanan data toko?
+## 3. Apa yang terjadi jika ucapan salah ditafsirkan?
 
-Setiap sesi JWT membawa `shopId`. Kueri dan mutasi API dibatasi ke toko tersebut. Mode pemilik memerlukan cookie otorisasi server dan PIN. Nomor pelanggan tidak dikirim ke Gemini.
+Hasil ditampilkan sebagai draf/konfirmasi dan tidak disimpan otomatis. Pengguna dapat mengoreksi sebelum menyimpan. Kami tidak mengklaim parser selalu benar.
 
-## Apakah Gemini mendapat seluruh transaksi atau data pelanggan?
+## 4. Apakah mikrofon wajib?
 
-Tidak. Gemini menerima teks ucapan ternormalisasi, nama produk, dan nama pelanggan yang dibutuhkan untuk tafsiran. Nomor telepon, HPP, stok, transaksi, dan data sensitif lintas toko tidak dikirim.
+Tidak. Input ketik selalu tersedia. Ketersediaan dan akurasi Web Speech API bergantung pada browser, izin mikrofon, perangkat, lingkungan, dan koneksi.
 
-## Bagaimana mencegah pencatatan ganda?
+## 5. Mengapa menggunakan Gemini dan apa fallback-nya?
 
-Transaksi dan pembayaran menggunakan kunci idempotensi. Penyimpanan transaksi juga dibuat dengan index unik gabungan `shopId` dan `idempotensi`.
+Gemini membantu memahami variasi bahasa. Jika tidak tersedia, parser aturan lokal mencoba mengolah input; hasil tetap perlu diperiksa sebelum disimpan.
 
-## Apakah semua hitungan sudah dibuktikan?
+## 6. Data apa yang dikirim ke Gemini?
 
-Sebagian sudah dibuktikan dengan test unit, replica set in-memory, Playwright, dan Lighthouse. Uji dua toko melalui HTTP, migrasi database lama nyata, mic perangkat fisik, dan warung nyata masih perlu dilakukan manual.
+Parser mengirim teks ucapan dan konteks nama produk/pelanggan yang dibutuhkan. Nomor telepon, HPP, stok, dan saldo pelanggan tidak dikirim. Jangan masukkan data pribadi yang tidak diperlukan ke ucapan.
 
-## Bagaimana untung dihitung?
+## 7. Apakah penggunaan AI sesuai aturan lomba?
 
-Untung kasar perkiraan dihitung dari selisih harga jual dan harga modal pada item transaksi. HPP dari transaksi lama disimpan pada item sehingga perubahan katalog tidak mengubah transaksi lama.
+Belum dapat diklaim sebelum panitia mengonfirmasi aturan resmi edisi lomba ini. Tim harus memeriksa aturan dan mengungkapkan penggunaan AI/API secara jujur.
 
-## Apakah rupiah menggunakan integer?
+## 8. Seberapa akurat parser suara?
 
-Input menggunakan angka JavaScript dan disimpan sebagai Number di MongoDB. Proyek belum memiliki migrasi desimal khusus. Nilai Rupiah yang masuk dibatasi dan transaksi wajib diperiksa manual.
+Corpus intent pengembangan mendapat 100/100; set entitas pengembangan 24/24. Blind intent set terpisah mendapat 24/30. Set pengembangan kecil bukan bukti akurasi di warung atau produksi.
 
-## Bisakah mode kasir mengubah pengaturan dengan API langsung?
+## 9. Bagaimana total transaksi dihitung?
 
-API sensitif seperti katalog, laporan, shop, PIN, dan reset demo memeriksa cookie mode pemilik selain cookie sesi. Reset demo hanya mengganti tenant terisolasi milik sesi tersebut; E2E dua browser memverifikasi perubahan stok dan reset tidak menyeberang tenant.
+Server menghitung ulang harga × jumlah dari data yang divalidasi dan menyimpan Rupiah sebagai integer. Batas nominal per nilai API adalah Rp100.000.000; nilai lebih besar belum didukung.
 
-## Apa yang masih perlu diselesaikan?
+## 10. Bagaimana mencegah stok negatif saat ada penjualan bersamaan?
 
-- Uji transaksi MongoDB paralel dan rollback.
-- Uji dua toko.
-- Uji browser pada ukuran HP.
-- Uji demo tanpa internet.
-- Uji dua toko secara HTTP.
+Pengurangan stok memakai pembaruan bersyarat di database (`stock >= qty`) dan perubahan transaksi finansial memakai transaksi MongoDB. Pengujian memakai replica set in-memory, bukan Atlas produksi.
+
+## 11. Bagaimana saldo kasbon dijaga konsisten?
+
+Saldo direkonsiliasi dari ledger untuk data lama, lalu perubahan pembayaran bersyarat agar saldo tidak turun di bawah nol. Property test memeriksa 500 urutan mutasi integer; itu bukan bukti atas migrasi data produksi.
+
+## 12. Bisakah transaksi dibatalkan?
+
+Ya. Pembatalan menambahkan mutasi pembalik dan mempertahankan transaksi asal untuk audit. Aplikasi tidak dapat membuktikan uang tunai benar-benar dikembalikan. Pembatalan kasbon setelah cicilan yang belum dapat dialokasikan ditolak.
+
+## 13. Bagaimana tanggal dan pergantian hari ditangani?
+
+Hari laporan memakai batas tanggal Asia/Jakarta; format dan tanggal kalender invalid diuji. Perangkat nyata dan data produksi belum diuji.
+
+## 14. Apa yang bisa dilakukan saat internet mati?
+
+Transaksi penjualan yang sudah menjadi draf konfirmasi dapat masuk antrean per toko dan dicoba lagi saat tersambung; idempotensi mencegah efek ganda pada kasus yang diuji. Login, laporan, dan pemrosesan parser server tetap memerlukan layanan. Offline penuh belum dijanjikan.
+
+## 15. Apakah pengunjung demo bisa mengubah data pengunjung lain?
+
+Setiap login demo membuat salinan tenant terisolasi, dan E2E dua browser memeriksa perubahan serta reset tidak menyeberang tenant. Ini tidak menggantikan pemantauan kapasitas atau pengujian produksi.
+
+## 16. Apakah seluruh API sudah diuji untuk IDOR?
+
+Belum ada pembuktian formal semua kemungkinan route. Uji HTTP dua tenant mencakup katalog, pelanggan/ledger/pembayaran, transaksi/void, laporan, profil, PIN, parser, dan tutup hari; route publik memiliki kebijakan terpisah.
+
+## 17. Bagaimana autentikasi dan Mode Pemilik dilindungi?
+
+Sesi memakai JWT bertanda tangan di cookie `httpOnly`, `SameSite=Lax`, dan `Secure` pada produksi. Mode Pemilik memerlukan PIN dan cookie bertanda tangan yang terikat ke `shopId`. Rate limit persisten diuji pada MongoDB in-memory; belum ada penetration test independen.
+
+## 18. Apakah data pelanggan dikirim ke AI atau dibagikan antar toko?
+
+Nomor telepon tidak dikirim ke Gemini. Kueri dan mutasi API inti dibatasi pada `shopId` sesi. Akses fisik database dan kebijakan retensi deployment tetap menjadi tanggung jawab operator.
+
+## 19. Bagaimana menangani injeksi atau teks berbahaya?
+
+API memakai batas body, sanitasi, dan validasi skema. UI merender teks melalui React; ekspor CSV juga menetralkan formula spreadsheet pada string. Ini bukan jaminan bebas dari semua jenis serangan.
+
+## 20. Apakah angka untung mengubah transaksi lama?
+
+Tidak. Item transaksi menyimpan HPP saat transaksi dibuat sehingga perubahan modal katalog berikutnya tidak menulis ulang laba historis.
+
+## 21. Apa isi file CSV dan apakah itu backup penuh?
+
+CSV berisi semua transaksi pada tanggal Asia/Jakarta yang dipilih, termasuk status/alasan void. CSV ini bukan backup penuh: katalog, profil, pelanggan, dan seluruh ledger tidak diekspor sebagai paket pemulihan database.
+
+## 22. Apakah performa sudah diuji pada skala produksi?
+
+Pagination dan agregasi diuji dengan fixture in-memory 1.000 produk, 500 pelanggan, dan 20.000 transaksi/mutasi. Itu bukan benchmark HTTP/Atlas dan tidak menjamin kapasitas produksi.
+
+## 23. Apakah Kara memenuhi aksesibilitas dan performa lomba?
+
+Axe dan viewport otomatis lulus pada cakupan yang dicatat; Lighthouse landing production mendapat Performance 99, Accessibility 100, Best Practices 100. Lighthouse tersebut hanya landing, dan zoom browser 200% nyata serta semua perangkat belum diuji.
+
+## 24. Apakah aplikasi sudah dicoba lima pemilik warung?
+
+Belum. Dokumen checklist menyediakan tugas dan kolom kosong untuk waktu, kesalahan, dan komentar. Hasil harus dikumpulkan dari peserta sungguhan, bukan direka oleh tim.
+
+## 25. Apa yang masih perlu dibuktikan sebelum rilis?
+
+MongoDB Atlas/replica set produksi dan migrasi indeks pada data lama, perangkat Android/mic fisik, lima uji pemilik warung, aturan AI lomba, Lighthouse rute selain landing, zoom 200%, dan kesiapan backup database masih terbuka.

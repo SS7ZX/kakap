@@ -12,15 +12,33 @@
 
 | Token | Nilai | Penggunaan |
 |---|---|---|
-| Navy | `#0F2942` | Header, judul, latar utama |
-| Navy terang | `#163554` | Kartu informasi gelap |
-| Teal | `#0F766E` | Teks dan tombol utama |
-| Teal muda | `#F0FDFA` | Latar aktif |
-| Amber | `#F59E0B` | Peringatan dan status penting |
-| Slate 50 | `#F8FAFC` | Latar aplikasi |
-| Slate 600 | `#475569` | Teks sekunder |
-| Emerald | `#047857` | Sukses |
-| Rose | `#BE123C` | Error |
+| Navy | `#0F2942` | Judul dan teks utama |
+| Teal aksi | `#0F766E` | Tombol dan aksi utama |
+| Latar | `#F8FAFC` | Latar aplikasi |
+| Permukaan | `#FFFFFF` | Form dan konten |
+| Teks sekunder | `#475569` | Keterangan dan metadata |
+| Amber isian | `#F59E0B` | Isian/peringatan |
+| Amber teks | `#92400E` | Teks peringatan |
+| Bahaya | `#B91C1C` | Error dan tindakan destruktif |
+| Sukses | `#15803D` | Status berhasil |
+
+### Kontras warna
+
+Rasio berikut dihitung dengan rumus WCAG relative luminance. Teks normal memerlukan minimum 4.5:1; teks besar minimum 3:1.
+
+| Pasangan teks / latar | Rasio | Status |
+|---|---:|---|
+| Putih / Navy `#0F2942` | 14.83:1 | Lulus |
+| Putih / Teal aksi `#0F766E` | 5.47:1 | Lulus |
+| Teks sekunder `#475569` / putih | 7.58:1 | Lulus |
+| Navy `#0F2942` / latar `#F8FAFC` | 14.17:1 | Lulus |
+| Amber teks `#92400E` / amber isian `#F59E0B` | 3.30:1 | Gagal untuk teks normal; jangan dipasangkan |
+| Navy `#0F2942` / amber isian `#F59E0B` | 6.90:1 | Lulus |
+| Amber teks `#92400E` / putih | 7.09:1 | Lulus |
+| Bahaya `#B91C1C` / putih | 6.47:1 | Lulus |
+| Sukses `#15803D` / putih | 5.02:1 | Lulus |
+
+Pilih pasangan foreground/background yang lulus; nama token saja tidak menjamin kontras. Verifikasi tetap diperlukan pada setiap state komponen yang benar-benar dirender.
 
 ## Tipografi
 
@@ -46,9 +64,11 @@ Skala: 4, 8, 12, 16, 24, 32, 48 px.
 
 ## Target Sentuh
 
-- Minimum 44 px.
-- Tombol utama kasir disarankan minimum 56 px.
-- Navigasi bawah minimum 54 px.
+- Target sentuh minimum 48 px.
+- Tombol utama kasir minimum 56 px.
+- Tombol mikrofon minimum 80 px.
+- Navigasi bawah minimum 48 px.
+- Spacing memakai kelipatan 4 px.
 
 ## Komponen
 

@@ -157,6 +157,13 @@ Perubahan dan bukti terbaru pada branch ini:
 - Ekspor kini memakai endpoint pemilik terpisah yang memvalidasi tanggal Asia/Jakarta, membatasi kueri ke toko sesi, dan menulis seluruh transaksi tanggal tersebut melalui cursor streaming. CSV menyertakan status dan alasan void, memakai cache `no-store`, serta escape formula dari teks tidak tepercaya. UI menunjukkan state menyiapkan/berhasil/gagal dan hanya menampilkan tombol pada Mode Pemilik.
 - Uji E2E membuat 11 transaksi ketika endpoint laporan biasa tetap mengembalikan 10 transaksi terbaru; ekspor mencakup kesebelasnya, menetralkan formula nama produk, menolak tanggal invalid, mengembalikan 403 saat Mode Pemilik terkunci, mengisolasi tenant, dan berhasil memicu unduhan browser.
 - Verifikasi setelah perubahan: `npm test -- --test-concurrency=1` 56/56; `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm run e2e` 37/37 pada build production dan MongoDB replica set in-memory; `npm audit` 0 vulnerability. Corpus parser intent 100/100, entitas 24/24; blind 24/30 dan tetap tidak diubah.
+
+### Dokumen kesiapan lomba
+
+- `docs/jury-qa.md` memuat 25 pertanyaan dengan jawaban yang membatasi klaim sesuai bukti, termasuk bahwa CSV harian bukan backup penuh dan aturan bantuan AI panitia belum diverifikasi.
+- `docs/manual-checklist.md` memuat validasi CSV formula-safety serta tabel kosong untuk lima pemilik warung dengan tugas, waktu, kesalahan/bantuan, dan komentar; tidak ada hasil manusia yang direka.
+- `docs/design-system.md` kini memakai token warna, target sentuh, dan spacing yang diminta. Rasio kontras dihitung; pasangan amber text `#92400E` pada amber fill `#F59E0B` hanya 3.30:1 dan dinyatakan tidak boleh dipakai untuk teks normal. Audit kontras semua state komponen pada perangkat nyata masih terbuka.
+- CTA landing, tombol Proses, dan aksi Simpan kasir kini minimum 56 px; E2E mengukur tinggi CTA, tombol Proses, Simpan, serta mikrofon (minimal 80 px bila Web Speech tersedia) dan lulus pada Chromium mobile.
 - Blind set tetap 24/30 intent. Aturannya tidak dituning menggunakan blind set; set blind saat ini hanya memiliki label intent, sehingga metrik produk/qty/nominal/pelanggan belum tersedia untuk data blind. Enam mismatch tetap dicatat sebagai risiko.
 - Verifikasi terbaru setelah perubahan parser: `npm test -- --test-concurrency=1` 52/52; `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm run evaluate:parser`; `npm run e2e` 35/35 pada build production dan MongoDB replica set in-memory.
 

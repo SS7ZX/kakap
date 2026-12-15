@@ -114,8 +114,8 @@ export default function LandingPage() {
               Kara membuat struk singkat, lalu pemilik mengecek sebelum disimpan.
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
-              <button type="button" onClick={handleTryDemo} disabled={loadingDemo} className="min-h-[54px] px-6 rounded-xl bg-[#0F766E] hover:bg-[#115E59] font-bold flex items-center justify-center gap-2"><Mic className="w-5 h-5" />{loadingDemo ? "Membuka demo" : "Coba demo gratis"}</button>
-              <Link href="/login" className="min-h-[54px] px-6 rounded-xl border border-slate-400 text-white font-bold flex items-center justify-center gap-2">Daftarkan warung <ArrowRight className="w-4 h-4" /></Link>
+              <button type="button" onClick={handleTryDemo} disabled={loadingDemo} className="min-h-[56px] px-6 rounded-xl bg-[#0F766E] hover:bg-[#115E59] font-bold flex items-center justify-center gap-2"><Mic className="w-5 h-5" />{loadingDemo ? "Membuka demo" : "Coba demo gratis"}</button>
+              <Link href="/login" className="min-h-[56px] px-6 rounded-xl border border-slate-400 text-white font-bold flex items-center justify-center gap-2">Daftarkan warung <ArrowRight className="w-4 h-4" /></Link>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {["Bahasa warung sehari-hari", "Antrean saat internet putus", "Etalase WhatsApp tanpa komisi"].map((item) => (

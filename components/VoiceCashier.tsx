@@ -922,7 +922,7 @@ export function VoiceCashier({
           <button
             type="submit"
             disabled={isParsing || !transcript.trim()}
-            className="min-h-[48px] px-5 rounded-xl bg-[#0F2942] text-white font-semibold flex items-center gap-2 disabled:opacity-50 hover:bg-slate-800 transition"
+            className="min-h-[56px] px-5 rounded-xl bg-[#0F2942] text-white font-semibold flex items-center gap-2 disabled:opacity-50 hover:bg-slate-800 transition"
           >
             <Send className="w-4 h-4" />
             <span>{isParsing ? "Memproses..." : "Proses"}</span>
@@ -1108,7 +1108,7 @@ export function VoiceCashier({
                   type="button"
                   disabled={isSaving}
                   onClick={handleConfirmSave}
-                  className="flex-1 min-h-[48px] rounded-xl bg-[#0F766E] text-white font-bold hover:bg-[#0F766E]"
+                  className="flex-1 min-h-[56px] rounded-xl bg-[#0F766E] text-white font-bold hover:bg-[#0F766E]"
                 >
                   {isSaving ? "Menyimpan..." : "Simpan Pembayaran"}
                 </button>
@@ -1370,7 +1370,7 @@ export function VoiceCashier({
                   type="button"
                   disabled={isSaving || draft.items.length === 0}
                   onClick={handleConfirmSave}
-                  className="flex-1 min-h-[48px] rounded-xl bg-[#0F766E] text-white font-bold hover:bg-[#0F766E] disabled:opacity-50"
+                  className="flex-1 min-h-[56px] rounded-xl bg-[#0F766E] text-white font-bold hover:bg-[#0F766E] disabled:opacity-50"
                 >
                   {isSaving ? "Menyimpan..." : "Simpan Transaksi"}
                 </button>
