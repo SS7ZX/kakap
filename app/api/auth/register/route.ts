@@ -7,7 +7,7 @@ import { Shop } from "@/models/Shop";
 import { User } from "@/models/User";
 import { setSessionCookie } from "@/lib/auth";
 import { sanitizeNoSQL } from "@/lib/security";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkPersistentRateLimit } from "@/lib/rate-limit";
 
 const RegisterSchema = z.object({
   shopName: z.string().min(2, "Nama warung minimal 2 karakter").max(80),
@@ -18,16 +18,29 @@ const RegisterSchema = z.object({
 export async function POST(req: Request) {
   try {
     const rawBody = sanitizeNoSQL(await req.json());
+    await connectDB();
+    const globalLimit = await checkPersistentRateLimit(
+      "register:global",
+      100,
+      60 * 60_000
+    );
+    if (!globalLimit.allowed) {
+      return NextResponse.json(
+        { error: "Terlalu banyak percobaan pendaftaran. Coba lagi nanti." },
+        { status: 429, headers: { "Retry-After": String(globalLimit.retryAfterSec) } }
+      );
+    }
+
     const parsedForLimit = RegisterSchema.safeParse(rawBody);
     const limitKey =
       parsedForLimit.success
         ? `register:${parsedForLimit.data.email.toLowerCase()}`
         : "register:invalid";
-    const limit = checkRateLimit(limitKey, 10, 60_000);
+    const limit = await checkPersistentRateLimit(limitKey, 10, 60_000);
     if (!limit.allowed) {
       return NextResponse.json(
         { error: "Terlalu banyak percobaan. Coba lagi sebentar." },
-        { status: 429 }
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
       );
     }
 
@@ -39,7 +52,6 @@ export async function POST(req: Request) {
       );
     }
 
-    await connectDB();
     const existing = await User.findOne({ email: parsed.data.email.toLowerCase() });
     if (existing) {
       return NextResponse.json(
@@ -81,7 +93,11 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ ok: true, shopName: shop.name });
-  } catch {
+  } catch (error) {
+    console.error(
+      "Registration request failed",
+      error instanceof Error ? error.name : "UnknownError"
+    );
     return NextResponse.json(
       { error: "Terjadi kendala saat mendaftar." },
       { status: 500 }

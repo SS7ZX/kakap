@@ -22,7 +22,16 @@ test("login limiter uses the persistent shared store", () => {
 test("public demo limiter does not trust caller-supplied forwarding headers", () => {
   const route = read("app/api/auth/demo/route.ts");
   assert.doesNotMatch(route, /x-forwarded-for/i);
-  assert.match(route, /checkRateLimit\("demo:global"/);
+  assert.match(route, /checkPersistentRateLimit\("demo:global"/);
+});
+
+test("registration and transcript limits use the persistent shared store", () => {
+  const registration = read("app/api/auth/register/route.ts");
+  const transcript = read("app/api/parse/route.ts");
+  assert.match(registration, /checkPersistentRateLimit/);
+  assert.match(registration, /register:global/);
+  assert.match(transcript, /checkPersistentRateLimit/);
+  assert.match(transcript, /parse:\$\{session\.shopId\}/);
 });
 
 test("parser response is owner-aware for cost, stock, profit and debt", () => {

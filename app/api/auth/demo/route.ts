@@ -6,18 +6,18 @@ import { User } from "@/models/User";
 import { Product } from "@/models/Product";
 import { seedDemoShop } from "@/lib/seed-data";
 import { setSessionCookie } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkPersistentRateLimit } from "@/lib/rate-limit";
 
 export async function POST() {
   try {
-    const limit = checkRateLimit("demo:global", 30, 60_000);
+    await connectDB();
+    const limit = await checkPersistentRateLimit("demo:global", 30, 60_000);
     if (!limit.allowed) {
       return NextResponse.json(
         { error: "Terlalu banyak permintaan demo. Coba lagi sebentar." },
-        { status: 429 }
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
       );
     }
-    await connectDB();
     const demoUser = await User.findOne({ email: "demo@kara.id" });
     const demoShop = demoUser ? await Shop.findById(demoUser.shopId) : null;
     const productCount = demoShop
@@ -43,7 +43,11 @@ export async function POST() {
     });
 
     return NextResponse.json({ ok: true, shopName: sessionData.shopName });
-  } catch {
+  } catch (error) {
+    console.error(
+      "Demo session request failed",
+      error instanceof Error ? error.name : "UnknownError"
+    );
     return NextResponse.json(
       { error: "Gagal membuka sesi demo." },
       { status: 500 }

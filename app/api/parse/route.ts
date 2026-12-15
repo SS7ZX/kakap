@@ -9,7 +9,7 @@ import { Transaction } from "@/models/Transaction";
 import { LedgerEntry } from "@/models/LedgerEntry";
 import { parseTranscript } from "@/lib/parser";
 import { sanitizeNoSQL, toObjectId } from "@/lib/security";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkPersistentRateLimit } from "@/lib/rate-limit";
 import { getJakartaDayRange } from "@/lib/date";
 import { calculateLineTotal } from "@/lib/money";
 
@@ -23,15 +23,20 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Sesi berakhir. Silakan masuk." }, { status: 401 });
   }
 
-  const limit = checkRateLimit(`parse:${session.shopId}`, 40, 60_000);
-  if (!limit.allowed) {
-    return NextResponse.json(
-      { error: "Terlalu banyak permintaan suara dalam 1 menit." },
-      { status: 429 }
-    );
-  }
-
   try {
+    await connectDB();
+    const limit = await checkPersistentRateLimit(
+      `parse:${session.shopId}`,
+      40,
+      60_000
+    );
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: "Terlalu banyak permintaan suara dalam 1 menit." },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+      );
+    }
+
     const body = sanitizeNoSQL(await req.json());
     const parsed = ParseRequestSchema.safeParse(body);
     if (!parsed.success) {
@@ -41,7 +46,6 @@ export async function POST(req: Request) {
       );
     }
 
-    await connectDB();
     const shopObjId = toObjectId(session.shopId);
 
     const [products, customers] = await Promise.all([
@@ -133,7 +137,11 @@ export async function POST(req: Request) {
       queryAnswer,
       currentCustomerDebt,
     });
-  } catch {
+  } catch (error) {
+    console.error(
+      "Transcript parsing request failed",
+      error instanceof Error ? error.name : "UnknownError"
+    );
     return NextResponse.json(
       { error: "Gagal menafsirkan ucapan. Silakan coba lagi." },
       { status: 500 }
