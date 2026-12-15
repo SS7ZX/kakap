@@ -128,6 +128,60 @@ test("owner PIN opens close-day controls", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Laporan pemilik terkunci" })).toBeVisible();
 });
 
+test("owner PIN dialog supports keyboard focus management", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+  await page.goto("/katalog");
+  await page.evaluate(() => {
+    sessionStorage.setItem("kara_staff_mode_locked", "1");
+    window.dispatchEvent(new Event("kara-lock-changed"));
+  });
+
+  const trigger = page.getByRole("button", { name: "Buka Kunci Pemilik" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Masuk Mode Pemilik" });
+  const pin = dialog.getByPlaceholder("PIN 4 digit");
+  const close = dialog.getByRole("button", { name: "Tutup" });
+  await expect(pin).toBeFocused();
+
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(pin).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
+test("reduced motion disables chart and progress transitions", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+  const ownerMode = await page.evaluate(async () => {
+    const response = await fetch("/api/shop/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "verify", pin: "1234" }),
+    });
+    return response.json();
+  });
+  expect(ownerMode.valid).toBe(true);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/laporan");
+  const reducedMotionElements = page.locator('[class~="motion-reduce:transition-none"]');
+  await expect(reducedMotionElements.first()).toBeVisible();
+  const transitionProperties = await reducedMotionElements.evaluateAll((elements) =>
+    elements.map((element) => getComputedStyle(element).transitionProperty)
+  );
+  expect(transitionProperties.length).toBeGreaterThan(0);
+  expect(transitionProperties.every((property) => property === "none")).toBe(true);
+});
+
 test("cashier report shows an owner gate instead of crashing on restricted data", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
@@ -338,7 +392,7 @@ test("main screens do not overflow horizontally from 320 to 1920 pixels", async 
     "/pengaturan",
     "/toko/warung-bu-sari",
   ];
-  for (const width of [320, 360, 390, 768, 1280, 1920]) {
+  for (const width of [320, 360, 390, 640, 768, 1280, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     for (const route of routes) {
       await page.goto(route);

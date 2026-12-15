@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { KeyRound, Lock, Unlock, X } from "lucide-react";
 
 export const STAFF_LOCK_KEY = "kara_staff_mode_locked";
@@ -30,6 +30,8 @@ export function OwnerPinGate({
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const pinInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const sync = () => {
@@ -39,6 +41,48 @@ export function OwnerPinGate({
     window.addEventListener("kara-lock-changed", sync);
     return () => window.removeEventListener("kara-lock-changed", sync);
   }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const previousFocus = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    pinInputRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+        return;
+      }
+      if (event.key !== "Tab" || !dialogRef.current) return;
+
+      const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+      );
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) {
+        event.preventDefault();
+        return;
+      }
+      if (!dialogRef.current.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, [open]);
 
   const unlock = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -97,7 +141,7 @@ export function OwnerPinGate({
 
       {open && (
         <div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="pin-title" className="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
+          <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="pin-title" className="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <KeyRound className="w-5 h-5 text-[#0F766E]" />
@@ -109,6 +153,7 @@ export function OwnerPinGate({
             </div>
             <form onSubmit={unlock} className="space-y-3">
               <input
+                ref={pinInputRef}
                 type="password"
                 inputMode="numeric"
                 pattern="[0-9]{4}"

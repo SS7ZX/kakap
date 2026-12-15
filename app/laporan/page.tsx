@@ -455,7 +455,7 @@ export default function LaporanPage() {
                   </span>
                   <div
                     style={{ height: `${heightPct}%` }}
-                    className="w-full max-w-[36px] rounded-t-lg bg-[#0F766E] transition-all"
+                    className="w-full max-w-[36px] rounded-t-lg bg-[#0F766E] transition-all motion-reduce:transition-none"
                   />
                   <span className="text-[11px] font-semibold text-slate-700 text-center">
                     {day.date}

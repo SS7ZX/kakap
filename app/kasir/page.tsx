@@ -122,7 +122,7 @@ export default function KasirPage() {
             <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
               <div
                 style={{ width: `${targetPct}%` }}
-                className="h-full bg-[#0F766E] transition-all"
+                className="h-full bg-[#0F766E] transition-all motion-reduce:transition-none"
               />
             </div>
           </div>
