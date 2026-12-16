@@ -236,7 +236,7 @@ MongoDB yang dipakai untuk alur ini harus mendukung transaction, umumnya replica
 
 ### Data AI dan privasi
 
-Permintaan Gemini mencakup transkrip ternormalisasi, hingga 60 nama produk, dan hingga 60 nama pelanggan. Nomor telepon, HPP, stok, dan saldo pelanggan tidak dikirim. Prompt meminta model memperlakukan transkrip dan nama sebagai data tidak tepercaya, bukan instruksi.
+Permintaan Gemini mencakup transkrip ternormalisasi, hingga 60 nama produk, dan hingga 60 nama pelanggan. Field nomor telepon, HPP, stok, dan saldo tidak ditambahkan sebagai konteks terpisah, tetapi nilai sensitif yang dimasukkan pengguna ke dalam transkrip dapat ikut terkirim. Prompt meminta model memperlakukan transkrip dan nama sebagai data tidak tepercaya, bukan instruksi.
 
 Pernyataan privasi yang jujur:
 

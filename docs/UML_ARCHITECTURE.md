@@ -154,7 +154,7 @@ sequenceDiagram
     Voice->>Parse: transcript dan session
     Parse->>Normal: normalizeUtterance
     Normal-->>Parse: normalizedText dan ambiguities
-    Parse->>Gemini: nama produk dan pelanggan saja
+    Parse->>Gemini: transkrip ternormalisasi dan nama produk/pelanggan
     Gemini-->>Parse: JSON terstruktur
     alt Gemini tidak tersedia atau timeout
         Parse->>Rules: parser fallback

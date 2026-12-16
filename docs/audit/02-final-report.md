@@ -55,7 +55,7 @@ Pengukuran memakai Chromium mobile emulasi; rute privat memakai sesi demo pemili
 - Transaksi, restock, pembayaran, serta void menggunakan operasi atomik/replica transaction sesuai alur; uji paralel 20 request idempoten menghasilkan satu efek.
 - Property test menguji saldo utang pada 500 urutan mutasi integer; E2E acak memeriksa invariant stok.
 - Pembatasan ukuran body JSON, rate limit persisten, lockout PIN/login, header keamanan, dan pemisahan tenant demo diuji otomatis.
-- Gemini tidak diuji dengan layanan hidup. Tes stub memeriksa data dan prompt yang dikirim; nomor telepon, HPP, serta stok tidak dikirim.
+- Gemini tidak diuji dengan layanan hidup. Tes stub memeriksa data dan prompt yang dikirim; field nomor telepon, HPP, serta stok tidak ditambahkan sebagai konteks terpisah. Nilai sensitif yang dimasukkan ke dalam transkrip dapat ikut terkirim.
 
 ## Hal yang belum terbukti
 

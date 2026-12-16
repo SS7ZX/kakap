@@ -2,6 +2,15 @@
 
 Dokumen ini adalah runbook operator sekaligus naskah presentasi. Ikuti langkah yang cocok untuk durasi acara. Demo harus memperlihatkan sistem yang benar-benar berjalan; jangan mengarang hasil, membuka data pelanggan sungguhan, atau menyebut transaksi tersimpan sebelum aplikasi mengonfirmasi sukses.
 
+### Navigasi cepat
+
+- [Persiapan lokal terisolasi](#3-menjalankan-rehearsal-terisolasi-pada-komputer-lokal)
+- [Checklist dan gerbang go/no-go](#4-checklist-sebelum-penonton-masuk)
+- [Demo cepat 3 menit](#5-naskah-demo-cepat-3-menit)
+- [Walkthrough 8–12 menit](#6-walkthrough-penuh-8-12-menit)
+- [Pemulihan jika terjadi masalah](#9-cabang-cadangan-berdasarkan-kegagalan)
+- [Klaim dan batas bukti](#12-klaim-yang-aman-dan-tidak-aman)
+
 ## 1. Tujuan demo
 
 Dalam demonstrasi, tunjukkan satu alur usaha yang utuh:
@@ -28,8 +37,11 @@ Dalam demonstrasi, tunjukkan satu alur usaha yang utuh:
 - Template demo memakai data fiktif, termasuk nomor WhatsApp fixture. Jangan mengirim WhatsApp sungguhan atau menghubungi nomor fixture. Tunjukkan teks/halaman tanpa mengirim.
 - Jangan menyimpan foto, audio, transkrip, nomor, atau ledger pelanggan sungguhan tanpa izin.
 - Jangan menjanjikan parser selalu benar, offline penuh, backup penuh, akurasi produksi, atau keamanan yang belum diuji.
-- Jika server tidak memberi status sukses, ucapkan “belum tersimpan” dan jangan berpura-pura.
-- Jika Gemini tersedia, transkrip dan nama produk/pelanggan yang diperlukan dapat dikirim ke provider. Jika tidak ingin data keluar saat demo, kosongkan `GEMINI_API_KEY` di environment demo sehingga fallback aturan lokal dipakai. Jangan mengubah `.env.local` yang sedang dipakai sesi lain.
+- Teks yang diketik dan hasil pengenalan suara melewati endpoint parser yang sama. Jika `GEMINI_API_KEY` aktif, teks ternormalisasi serta hingga 60 nama produk dan 60 nama pelanggan dapat dikirim ke Gemini. Field nomor telepon tersimpan, HPP, stok, dan saldo tidak ditambahkan sebagai konteks terpisah; tetapi apa pun yang diketik atau diucapkan di dalam transkrip dapat ikut dikirim sebagai teks.
+- Jangan memasukkan nomor telepon atau data pribadi ke ucapan/teks transaksi saat Gemini aktif. Jika ragu, kosongkan `GEMINI_API_KEY` pada environment demo dan gunakan fallback lokal.
+- Pengenalan suara browser dapat memakai layanan pihak ketiga sebelum teks mencapai Kara. Mengosongkan `GEMINI_API_KEY` hanya menonaktifkan Gemini; untuk menghindari pengenalan suara browser, gunakan input ketik. Lihat [pengungkapan AI](competition-ai-disclosure.md).
+- Jika respons hilang atau timeout setelah menekan simpan, ucapkan “status transaksi belum terkonfirmasi”, bukan “pasti tersimpan” atau “pasti belum tersimpan”. Jangan buat transaksi baru; pulihkan koneksi dan ikuti retry/sinkronisasi bawaan agar kunci idempotensi yang sama dipakai.
+- Jika Gemini tidak boleh menerima data saat demo, kosongkan `GEMINI_API_KEY` di environment demo dan pastikan label parser menunjukkan fallback aturan lokal. Jangan mengubah `.env.local` yang sedang dipakai sesi lain.
 
 ## 3. Menjalankan rehearsal terisolasi pada komputer lokal
 
@@ -52,6 +64,8 @@ npm run e2e
 ```
 
 Setelah test selesai, buka `http://localhost:3003` untuk rehearsal manual. Hentikan runner dengan `Ctrl+C` setelah selesai. Runner E2E memakai secret sementara untuk uji; jangan menyalin nilainya ke konfigurasi production.
+
+Runner ini menggunakan port `3003`; pastikan port tersebut tidak sedang dipakai server atau proyek lain. Perintah `npm run e2e` mengakses server yang sudah berjalan, jadi jangan jalankan browser test pada URL production atau staging. Pastikan `/api/health` merespons sebelum melanjutkan. Bila memilih server dev, perlakukan seluruh data sebagai dapat berubah dan gunakan database lokal khusus uji.
 
 Jika memilih `npm run dev`, pastikan `.env.local` hanya menunjuk database lokal khusus uji yang memang boleh diubah. MongoDB harus mendukung transaction/replica set untuk alur transaksi. Jangan seed atau reset database yang berisi data nyata.
 
@@ -100,7 +114,42 @@ Pak Budi pada fixture memiliki saldo awal Rp30.000. Nilai ini sudah diverifikasi
 
 Seed juga menghasilkan riwayat transaksi contoh 30 hari. Angka omzet “hari ini” dapat berubah mengikuti tanggal/jam seed dan tidak perlu dihafal. Tunjukkan angka aktual yang tampil pada sesi.
 
+### D. Gerbang go/no-go
+
+**Lanjutkan demo mutasi hanya jika semua ini benar:**
+
+- Environment dan tenant yang tampil memang milik sesi demo yang disiapkan.
+- `/api/health` tersedia, login demo berhasil, dan nama toko menandakan demo.
+- Draft dapat diproses dan diedit; satu transaksi uji tanpa simpan dapat dibatalkan.
+- Operator tahu apakah parser memakai Gemini atau fallback, dan dapat menjelaskan data yang mungkin dikirim.
+- Tidak ada data pribadi, antrean offline lama, atau dialog eksternal yang tidak diinginkan.
+
+**Jangan lakukan transaksi langsung** bila tenant/target database tidak pasti, reset gagal, status server tidak dapat dibaca, antrean lama belum direkonsiliasi, atau kebijakan AI lomba belum dikonfirmasi. Ganti ke penjelasan statis atau rekaman/screenshot yang diberi label sebagai contoh, bukan hasil sesi langsung.
+
+### E. Pembagian peran jika ada lebih dari satu presenter
+
+- **Presenter:** menyampaikan narasi dan menyebut batas/hasil hanya yang terlihat.
+- **Operator:** mengendalikan browser, memasukkan data fiktif, memeriksa draft, dan tidak menekan simpan tanpa read-back.
+- **Pengamat/pencatat waktu:** memberi tanda saat waktu hampir habis dan mencatat kendala tanpa menyimpan token, nomor, transkrip pribadi, atau tangkapan layar sensitif.
+
+Jika hanya satu orang, utamakan urutan operator dan jangan berbicara sambil melewati konfirmasi penting.
+
+### Perubahan yang diharapkan bila naskah cepat dijalankan berurutan
+
+Angka berikut adalah pemeriksaan silang untuk satu tenant baru/reset dengan fixture di atas. Jangan gunakan jika tenant sudah punya transaksi lain, atau setelah langkah dibatalkan/diulang:
+
+| Titik pemeriksaan | Hasil yang diharapkan |
+|---|---|
+| Setelah penjualan tunai 2 Nasi Goreng + 1 Es Teh | Total Rp35.000; terima Rp50.000; kembalian Rp15.000; stok menjadi 26 porsi dan 49 gelas |
+| Setelah kasbon 2 Nasi Goreng + 1 Es Teh, DP Rp20.000 | Total Rp35.000; kasbon baru Rp15.000; stok menjadi 24 porsi dan 48 gelas; saldo Pak Budi menjadi Rp45.000 sebelum cicilan |
+| Setelah cicilan Rp10.000 | Saldo Pak Budi menjadi Rp35.000 |
+| Setelah kulakan 2 kg telur seharga total Rp60.000 | Stok menjadi 5 kg; HPP katalog menjadi Rp30.000/kg sesuai harga per unit yang diparse |
+
+Jika angka aktual berbeda, **berhenti sebelum langkah berikutnya**. Periksa apakah fixture benar-benar baru, item/jumlah/pembayaran yang tersimpan cocok, atau apakah tenant sudah pernah dipakai. Jangan mengoreksi angka dengan transaksi tambahan demi mencocokkan tabel.
+
 ## 5. Naskah demo cepat 3 menit
+
+Alur wajib adalah draft → read-back → konfirmasi pengguna → status server → verifikasi hasil. Jika waktu habis, potong fitur opsional; jangan memotong pemeriksaan sebelum simpan atau verifikasi status.
 
 ### 0:00–0:25 — Masalah dan janji produk
 
@@ -121,14 +170,14 @@ Jual dua nasi goreng dan satu es teh
 
 3. Tekan **Proses**.
 4. Tunjukkan **Konfirmasi Hasil Tafsir**: dua Nasi Goreng, satu Es Teh, total Rp35.000.
-5. Sebutkan bahwa pengguna bisa mengubah barang/jumlah sebelum simpan.
+5. Baca ulang intent, nama barang, jumlah, harga/total, dan metode pembayaran. Sebutkan bahwa pengguna bisa mengubah barang/jumlah sebelum simpan.
 6. Pada uang diterima, pilih Rp50.000 bila tombol nominal cepat tersedia.
 7. Tunjukkan kembalian Rp15.000.
 8. Tekan **Simpan Transaksi** dan tunggu status sukses serta struk “Transaksi Tersimpan”.
 
 **Ucapkan:**
 
-> “Server tetap mengambil harga dari katalog, menghitung ulang total, dan baru mengurangi stok setelah transaksi berhasil. Kalau tidak ada status tersimpan, kita tidak menganggap transaksi berhasil.”
+> “Server tetap mengambil harga dari katalog dan menghitung ulang total. Jika respons simpan tidak terkonfirmasi, kita tidak menebak hasilnya: kita pulihkan koneksi, ikuti retry aman, lalu cocokkan status sebelum melanjutkan.”
 
 ### 1:20–2:10 — Kasbon dan cicilan
 
@@ -160,7 +209,7 @@ Beli telur dua kilo enam puluh ribu
 
 3. Periksa draft sebagai **Kulakan**: 2 kg dan total Rp60.000.
 4. Simpan, lalu buka Katalog.
-5. Cari Telur Ayam. Tunjukkan stok awal 3 kg menjadi 5 kg dan HPP yang diperbarui sesuai kulakan.
+5. Cari Telur Ayam. Tunjukkan stok awal 3 kg menjadi 5 kg dan HPP menjadi Rp30.000/kg sesuai harga kulakan per unit.
 
 **Ucapkan:** “Satu kuantitas dan HPP yang salah bisa berdampak ke modal; karena itu perubahan kulakan membutuhkan mode pemilik dan konfirmasi.”
 
@@ -174,7 +223,7 @@ Beli telur dua kilo enam puluh ribu
 
 > “Kara membantu pencatatan, bukan menggantikan pemeriksaan pemilik. Test otomatis lokal kami lulus, tetapi uji lima pemilik warung, perangkat fisik, dan database deployment nyata masih menjadi pekerjaan sebelum klaim siap production.”
 
-## 6. Walkthrough penuh 8–12 menit
+## 6. Walkthrough penuh 8-12 menit
 
 Gunakan bila juri meminta alur menyeluruh, bukan hanya pitch singkat.
 
@@ -190,6 +239,8 @@ Gunakan bila juri meminta alur menyeluruh, bukan hanya pitch singkat.
 ### Bagian 2 — Penjualan, draft, alias, dan struk (90 detik)
 
 Gunakan transaksi tunai di naskah cepat. Jangan menambah operasi jika waktu sempit.
+
+Sebelum simpan, lakukan read-back singkat: **jenis transaksi → barang dan jumlah → total → pembayaran/pelanggan**. Minta operator kedua menyetujui nilai yang akan ditulis bila tim terdiri dari beberapa orang.
 
 Poin yang diterangkan:
 
@@ -301,6 +352,7 @@ Jangan jadikan ini langkah pertama demo. Gunakan hanya jika koneksi stabil dapat
 - Coba sinkron lagi hanya setelah jaringan/API pulih.
 - Jika validasi 400/422, item dapat diperbaiki dari state gagal sesuai UI.
 - Jika storage browser penuh/rusak, jangan hapus data browser saat demo; hentikan segmen dan jelaskan draft belum berhasil disimpan.
+- Jika request timeout setelah dikirim, status transaksi bisa belum diketahui. Jangan kirim transaksi baru dengan kunci baru; pulihkan jaringan dan gunakan retry bawaan, lalu cocokkan riwayat/stock setelah sinkronisasi.
 
 Yang boleh diklaim: antrean lokal, pesan error, retry, dan deduplikasi diuji otomatis pada browser test. Yang belum boleh diklaim: offline penuh di perangkat nyata atau bahwa data antrean terenkripsi.
 
@@ -333,7 +385,9 @@ Periksa label sumber parser. Jangan menyebut hasil fallback sebagai hasil Gemini
 
 - Jangan tekan simpan berulang kali secara panik.
 - Jangan mengklaim sukses.
-- Jika halaman memang menunjukkan item antrean offline, jelaskan item masih menunggu; selain itu katakan transaksi belum tersimpan.
+- Jika halaman menunjukkan antrean offline, jelaskan item masih menunggu dan belum terkonfirmasi server.
+- Jika respons hilang setelah submit, statusnya belum terkonfirmasi; transaksi mungkin sudah commit. Pulihkan koneksi, gunakan retry bawaan dengan kunci yang sama, lalu cek riwayat dan stok sebelum mencoba hal lain.
+- Hanya jika aplikasi secara eksplisit menolak transaksi dengan error validasi, sebut bahwa transaksi tersebut tidak diterima dan perbaiki draft sesuai pesan.
 - Lanjutkan dengan screenshot lokal yang telah diambil dari fixture, diagram, atau alur ketik tanpa menyatakan mutasi berhasil.
 - Jangan menunjukkan screenshot lama seolah-olah data itu baru dibuat di sesi langsung.
 
@@ -357,9 +411,10 @@ Periksa label sumber parser. Jangan menyebut hasil fallback sebagai hasil Gemini
 3. Periksa notifikasi sukses dan data kembali ke fixture.
 4. Logout.
 5. Hentikan runner in-memory lokal jika digunakan.
-6. Jangan menyimpan cookies/session browser sebagai artefak.
-7. Hapus hanya screenshot/log demo yang mengandung data sensitif dan memang berada dalam cakupan; jangan membersihkan folder kerja secara luas.
-8. Bila memakai staging, tentukan retensi dan reset staging bersama operator. Jangan menjalankan reset tanpa konfirmasi pemilik environment.
+6. Pastikan tidak ada item offline yang masih pending/failed. Jangan menghapus antrean yang belum direkonsiliasi.
+7. Jangan menyimpan cookies/session browser sebagai artefak.
+8. Hapus hanya screenshot/log demo yang mengandung data sensitif dan memang berada dalam cakupan; jangan membersihkan folder kerja secara luas.
+9. Bila memakai staging, tentukan retensi dan reset staging bersama operator. Jangan menjalankan reset tanpa konfirmasi pemilik environment.
 
 ## 11. Checklist operator saat demo
 
@@ -427,9 +482,13 @@ Periksa label sumber parser. Jangan menyebut hasil fallback sebagai hasil Gemini
 
 > “Parser aturan lokal menjadi fallback untuk kasus yang didukung. Kami memberi label sumber parser dan tetap meminta pemeriksaan draft.”
 
+**Apakah input ketik juga dapat dikirim ke Gemini?**
+
+> “Ya. Saat kunci Gemini aktif, teks ternormalisasi dan nama produk/pelanggan yang diperlukan dapat dikirim lewat parser yang sama, termasuk teks yang diketik. Field nomor telepon tersimpan, HPP, stok, dan saldo tidak ditambahkan sebagai konteks terpisah; tetapi data sensitif yang dimasukkan ke transkrip dapat ikut terkirim. Input suara juga dapat memakai layanan pengenalan browser.”
+
 **Apa batas bukti hari ini?**
 
-> “Unit/integrasi 56/56 dan E2E lokal 37/37 lulus, tetapi database production, pengguna nyata, mikrofon fisik, dan aturan AI panitia belum divalidasi.”
+> “Pada verifikasi lokal 16 Desember 2026, 56/56 unit/integrasi dan 39/39 E2E pada build production dengan MongoDB replica set in-memory lulus. Database deployment, pengguna nyata, mikrofon fisik, dan aturan AI panitia belum divalidasi.”
 
 **Apakah sudah diuji pengguna?**
 
@@ -447,8 +506,8 @@ Jangan mencatat token, cookie, secret, nomor pelanggan, atau transkrip pribadi. 
 
 ## 15. Referensi internal
 
-- Hasil verifikasi dan batas audit: `docs/audit/02-final-report.md`
-- Checklist manual dan studi lima pemilik: `docs/manual-checklist.md`
-- Pertanyaan juri: `docs/jury-qa.md`
-- Pengungkapan AI: `docs/competition-ai-disclosure.md`
-- Penjelasan produk/arsitektur: `docs/PROJECT-EXPLANATION.md`
+- Hasil verifikasi dan batas audit: [Laporan audit](audit/02-final-report.md)
+- Checklist manual dan studi lima pemilik: [Checklist uji manual](manual-checklist.md)
+- Pertanyaan juri: [Tanya jawab juri](jury-qa.md)
+- Pengungkapan AI: [Pengungkapan AI](competition-ai-disclosure.md)
+- Penjelasan produk/arsitektur: [Penjelasan proyek](PROJECT-EXPLANATION.md)

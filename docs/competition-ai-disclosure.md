@@ -20,10 +20,11 @@ Gunakan kalimat berikut bila penyelenggara meminta pengakuan bantuan AI:
 
 Ucapkan kepada juri:
 
-- Input teks tidak dikirim ke Gemini.
-- Input suara yang diproses browser dapat menggunakan layanan pengenalan suara pihak ketiga tergantung browser dan perangkat.
-- Payload Gemini dibatasi pada teks ternormalisasi, nama produk, dan nama pelanggan.
-- Nomor telepon tidak dikirim ke Gemini.
+- Input yang diketik dan hasil pengenalan suara browser sama-sama dikirim ke endpoint parser Kara.
+- Jika `GEMINI_API_KEY` aktif, parser mengirim teks ternormalisasi dan hingga 60 nama produk serta 60 nama pelanggan ke Gemini 2.5 Flash. Ini berlaku juga untuk input ketik.
+- Field nomor telepon pelanggan, HPP, stok, dan saldo kasbon tidak ditambahkan sebagai konteks terpisah ke payload Gemini. Namun, isi transkrip dikirim sebagai teks; nomor atau data pribadi yang diketik/diucapkan di dalamnya dapat ikut terkirim. Jangan masukkan data pribadi ke teks transaksi.
+- Pengenalan suara dapat memproses audio melalui layanan pihak ketiga yang dipilih browser/perangkat sebelum hasil teks dikirim ke Kara.
+- Mengosongkan `GEMINI_API_KEY` memakai parser aturan lokal dan mencegah pengiriman ke Gemini, tetapi tidak mengubah layanan pengenalan suara browser. Gunakan input ketik untuk menghindari pemrosesan mikrofon tersebut.
 
 ## Verifikasi Sebelum Presentasi
 

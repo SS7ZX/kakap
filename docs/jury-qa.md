@@ -22,7 +22,7 @@ Gemini membantu memahami variasi bahasa. Jika tidak tersedia, parser aturan loka
 
 ## 6. Data apa yang dikirim ke Gemini?
 
-Parser mengirim teks ucapan dan konteks nama produk/pelanggan yang dibutuhkan. Nomor telepon, HPP, stok, dan saldo pelanggan tidak dikirim. Jangan masukkan data pribadi yang tidak diperlukan ke ucapan.
+Parser mengirim teks input dan konteks nama produk/pelanggan yang dibutuhkan. Field nomor telepon, HPP, stok, dan saldo tidak ditambahkan sebagai konteks terpisah. Namun, data sensitif yang diketik/diucapkan di dalam teks input dapat ikut terkirim; jangan masukkan data pribadi ke ucapan.
 
 ## 7. Apakah penggunaan AI sesuai aturan lomba?
 
@@ -70,7 +70,7 @@ Sesi memakai JWT bertanda tangan di cookie `httpOnly`, `SameSite=Lax`, dan `Secu
 
 ## 18. Apakah data pelanggan dikirim ke AI atau dibagikan antar toko?
 
-Nomor telepon tidak dikirim ke Gemini. Kueri dan mutasi API inti dibatasi pada `shopId` sesi. Akses fisik database dan kebijakan retensi deployment tetap menjadi tanggung jawab operator.
+Field nomor telepon pelanggan tidak ditambahkan sebagai konteks terpisah ke Gemini, tetapi angka yang diketik/diucapkan dalam transkrip dapat ikut terkirim. Kueri dan mutasi API inti dibatasi pada `shopId` sesi. Akses fisik database dan kebijakan retensi deployment tetap menjadi tanggung jawab operator.
 
 ## 19. Bagaimana menangani injeksi atau teks berbahaya?
 
