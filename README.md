@@ -76,7 +76,7 @@ Gunakan tombol demo untuk presentasi. Kredensial template hanya untuk fixture lo
 - API tenant tidak boleh mengembalikan data toko lain
 - Request JSON disanitasi dan divalidasi dengan Zod
 - Cookie sesi memakai `httpOnly`, `sameSite=lax`, dan `secure` pada produksi
-- Nomor pelanggan tidak dikirim ke Gemini
+- Saat `GEMINI_API_KEY` aktif, field nomor telepon pelanggan tidak ditambahkan sebagai konteks Gemini; data pribadi yang diketik/diucapkan di dalam transkrip dapat ikut terkirim
 - Mode pemilik memerlukan cookie otorisasi server dan PIN 4 digit
 - Transaksi disimpan dalam MongoDB transaction dengan kunci `idempotencyKey`
 - Perubahan stok dan kasbon hanya dilakukan setelah konfirmasi manusia
@@ -116,4 +116,4 @@ Diagram UML use case, domain, sequence, activity, dan state machine tersedia di 
 
 Penjelasan mendalam tentang produk, arsitektur, model data, alur uang/suara/offline, API, keamanan, `tsconfig.json`, setup, dan batas pengujian tersedia di [Panduan Lengkap Proyek Kara](docs/PROJECT-EXPLANATION.md).
 
-Runbook rehearsal, naskah demo 3 menit dan 8–12 menit, alur cadangan, checklist operator, serta batas klaim demo tersedia di [Panduan Demo End-to-End](docs/demo-script.md).
+Runbook rehearsal, naskah demo 3 menit dan 8–12 menit, alur cadangan, checklist operator, serta batas klaim demo tersedia di [Panduan Demo End-to-End](docs/demo-script.md).# kakap
