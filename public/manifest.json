@@ -1,12 +1,15 @@
 {
   "name": "KaKap: Kasir Lengkap UMKM",
   "short_name": "KaKap",
+  "id": "/",
   "description": "KaKap — kasir lengkap untuk penjualan, stok, kasbon, dan laporan warung.",
   "start_url": "/kasir",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#F8FAFC",
   "theme_color": "#071A33",
   "lang": "id-ID",
+  "categories": ["business", "finance", "productivity"],
   "scope": "/",
   "icons": [
     {

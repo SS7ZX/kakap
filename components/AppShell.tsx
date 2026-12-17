@@ -105,6 +105,12 @@ export function AppShell({
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#071A33]">
+      <a
+        href="#main-content"
+        className="fixed left-3 top-3 z-50 -translate-y-20 rounded-lg bg-white px-4 py-3 text-sm font-bold text-[#071A33] shadow-lg focus:translate-y-0"
+      >
+        Lewati ke konten utama
+      </a>
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#071A33] text-white no-print">
         <div className="mx-auto flex h-[68px] max-w-[1440px] items-center gap-3 px-3 sm:px-4">
           <Link href="/kasir" className="flex shrink-0 items-center gap-2.5">
@@ -202,7 +208,7 @@ export function AppShell({
         </p>
       )}
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-28 pt-5 xl:pb-12">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-4xl flex-1 px-4 pb-28 pt-5 outline-none xl:pb-12">
         {children}
       </main>
 

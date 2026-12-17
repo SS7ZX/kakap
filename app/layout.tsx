@@ -23,6 +23,20 @@ export const metadata: Metadata = {
   description:
     "Aplikasi kasir lengkap untuk warung dan UMKM mikro. Catat penjualan, pantau stok, kelola kasbon, dan buka etalase warung.",
   manifest: "/manifest.json",
+  applicationName: "KaKap",
+  icons: {
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
+  appleWebApp: {
+    capable: true,
+    title: "KaKap",
+    statusBarStyle: "black-translucent",
+  },
 };
 
 export const viewport: Viewport = {
