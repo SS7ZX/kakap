@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -14,13 +14,30 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [serviceStatus, setServiceStatus] = useState<
+    "checking" | "ready" | "unavailable"
+  >("checking");
+
+  const checkService = useCallback(async () => {
+    setServiceStatus("checking");
+    try {
+      const response = await fetch("/api/health", { cache: "no-store" });
+      setServiceStatus(response.ok ? "ready" : "unavailable");
+      if (response.ok) setError(null);
+      return response.ok;
+    } catch {
+      setServiceStatus("unavailable");
+      return false;
+    }
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("mode") === "register") {
       setMode("register");
     }
-  }, []);
+    void checkService();
+  }, [checkService]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,6 +45,13 @@ export default function LoginPage() {
     setError(null);
 
     try {
+      if (!(await checkService())) {
+        setError(
+          "Layanan login dan pendaftaran sedang tidak tersedia. Coba lagi setelah layanan pulih."
+        );
+        return;
+      }
+
       const endpoint =
         mode === "login" ? "/api/auth/login" : "/api/auth/register";
       const payload =
@@ -38,14 +62,22 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(data.error || "Gagal memproses autentikasi.");
+        setError(
+          data?.error ||
+            (res.status === 503
+              ? "Layanan sedang tidak tersedia. Coba lagi setelah layanan pulih."
+              : res.status === 500
+                ? "Server gagal memproses permintaan. Coba lagi atau hubungi pengelola."
+                : "Gagal memproses autentikasi.")
+        );
         return;
       }
       router.push("/kasir");
     } catch {
-      setError("Gagal terhubung ke server.");
+      setServiceStatus("unavailable");
+      setError("Tidak dapat menghubungi server. Periksa koneksi internet lalu coba lagi.");
     } finally {
       setLoading(false);
     }
@@ -55,6 +87,13 @@ export default function LoginPage() {
     setLoading(true);
     setError(null);
     try {
+      if (!(await checkService())) {
+        setError(
+          "Layanan demo sedang tidak tersedia karena server belum siap. Coba lagi setelah layanan pulih."
+        );
+        return;
+      }
+
       const res = await fetch("/api/auth/demo", { method: "POST" });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
@@ -63,7 +102,8 @@ export default function LoginPage() {
       }
       router.push("/kasir");
     } catch {
-      setError("Gagal terhubung ke server.");
+      setServiceStatus("unavailable");
+      setError("Tidak dapat menghubungi server. Periksa koneksi internet lalu coba lagi.");
     } finally {
       setLoading(false);
     }
@@ -108,8 +148,35 @@ export default function LoginPage() {
             <div className="flex-grow border-t border-slate-200" />
           </div>
 
+          {serviceStatus === "unavailable" && (
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
+            >
+              <p className="font-bold">Layanan akun sedang tidak tersedia</p>
+              <p className="mt-1">
+                Login, pendaftaran, dan demo membutuhkan database server. Ini
+                bukan kesalahan kata sandi. Pengelola perlu memeriksa koneksi
+                database deployment (MONGODB_URI dan akses jaringan database).
+              </p>
+              <button
+                type="button"
+                onClick={() => void checkService()}
+                disabled={loading}
+                className="mt-2 min-h-[40px] rounded-lg border border-amber-400 bg-white px-3 font-bold disabled:opacity-60"
+              >
+                Cek layanan lagi
+              </button>
+            </div>
+          )}
+
           {error && (
-            <div className="bg-rose-50 border border-rose-200 text-rose-800 text-sm p-3 rounded-xl">
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="bg-rose-50 border border-rose-200 text-rose-800 text-sm p-3 rounded-xl"
+            >
               {error}
             </div>
           )}

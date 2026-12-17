@@ -1,4 +1,5 @@
 // app/api/auth/register/route.ts
+import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -105,9 +106,14 @@ export async function POST(req: Request) {
       "Registration request failed",
       error instanceof Error ? error.name : "UnknownError"
     );
+    const databaseUnavailable = mongoose.connection.readyState !== 1;
     return NextResponse.json(
-      { error: "Terjadi kendala saat mendaftar." },
-      { status: 500 }
+      {
+        error: databaseUnavailable
+          ? "Layanan database sedang tidak tersedia. Pendaftaran belum dapat diproses; coba lagi setelah layanan pulih."
+          : "Terjadi kendala saat mendaftar. Coba lagi atau hubungi pengelola.",
+      },
+      { status: databaseUnavailable ? 503 : 500 }
     );
   }
 }

@@ -1,4 +1,5 @@
 // app/api/auth/demo/route.ts
+import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import { Shop } from "@/models/Shop";
@@ -98,11 +99,16 @@ export async function POST() {
   } catch (error) {
     console.error(
       "Demo session request failed",
-      error instanceof Error ? `${error.name}: ${error.message}` : error
+      error instanceof Error ? error.name : "UnknownError"
     );
+    const databaseUnavailable = mongoose.connection.readyState !== 1;
     return NextResponse.json(
-      { error: "Gagal membuka sesi demo." },
-      { status: 500 }
+      {
+        error: databaseUnavailable
+          ? "Layanan database sedang tidak tersedia. Sesi demo belum dapat dibuka; coba lagi setelah layanan pulih."
+          : "Gagal membuka sesi demo. Coba lagi atau hubungi pengelola.",
+      },
+      { status: databaseUnavailable ? 503 : 500 }
     );
   }
 }

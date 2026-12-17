@@ -15,7 +15,10 @@ export async function GET() {
       error instanceof Error ? error.name : "UnknownError"
     );
     return NextResponse.json(
-      { status: "unavailable" },
+      {
+        status: "unavailable",
+        error: "Layanan database belum siap. Login, pendaftaran, dan demo sementara tidak tersedia.",
+      },
       { status: 503 }
     );
   }

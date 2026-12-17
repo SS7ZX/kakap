@@ -371,6 +371,35 @@ test("health endpoint reports readiness without exposing configuration", async (
   expect(await response.json()).toEqual({ status: "ok" });
 });
 
+test("login page explains unavailable backend and blocks account requests", async ({ page }) => {
+  let registrationRequests = 0;
+  await page.route("**/api/health", (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ status: "unavailable" }),
+    })
+  );
+  await page.route("**/api/auth/register", async (route) => {
+    registrationRequests += 1;
+    await route.fulfill({ status: 500, body: "{}" });
+  });
+
+  await page.goto("/login?mode=register");
+  await expect(page.getByRole("alert")).toContainText(
+    "Layanan akun sedang tidak tersedia"
+  );
+  await page.getByPlaceholder("Contoh: Warung Berkah").fill("Warung Uji");
+  await page.getByPlaceholder("pemilik@warung.id").fill("owner@kara.test");
+  await page.getByPlaceholder("Minimal 6 karakter").fill("test-password-123");
+  await page.getByRole("button", { name: "Daftar Sekarang" }).click();
+
+  await expect(page.getByRole("alert").last()).toContainText(
+    "Layanan login dan pendaftaran sedang tidak tersedia"
+  );
+  expect(registrationRequests).toBe(0);
+});
+
 test("transaction API rejects oversized JSON bodies", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();

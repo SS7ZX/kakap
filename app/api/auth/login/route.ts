@@ -1,4 +1,5 @@
 // app/api/auth/login/route.ts
+import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -103,9 +104,14 @@ export async function POST(req: Request) {
       "Login request failed",
       error instanceof Error ? error.name : "UnknownError"
     );
+    const databaseUnavailable = mongoose.connection.readyState !== 1;
     return NextResponse.json(
-      { error: "Gagal memproses permintaan masuk." },
-      { status: 500 }
+      {
+        error: databaseUnavailable
+          ? "Layanan database sedang tidak tersedia. Coba lagi setelah layanan pulih."
+          : "Gagal memproses permintaan masuk. Coba lagi atau hubungi pengelola.",
+      },
+      { status: databaseUnavailable ? 503 : 500 }
     );
   }
 }

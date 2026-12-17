@@ -37,6 +37,23 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 
 Jangan commit `.env.local`. Pada production, `JWT_SECRET` tidak boleh kosong atau memakai contoh dokumentasi.
 
+## Deployment Production (Vercel)
+
+Login, pendaftaran, dan sesi demo memerlukan database yang dapat dijangkau dari server. Sebelum mengumumkan deployment:
+
+1. Pada pengaturan project Vercel, atur **Production Environment Variables**:
+   - `MONGODB_URI`: connection string cluster MongoDB Atlas untuk database production, memakai database user dengan hak minimum yang diperlukan. Jangan gunakan URI localhost.
+   - `JWT_SECRET`: secret acak unik untuk production; jangan gunakan nilai contoh atau salin secret ke chat/log.
+   - `NEXT_PUBLIC_APP_URL`: URL production yang benar, misalnya `https://kakap-wine.vercel.app`.
+   - `GEMINI_API_KEY` hanya jika fitur Gemini memang akan digunakan.
+2. Pastikan cluster Atlas aktif, database user/password benar (karakter khusus pada password di-URL-encode), dan aturan Network Access mengizinkan egress deployment Vercel yang dipilih. Pilih konfigurasi egress/IP statis yang sesuai; jangan membuka database ke semua alamat tanpa evaluasi risiko.
+3. Gunakan deployment MongoDB yang mendukung transaksi (replica set/cluster yang sesuai). Health check hanya membuktikan server dapat melakukan ping database; itu tidak membuktikan transaksi, index, demo template, atau seluruh alur autentikasi sudah siap.
+4. Setelah mengubah environment variable, deploy ulang agar fungsi production memakai konfigurasi terbaru.
+5. Buka `https://<domain-production>/api/health`; lanjutkan pengujian akun hanya jika merespons HTTP 200 dengan `{"status":"ok"}`. Kemudian uji pendaftaran menggunakan alamat QA yang dikuasai tim, logout, dan login kembali. Jangan gunakan alamat/kata sandi peserta lain untuk tes.
+6. Sesi **Masuk sebagai Demo** di production memerlukan template demo yang telah diprovisikan secara terpisah. Endpoint production sengaja tidak membuat seed otomatis. Jika health 200 tetapi demo gagal dengan pesan template belum disiapkan, siapkan fixture melalui proses provisioning yang disetujui; jangan jalankan seed/reset ke database berisi data nyata.
+
+Jika health mengembalikan HTTP 503, login/daftar/demo memang belum bisa bekerja. Periksa environment Vercel, status dan akses jaringan Atlas, lalu Vercel Function Logs untuk detail server. Pesan publik sengaja tidak membocorkan URI database atau secret.
+
 4. Pastikan MongoDB lokal sudah berjalan. Jalankan seed hanya ketika database memang database uji lokal.
 
 ```bat
