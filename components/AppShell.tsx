@@ -27,7 +27,6 @@ const NAV_ITEMS = [
   { href: "/laporan", label: "Laporan", icon: BarChart3 },
   { href: "/pengaturan", label: "Pengaturan", icon: Settings },
 ];
-const MOBILE_NAV_ITEMS = NAV_ITEMS.filter((item) => item.href !== "/pengaturan");
 
 export function AppShell({
   shopName,
@@ -106,40 +105,17 @@ export function AppShell({
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#071A33]">
-      <header className="sticky top-0 z-30 bg-[#071A33] text-white px-4 py-3 no-print">
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <Image src="/logo-mark.png" alt="" width={512} height={512} className="h-10 w-10" priority />
-            <div className="leading-tight">
-              <div className="font-bold text-lg tracking-tight">KaKap</div>
-              <div className="text-[11px] text-cyan-200 font-medium">Kasir Lengkap</div>
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#071A33] text-white no-print">
+        <div className="mx-auto flex h-[68px] max-w-[1440px] items-center gap-3 px-3 sm:px-4">
+          <Link href="/kasir" className="flex shrink-0 items-center gap-2.5">
+            <Image src="/logo-mark.png" alt="" width={512} height={512} className="h-9 w-9 object-contain" priority />
+            <div className="hidden leading-tight sm:block">
+              <div className="text-[17px] font-bold leading-5 tracking-tight">KaKap</div>
+              <div className="text-[10px] font-medium text-cyan-200">Kasir Lengkap</div>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={toggleStaffMode}
-                  className={`min-h-[48px] px-3 rounded-xl text-xs font-bold ${
-                    staffLocked
-                      ? "bg-amber-500 text-[#071A33]"
-                      : "bg-slate-700 text-white"
-                  }`}
-                >
-                  {staffLocked ? "Mode Kasir" : "Mode Pemilik"}
-                </button>
-                {isDemo && (
-                  <span className="text-xs font-semibold bg-[#F59E0B] text-[#071A33] px-2 py-0.5 rounded-full">
-                    Mode Demo
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-300 truncate max-w-[190px]">
-                {shopName}
-              </p>
-            </div>
-          </div>
+          </Link>
 
-          <nav className="hidden lg:flex items-center gap-1">
+          <nav className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 xl:flex">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = pathname === item.href;
@@ -148,7 +124,7 @@ export function AppShell({
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`relative flex min-h-[48px] items-center gap-2 px-3.5 py-2 text-sm font-semibold transition ${
+                  className={`relative flex min-h-[48px] items-center gap-1.5 whitespace-nowrap px-2.5 text-sm font-semibold transition 2xl:px-3.5 ${
                     active
                       ? "text-white"
                       : "text-slate-200 hover:text-white"
@@ -164,9 +140,30 @@ export function AppShell({
             })}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex min-w-0 items-center justify-end gap-2">
+            <div className="hidden min-w-0 text-right 2xl:block">
+              <p className="max-w-[150px] truncate text-xs font-semibold text-white">{shopName}</p>
+              {isDemo && <p className="text-[10px] font-semibold text-amber-300">Mode Demo</p>}
+            </div>
+            {isDemo && (
+              <span className="hidden rounded-full bg-amber-400 px-2 py-1 text-[10px] font-bold text-[#071A33] md:inline-flex 2xl:hidden">
+                Demo
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={toggleStaffMode}
+              title={staffLocked ? "Kembali ke mode pemilik" : "Kunci mode kasir"}
+              className={`shrink-0 rounded-lg px-2.5 py-2 text-[11px] font-bold sm:text-xs ${
+                staffLocked
+                  ? "bg-amber-400 text-[#071A33]"
+                  : "bg-slate-700 text-white hover:bg-slate-600"
+              }`}
+            >
+              {staffLocked ? "Mode Kasir" : "Mode Pemilik"}
+            </button>
             <span
-              className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold sm:px-2.5 sm:text-xs ${
                 online
                   ? "bg-emerald-700 text-white"
                   : "bg-amber-500 text-[#071A33]"
@@ -180,11 +177,11 @@ export function AppShell({
               ) : (
                 <>
                   <WifiOff className="w-3.5 h-3.5" />
-                  <span>Offline</span>
+                  <span className="hidden sm:inline">Offline</span>
                 </>
               )}
             </span>
-            <div className="hidden lg:flex items-center gap-1.5 text-xs text-cyan-200 bg-slate-700 px-2.5 py-1 rounded-lg">
+            <div className="hidden items-center gap-1.5 rounded-lg bg-slate-700 px-2.5 py-1 text-xs text-cyan-200 2xl:flex">
               <ShieldCheck className="w-4 h-4 text-[#1457D9]" />
               <span>Data Terisolasi</span>
             </div>
@@ -205,13 +202,13 @@ export function AppShell({
         </p>
       )}
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 pt-5 pb-32 md:pb-12">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-28 pt-5 xl:pb-12">
         {children}
       </main>
 
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 px-1 py-1 no-print">
-        <div className="grid grid-cols-4 gap-1">
-        {MOBILE_NAV_ITEMS.map((item) => {
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-1 pb-[env(safe-area-inset-bottom)] pt-1 no-print xl:hidden">
+        <div className="grid grid-cols-5 gap-0.5">
+        {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
             return (
@@ -219,7 +216,7 @@ export function AppShell({
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`relative min-h-[54px] flex flex-col items-center justify-center rounded-xl text-xs font-semibold transition ${
+                className={`relative flex min-h-[54px] flex-col items-center justify-center rounded-xl text-[11px] font-semibold transition sm:text-xs ${
                   active
                     ? "bg-cyan-50 text-[#1457D9]"
                     : "text-slate-600 hover:bg-slate-100"

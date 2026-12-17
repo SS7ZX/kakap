@@ -415,7 +415,17 @@ export function VoiceCashier({
         return;
       }
 
-      setDraft(data);
+      setDraft(
+        data.intent === "sale_credit"
+          ? {
+              ...data,
+              paidAmount: Math.min(
+                Math.max(0, data.total),
+                Math.max(0, data.paidAmount)
+              ),
+            }
+          : data
+      );
       setIdempotencyKey(uuidv4());
 
       if (data.intent === "query" && data.queryAnswer) {
@@ -1184,13 +1194,16 @@ export function VoiceCashier({
                   <div className="rounded-xl border border-cyan-200 bg-cyan-50 p-3 space-y-2">
                     <label className="block text-xs font-bold text-slate-700">Uang diterima</label>
                     <input
-                      type="number"
-                      min={draft.total}
-                      value={draft.paidAmount || draft.total}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={String(draft.paidAmount || draft.total)}
                       onChange={(event) => {
                         setWasEdited(true);
-                        setDraft({ ...draft, paidAmount: Math.max(draft.total, Number(event.target.value || draft.total)) });
+                        const digits = event.target.value.replace(/\D/g, "");
+                        setDraft({ ...draft, paidAmount: Math.max(draft.total, digits === "" ? draft.total : Number(digits)) });
                       }}
+                      onFocus={(event) => event.currentTarget.select()}
                       className="w-full min-h-[48px] rounded-xl border border-cyan-300 bg-white px-3 font-bold tabular-nums"
                     />
                     <div className="grid grid-cols-3 gap-2">
@@ -1260,17 +1273,21 @@ export function VoiceCashier({
                       Dibayar Tunai Sekarang (Opsional / DP)
                     </label>
                     <input
-                      type="number"
-                      min={0}
-                      max={draft.total}
-                      value={draft.paidAmount}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={String(draft.paidAmount)}
                       onChange={(e) => {
                         setWasEdited(true);
+                        const digits = e.target.value.replace(/\D/g, "");
                         setDraft({
                           ...draft,
-                          paidAmount: Math.max(0, Number(e.target.value)),
+                          paidAmount: digits === ""
+                            ? 0
+                            : Math.min(draft.total, Math.max(0, Number(digits))),
                         });
                       }}
+                      onFocus={(e) => e.currentTarget.select()}
                       className="w-full min-h-[48px] px-3 rounded-lg border border-amber-300 bg-white font-bold tabular-nums"
                     />
                     <div className="mt-2 grid grid-cols-3 gap-2">
