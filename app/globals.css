@@ -2,9 +2,9 @@
 @import "tailwindcss";
 
 :root {
-  --color-navy: #0F2942;
-  --color-teal: #0D9488;
-  --color-teal-dark: #0F766E;
+  --color-navy: #071A33;
+  --color-cyan: #12C8E8;
+  --color-cyan-dark: #1457D9;
   --color-amber: #F59E0B;
   --color-bg: #F8FAFC;
   --color-surface: #FFFFFF;
@@ -30,7 +30,7 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 a:focus-visible {
-  outline: 2px solid #0D9488;
+  outline: 2px solid #12C8E8;
   outline-offset: 2px;
 }
 
@@ -53,7 +53,7 @@ a:focus-visible {
   .bg-slate-50,
   .bg-slate-100,
   .bg-amber-50,
-  .bg-teal-50,
+  .bg-cyan-50,
   .break-inside-avoid {
     box-shadow: none !important;
   }

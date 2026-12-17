@@ -39,12 +39,14 @@ export async function runWithOptionalTransaction<T>(
   work: (session: mongoose.ClientSession | null) => Promise<T>
 ): Promise<T> {
   const session = await mongoose.startSession();
+  let sessionEnded = false;
   try {
-    let result: T;
     try {
+      let result: T;
       await session.withTransaction(async () => {
         result = await work(session);
       });
+      return result!;
     } catch (error) {
       const err = error as { code?: number; message?: string };
       const standalone =
@@ -58,10 +60,16 @@ export async function runWithOptionalTransaction<T>(
           "Database produksi wajib memakai replica set agar transaksi atomik."
         );
       }
+      if (standalone) {
+        await session.endSession();
+        sessionEnded = true;
+        return work(null);
+      }
       throw error;
     }
-    return result!;
   } finally {
-    await session.endSession();
+    if (!sessionEnded) {
+      await session.endSession();
+    }
   }
 }

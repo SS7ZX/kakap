@@ -1,6 +1,6 @@
-# Arsitektur Kara (Kasir Suara)
+# Arsitektur KaKap (Kasir Lengkap)
 
-Dokumen ini memetakan implementasi nyata Kara untuk use case, domain MongoDB, alur kasir, storefront, transaksi offline, dan lifecycle kasbon.
+Dokumen ini memetakan implementasi nyata KaKap untuk use case, domain MongoDB, alur kasir, storefront, transaksi offline, dan lifecycle kasbon.
 
 ## 1. Use Case Diagram
 

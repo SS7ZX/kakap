@@ -709,10 +709,10 @@ export function VoiceCashier({
       )}
 
       {isDemo && showDemoGuide && (
-        <div className="bg-white border border-[#0D9488] rounded-2xl p-4 space-y-3">
+        <div className="bg-white border border-[#12C8E8] rounded-2xl p-4 space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="font-extrabold text-[#0F2942]">Panduan Uji Coba Cepat</h2>
+              <h2 className="font-extrabold text-[#071A33]">Panduan Uji Coba Cepat</h2>
               <p className="text-sm text-slate-600">Empat langkah untuk memverifikasi suara, kasbon, kulakan, dan pertahanan AI</p>
             </div>
             <button type="button" onClick={() => setShowDemoGuide(false)} className="min-w-[48px] min-h-[48px] rounded-xl border border-slate-300 font-bold" aria-label="Tutup panduan">X</button>
@@ -828,14 +828,14 @@ export function VoiceCashier({
           onClick={() => setVoiceFeedbackOn(!voiceFeedbackOn)}
           title={
             voiceFeedbackOn
-              ? "Suara balasan Kara aktif"
-              : "Suara balasan Kara dibisukan"
+              ? "Suara balasan KaKap aktif"
+              : "Suara balasan KaKap dibisukan"
           }
           className="absolute top-4 right-4 p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1"
         >
           {voiceFeedbackOn ? (
             <>
-              <Volume2 className="w-4 h-4 text-[#0F766E]" />
+              <Volume2 className="w-4 h-4 text-[#1457D9]" />
               <span className="hidden sm:inline">Suara Aktif</span>
             </>
           ) : (
@@ -857,7 +857,7 @@ export function VoiceCashier({
               className={`relative w-22 h-22 rounded-full flex items-center justify-center text-white shadow-lg transition transform active:scale-95 ${
                 isListening
                   ? "bg-rose-600 ring-8 ring-rose-100"
-                  : "bg-[#0F766E] hover:bg-[#0F766E]"
+                  : "bg-[#1457D9] hover:bg-[#1457D9]"
               }`}
             >
               {isListening ? (
@@ -882,7 +882,7 @@ export function VoiceCashier({
             <p className={`mt-3 min-h-[36px] inline-flex items-center px-3 rounded-full font-bold ${
               isListening
                 ? "bg-rose-50 text-rose-700 border border-rose-200"
-                : "bg-teal-50 text-[#0F766E] border border-teal-200"
+                : "bg-cyan-50 text-[#1457D9] border border-cyan-200"
             }`} aria-live="polite">
               {isListening
                 ? "Sedang Mendengarkan"
@@ -917,12 +917,12 @@ export function VoiceCashier({
               setTranscript(e.target.value);
             }}
             placeholder="Atau ketik transaksi di sini..."
-            className="min-w-0 flex-1 min-h-[48px] px-4 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-[#0D9488]"
+            className="min-w-0 flex-1 min-h-[48px] px-4 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-[#12C8E8]"
           />
           <button
             type="submit"
             disabled={isParsing || !transcript.trim()}
-            className="min-h-[56px] px-5 rounded-xl bg-[#0F2942] text-white font-semibold flex items-center gap-2 disabled:opacity-50 hover:bg-slate-800 transition"
+            className="min-h-[56px] px-5 rounded-xl bg-[#071A33] text-white font-semibold flex items-center gap-2 disabled:opacity-50 hover:bg-slate-800 transition"
           >
             <Send className="w-4 h-4" />
             <span>{isParsing ? "Memproses..." : "Proses"}</span>
@@ -939,7 +939,7 @@ export function VoiceCashier({
                 setTranscript(phrase);
                 handleAnalyze(phrase);
               }}
-              className="min-h-[40px] shrink-0 text-xs bg-slate-100 hover:bg-teal-50 hover:text-[#0F766E] text-slate-700 px-4 rounded-full transition text-left"
+              className="min-h-[40px] shrink-0 text-xs bg-slate-100 hover:bg-cyan-50 hover:text-[#1457D9] text-slate-700 px-4 rounded-full transition text-left"
             >
               {phrase}
             </button>
@@ -965,7 +965,7 @@ export function VoiceCashier({
       {draft && (
         <div className={`bg-white rounded-2xl border p-5 space-y-4 ${
           draft.intent === "sale"
-            ? "border-teal-200"
+            ? "border-cyan-200"
             : draft.intent === "sale_credit" || draft.intent === "debt_payment"
               ? "border-amber-200"
               : "border-slate-300"
@@ -980,7 +980,7 @@ export function VoiceCashier({
           )}
           <div className={`rounded-xl border px-4 py-3 ${
             draft.intent === "sale"
-              ? "bg-teal-50 border-teal-200"
+              ? "bg-cyan-50 border-cyan-200"
               : draft.intent === "sale_credit" || draft.intent === "debt_payment"
                 ? "bg-amber-50 border-amber-200"
                 : "bg-slate-100 border-slate-300"
@@ -1000,19 +1000,19 @@ export function VoiceCashier({
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#1457D9]">
                 Konfirmasi Hasil Tafsir
               </span>
               <p className="text-sm text-slate-600">
                 Ucapan: “
-                <span className="font-medium text-[#0F2942]">
+                <span className="font-medium text-[#071A33]">
                   {draft.rawTranscript}
                 </span>
                 ”
               </p>
             </div>
             <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#0F766E]" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[#1457D9]" />
               {draft.parserSource === "gemini"
                 ? "AI Tervalidasi"
                 : "Parser Aturan"}
@@ -1036,14 +1036,14 @@ export function VoiceCashier({
           )}
 
           {draft.intent === "query" && (
-            <div className="bg-teal-50 border border-teal-200 rounded-xl p-4">
-              <p className="font-bold text-[#0F2942] text-base">
+            <div className="bg-cyan-50 border border-cyan-200 rounded-xl p-4">
+              <p className="font-bold text-[#071A33] text-base">
                 {draft.queryAnswer || "Belum ada data transaksi hari ini."}
               </p>
               <button
                 type="button"
                 onClick={cancelDraft}
-                className="mt-3 min-h-[44px] px-4 rounded-xl bg-[#0F2942] text-white text-sm font-semibold"
+                className="mt-3 min-h-[44px] px-4 rounded-xl bg-[#071A33] text-white text-sm font-semibold"
               >
                 Tutup
               </button>
@@ -1059,7 +1059,7 @@ export function VoiceCashier({
               <button
                 type="button"
                 onClick={cancelDraft}
-                className="min-h-[48px] px-5 rounded-xl bg-slate-200 text-[#0F2942] font-semibold"
+                className="min-h-[48px] px-5 rounded-xl bg-slate-200 text-[#071A33] font-semibold"
               >
                 Ulangi Ucapan
               </button>
@@ -1108,7 +1108,7 @@ export function VoiceCashier({
                   type="button"
                   disabled={isSaving}
                   onClick={handleConfirmSave}
-                  className="flex-1 min-h-[56px] rounded-xl bg-[#0F766E] text-white font-bold hover:bg-[#0F766E]"
+                  className="flex-1 min-h-[56px] rounded-xl bg-[#1457D9] text-white font-bold hover:bg-[#1457D9]"
                 >
                   {isSaving ? "Menyimpan..." : "Simpan Pembayaran"}
                 </button>
@@ -1143,7 +1143,7 @@ export function VoiceCashier({
                 </div>
 
                 {draft.intent === "sale" && (
-                  <div className="rounded-xl border border-teal-200 bg-teal-50 p-3 space-y-2">
+                  <div className="rounded-xl border border-cyan-200 bg-cyan-50 p-3 space-y-2">
                     <label className="block text-xs font-bold text-slate-700">Uang diterima</label>
                     <input
                       type="number"
@@ -1153,7 +1153,7 @@ export function VoiceCashier({
                         setWasEdited(true);
                         setDraft({ ...draft, paidAmount: Math.max(draft.total, Number(event.target.value || draft.total)) });
                       }}
-                      className="w-full min-h-[48px] rounded-xl border border-teal-300 bg-white px-3 font-bold tabular-nums"
+                      className="w-full min-h-[48px] rounded-xl border border-cyan-300 bg-white px-3 font-bold tabular-nums"
                     />
                     <div className="grid grid-cols-3 gap-2">
                       {[draft.total, Math.ceil(draft.total / 50000) * 50000, Math.ceil(draft.total / 100000) * 100000].map((amount, index) => (
@@ -1164,13 +1164,13 @@ export function VoiceCashier({
                             setWasEdited(true);
                             setDraft({ ...draft, paidAmount: amount });
                           }}
-                          className="min-h-[48px] rounded-xl border border-teal-300 bg-white px-2 text-xs font-bold"
+                          className="min-h-[48px] rounded-xl border border-cyan-300 bg-white px-2 text-xs font-bold"
                         >
                           Rp {amount.toLocaleString("id-ID")}
                         </button>
                       ))}
                     </div>
-                    <p className="text-sm font-bold text-[#0F766E]">
+                    <p className="text-sm font-bold text-[#1457D9]">
                       Kembalian Rp {Math.max(0, (draft.paidAmount || draft.total) - draft.total).toLocaleString("id-ID")}
                     </p>
                   </div>
@@ -1274,7 +1274,7 @@ export function VoiceCashier({
                   <button
                     type="button"
                     onClick={addEmptyItem}
-                    className="text-xs font-bold text-[#0F766E] flex items-center gap-1"
+                    className="text-xs font-bold text-[#1457D9] flex items-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" /> Tambah Baris
                   </button>
@@ -1304,7 +1304,7 @@ export function VoiceCashier({
                         <button
                           type="button"
                           onClick={() => void saveItemAlias(item.productId!, item.name)}
-                          className="mt-1 min-h-[44px] w-full rounded-lg border border-teal-200 bg-teal-50 px-2 text-[11px] font-bold text-[#0F766E]"
+                          className="mt-1 min-h-[44px] w-full rounded-lg border border-cyan-200 bg-cyan-50 px-2 text-[11px] font-bold text-[#1457D9]"
                         >
                           Simpan koreksi sebagai alias
                         </button>
@@ -1333,7 +1333,7 @@ export function VoiceCashier({
                         }
                         className="w-full min-h-[48px] px-2 rounded-lg border border-slate-300 text-sm text-right font-semibold tabular-nums bg-white"
                       />
-                      <p className="text-[11px] text-right font-bold text-[#0F766E] tabular-nums mt-1">
+                      <p className="text-[11px] text-right font-bold text-[#1457D9] tabular-nums mt-1">
                         Rp {(item.qty * item.unitPrice).toLocaleString("id-ID")}
                       </p>
                     </div>
@@ -1353,7 +1353,7 @@ export function VoiceCashier({
 
               <div className="flex items-center justify-between pt-2 border-t border-slate-200">
                 <span className="font-bold text-slate-600">Total Transaksi</span>
-                <span className="text-xl font-extrabold text-[#0F2942] tabular-nums">
+                <span className="text-xl font-extrabold text-[#071A33] tabular-nums">
                   Rp {draft.total.toLocaleString("id-ID")}
                 </span>
               </div>
@@ -1370,7 +1370,7 @@ export function VoiceCashier({
                   type="button"
                   disabled={isSaving || draft.items.length === 0}
                   onClick={handleConfirmSave}
-                  className="flex-1 min-h-[56px] rounded-xl bg-[#0F766E] text-white font-bold hover:bg-[#0F766E] disabled:opacity-50"
+                  className="flex-1 min-h-[56px] rounded-xl bg-[#1457D9] text-white font-bold hover:bg-[#1457D9] disabled:opacity-50"
                 >
                   {isSaving ? "Menyimpan..." : "Simpan Transaksi"}
                 </button>

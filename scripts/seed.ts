@@ -7,7 +7,7 @@ async function main() {
   const { seedDemoShop } = await import("../lib/seed-data");
   await connectDB();
   const result = await seedDemoShop();
-  console.log("Seed demo Kara (Kasir Suara) berhasil:", result);
+  console.log("Seed demo KaKap (Kasir Lengkap) berhasil:", result);
   process.exit(0);
 }
 

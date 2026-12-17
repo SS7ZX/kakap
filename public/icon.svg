@@ -1,6 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0F2942"/>
-  <rect x="218" y="126" width="76" height="164" rx="38" fill="#FFFFFF"/>
-  <path d="M176 232v18a80 80 0 0 0 160 0v-18" fill="none" stroke="#5EEAD4" stroke-linecap="round" stroke-width="18"/>
-  <path d="M256 330v42m-54 0h108" fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-width="18"/>
+  <rect width="512" height="512" rx="112" fill="#071A33"/>
+  <image href="/logo-mark.png" x="56" y="56" width="400" height="400" preserveAspectRatio="xMidYMid meet"/>
 </svg>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Mic, ArrowLeft } from "lucide-react";
@@ -48,7 +49,14 @@ export default function LoginPage() {
     setError(null);
     try {
       const res = await fetch("/api/auth/demo", { method: "POST" });
-      if (res.ok) router.push("/kasir");
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(data?.error || "Gagal membuka sesi demo.");
+        return;
+      }
+      router.push("/kasir");
+    } catch {
+      setError("Gagal terhubung ke server.");
     } finally {
       setLoading(false);
     }
@@ -59,18 +67,19 @@ export default function LoginPage() {
       <div className="max-w-md w-full mx-auto space-y-5">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-[#0F2942]"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-[#071A33]"
         >
           <ArrowLeft className="w-4 h-4" /> Kembali ke Beranda
         </Link>
 
         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+          <Image src="/logo-full.png" alt="KaKap" width={1937} height={647} className="h-14 w-auto" priority />
           <div>
-            <h1 className="text-2xl font-extrabold text-[#0F2942]">
-              {mode === "login" ? "Masuk ke Kara" : "Daftarkan Warung Anda"}
+            <h1 className="text-2xl font-extrabold text-[#071A33]">
+              {mode === "login" ? "Masuk ke KaKap" : "Daftarkan Warung Anda"}
             </h1>
             <p className="text-sm text-slate-600">
-              Kara (Kasir Suara) - Catat penjualan, stok, dan kasbon cukup bicara
+              KaKap (Kasir Lengkap) - Catat penjualan, stok, dan kasbon
             </p>
           </div>
 
@@ -78,7 +87,7 @@ export default function LoginPage() {
             type="button"
             onClick={handleDemo}
             disabled={loading}
-            className="w-full min-h-[50px] rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-bold flex items-center justify-center gap-2 transition"
+            className="w-full min-h-[50px] rounded-xl bg-[#1457D9] hover:bg-[#0B46B5] text-white font-bold flex items-center justify-center gap-2 transition"
           >
             <Mic className="w-5 h-5" />
             <span>Masuk sebagai Demo (1 Klik)</span>
@@ -147,7 +156,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full min-h-[48px] rounded-xl bg-[#0F2942] text-white font-bold hover:bg-slate-800 transition"
+              className="w-full min-h-[48px] rounded-xl bg-[#071A33] text-white font-bold hover:bg-slate-800 transition"
             >
               {loading
                 ? "Memproses..."
@@ -162,7 +171,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => setMode(mode === "login" ? "register" : "login")}
-              className="font-bold text-[#0F766E] hover:underline"
+              className="font-bold text-[#1457D9] hover:underline"
             >
               {mode === "login" ? "Daftar di sini" : "Masuk"}
             </button>

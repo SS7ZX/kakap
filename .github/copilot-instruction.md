@@ -1,4 +1,4 @@
-# Autonomous Engineering Rules: Kara (Kasir Suara)
+# Autonomous Engineering Rules: KaKap (Kasir Lengkap)
 
 ## Execution Mode (Autonomous End-to-End)
 - Operate in full autonomous execution mode. Do NOT pause between phases to ask for confirmation.
@@ -6,7 +6,7 @@
 - After writing all files, autonomously run `npx tsc --noEmit` and `npm run build` via terminal tools, diagnose any compiler or lint errors, fix them immediately, and re-verify until both commands exit with code `0`.
 
 ## Brand & Copywriting Discipline
-- **Product Name**: **Kara** (singkatan dari **Ka**sir Sua**ra**).
+- **Product Name**: **KaKap** (singkatan dari **Ka**sir Sua**ra**).
 - **Core Tagline**: `Catat penjualan, stok, dan kasbon cukup bicara`
 - **Language & Tone**: Practical, direct, everyday Indonesian tailored for warung owners and micro-UMKM operators.
 - **Strict Copywriting Bans**:

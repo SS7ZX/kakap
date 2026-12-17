@@ -78,7 +78,7 @@ export function DigitalReceiptModal({
 
         <div className="bg-slate-50 border border-dashed border-slate-300 rounded-2xl p-4 space-y-2.5 text-sm">
           <div className="text-center border-b border-slate-200 pb-2">
-            <p className="font-extrabold text-base text-[#0F2942]">
+            <p className="font-extrabold text-base text-[#071A33]">
               {receipt.shopName}
             </p>
             <p className="text-xs text-slate-500">
@@ -113,7 +113,7 @@ export function DigitalReceiptModal({
           </div>
 
           <div className="border-t border-slate-200 pt-2 space-y-1">
-            <div className="flex justify-between font-extrabold text-base text-[#0F2942]">
+            <div className="flex justify-between font-extrabold text-base text-[#071A33]">
               <span>Total</span>
               <span>Rp {receipt.total.toLocaleString("id-ID")}</span>
             </div>
@@ -136,7 +136,7 @@ export function DigitalReceiptModal({
           <button
             type="button"
             onClick={shareWhatsApp}
-            className="flex-1 min-h-[48px] px-4 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-bold text-sm flex items-center justify-center gap-2"
+            className="flex-1 min-h-[48px] px-4 rounded-xl bg-[#1457D9] hover:bg-[#0B46B5] text-white font-bold text-sm flex items-center justify-center gap-2"
           >
             <MessageCircle className="w-4 h-4" />
             <span>Kirim Struk WA</span>
@@ -144,7 +144,7 @@ export function DigitalReceiptModal({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[48px] px-4 rounded-xl bg-[#0F2942] text-white font-bold text-sm"
+            className="min-h-[48px] px-4 rounded-xl bg-[#071A33] text-white font-bold text-sm"
           >
             Selesai
           </button>

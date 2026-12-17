@@ -31,7 +31,7 @@ export function StorefrontQRModal({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="min-h-[48px] px-4 rounded-xl bg-[#0F2942] hover:bg-slate-800 text-white text-sm font-bold flex items-center gap-2"
+        className="min-h-[48px] px-4 rounded-xl bg-[#071A33] hover:bg-slate-800 text-white text-sm font-bold flex items-center gap-2"
       >
         <QrCode className="w-4 h-4 text-[#F59E0B]" />
         <span>Etalase & QR Warung</span>
@@ -41,7 +41,7 @@ export function StorefrontQRModal({
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div role="dialog" aria-modal="true" aria-labelledby="qr-title" className="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
-              <h2 id="qr-title" className="font-extrabold text-lg text-[#0F2942]">
+              <h2 id="qr-title" className="font-extrabold text-lg text-[#071A33]">
                 Etalase Daring Warung
               </h2>
               <button
@@ -58,8 +58,8 @@ export function StorefrontQRModal({
             </p>
 
             <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 inline-flex flex-col items-center">
-              <QRCodeSVG value={storefrontUrl} size={176} fgColor="#0F2942" />
-              <span className="mt-2 font-bold text-sm text-[#0F2942]">
+              <QRCodeSVG value={storefrontUrl} size={176} fgColor="#071A33" />
+              <span className="mt-2 font-bold text-sm text-[#071A33]">
                 {shopName}
               </span>
             </div>
@@ -86,7 +86,7 @@ export function StorefrontQRModal({
                 href={`/toko/${slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 min-h-[46px] px-3 rounded-xl bg-[#0F766E] text-white text-sm font-bold flex items-center justify-center gap-1.5"
+                className="flex-1 min-h-[46px] px-3 rounded-xl bg-[#1457D9] text-white text-sm font-bold flex items-center justify-center gap-1.5"
               >
                 <ExternalLink className="w-4 h-4" />
                 <span>Buka Etalase</span>

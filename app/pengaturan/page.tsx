@@ -169,7 +169,7 @@ export default function PengaturanPage() {
       type: syncedAcrossTabs ? "success" : "error",
       text: syncedAcrossTabs
         ? "Mode Kasir aktif. Pengaturan toko kini dikunci dengan PIN Pemilik."
-        : "Mode Kasir aktif di tab ini. Browser tidak mendukung sinkronisasi; tutup tab Kara lainnya.",
+        : "Mode Kasir aktif di tab ini. Browser tidak mendukung sinkronisasi; tutup tab KaKap lainnya.",
     });
   };
 
@@ -251,7 +251,7 @@ export default function PengaturanPage() {
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-extrabold text-[#0F2942]">
+            <h1 className="text-2xl font-extrabold text-[#071A33]">
               Pengaturan Toko
             </h1>
             <p className="text-xs text-slate-500">
@@ -287,7 +287,7 @@ export default function PengaturanPage() {
             <div className="flex items-center gap-2.5 text-amber-800">
               <Lock className="w-6 h-6 text-[#92400E]" />
               <div>
-                <h2 className="font-extrabold text-lg text-[#0F2942]">
+                <h2 className="font-extrabold text-lg text-[#071A33]">
                   Pengaturan Dikunci (Mode Kasir Aktif)
                 </h2>
                 <p className="text-xs text-slate-600">
@@ -311,7 +311,7 @@ export default function PengaturanPage() {
               />
               <button
                 type="submit"
-                className="min-h-[48px] px-5 rounded-xl bg-[#0F2942] text-white font-bold text-sm flex items-center gap-2"
+                className="min-h-[48px] px-5 rounded-xl bg-[#071A33] text-white font-bold text-sm flex items-center gap-2"
               >
                 <Unlock className="w-4 h-4" />
                 <span>Buka Kunci Pemilik</span>
@@ -325,8 +325,8 @@ export default function PengaturanPage() {
               onSubmit={handleSaveProfile}
               className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4"
             >
-              <div className="flex items-center gap-2 font-bold text-base text-[#0F2942]">
-                <Store className="w-5 h-5 text-[#0F766E]" />
+              <div className="flex items-center gap-2 font-bold text-base text-[#071A33]">
+                <Store className="w-5 h-5 text-[#1457D9]" />
                 <h2>Profil Warung & Etalase Publik</h2>
               </div>
 
@@ -392,7 +392,7 @@ export default function PengaturanPage() {
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="min-h-[48px] px-5 rounded-xl bg-[#0F766E] hover:bg-[#0F766E] text-white font-bold text-sm flex items-center gap-2 transition"
+                className="min-h-[48px] px-5 rounded-xl bg-[#1457D9] hover:bg-[#1457D9] text-white font-bold text-sm flex items-center gap-2 transition"
               >
                 <Save className="w-4 h-4" />
                 <span>
@@ -404,8 +404,8 @@ export default function PengaturanPage() {
             {/* 2. PIN Pemilik & Saklar Mode Kasir */}
             <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-bold text-base text-[#0F2942]">
-                  <KeyRound className="w-5 h-5 text-[#0F766E]" />
+                <div className="flex items-center gap-2 font-bold text-base text-[#071A33]">
+                  <KeyRound className="w-5 h-5 text-[#1457D9]" />
                   <h2>PIN Pemilik & Kunci Mode Kasir</h2>
                 </div>
                 <span
@@ -440,7 +440,7 @@ export default function PengaturanPage() {
                   <button
                     type="submit"
                     disabled={savingPin}
-                    className="min-h-[48px] px-4 rounded-xl bg-[#0F2942] text-white text-sm font-bold"
+                    className="min-h-[48px] px-4 rounded-xl bg-[#071A33] text-white text-sm font-bold"
                   >
                     {savingPin ? "Menyimpan..." : "Simpan PIN"}
                   </button>
@@ -460,7 +460,7 @@ export default function PengaturanPage() {
             {/* 3. Reset Data Demo (Khusus Sesi Demo) */}
             {session.isDemo && (
               <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
-                <h2 className="font-bold text-base text-[#0F2942]">
+                <h2 className="font-bold text-base text-[#071A33]">
                   Reset Data Demo Warung Bu Sari
                 </h2>
                 <p className="text-sm text-slate-600">
@@ -470,7 +470,7 @@ export default function PengaturanPage() {
                   type="button"
                   onClick={handleResetDemo}
                   disabled={resetting}
-                  className="min-h-[48px] px-5 rounded-xl bg-amber-500 hover:bg-amber-600 text-[#0F2942] font-bold flex items-center gap-2"
+                  className="min-h-[48px] px-5 rounded-xl bg-amber-500 hover:bg-amber-600 text-[#071A33] font-bold flex items-center gap-2"
                 >
                   <RotateCcw className="w-4 h-4" />
                   <span>
@@ -484,7 +484,7 @@ export default function PengaturanPage() {
 
         {/* 4. Ringkasan Tata Kelola Keamanan Usaha */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
-          <div className="flex items-center gap-2 text-[#0F766E] font-bold">
+          <div className="flex items-center gap-2 text-[#1457D9] font-bold">
             <ShieldCheck className="w-5 h-5" />
             <h2>Perlindungan Privasi & Keamanan Data Usaha</h2>
           </div>

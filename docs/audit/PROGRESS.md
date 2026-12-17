@@ -1,4 +1,4 @@
-# PROGRESS — Kara V2
+# PROGRESS — KaKap V2
 
 ## 2026-12-15
 

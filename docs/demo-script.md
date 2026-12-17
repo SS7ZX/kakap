@@ -1,4 +1,4 @@
-# Panduan Demo End-to-End Kara
+# Panduan Demo End-to-End KaKap
 
 Dokumen ini adalah runbook operator sekaligus naskah presentasi. Ikuti langkah yang cocok untuk durasi acara. Demo harus memperlihatkan sistem yang benar-benar berjalan; jangan mengarang hasil, membuka data pelanggan sungguhan, atau menyebut transaksi tersimpan sebelum aplikasi mengonfirmasi sukses.
 
@@ -26,7 +26,7 @@ Dalam demonstrasi, tunjukkan satu alur usaha yang utuh:
 9. Buka laporan, cetak rekap, tutup hari, atau unduh CSV sesuai waktu.
 10. Opsional: tunjukkan antrean offline, koreksi/void, dan batas Mode Kasir.
 
-**Pesan inti:** suara mempercepat input, tetapi pengguna tetap memegang kendali. Kara menampilkan draft, server memvalidasi dan menghitung ulang, lalu pengguna menyimpan secara sadar.
+**Pesan inti:** suara mempercepat input, tetapi pengguna tetap memegang kendali. KaKap menampilkan draft, server memvalidasi dan menghitung ulang, lalu pengguna menyimpan secara sadar.
 
 ## 2. Batas dan aturan demo yang aman
 
@@ -39,7 +39,7 @@ Dalam demonstrasi, tunjukkan satu alur usaha yang utuh:
 - Jangan menjanjikan parser selalu benar, offline penuh, backup penuh, akurasi produksi, atau keamanan yang belum diuji.
 - Teks yang diketik dan hasil pengenalan suara melewati endpoint parser yang sama. Jika `GEMINI_API_KEY` aktif, teks ternormalisasi serta hingga 60 nama produk dan 60 nama pelanggan dapat dikirim ke Gemini. Field nomor telepon tersimpan, HPP, stok, dan saldo tidak ditambahkan sebagai konteks terpisah; tetapi apa pun yang diketik atau diucapkan di dalam transkrip dapat ikut dikirim sebagai teks.
 - Jangan memasukkan nomor telepon atau data pribadi ke ucapan/teks transaksi saat Gemini aktif. Jika ragu, kosongkan `GEMINI_API_KEY` pada environment demo dan gunakan fallback lokal.
-- Pengenalan suara browser dapat memakai layanan pihak ketiga sebelum teks mencapai Kara. Mengosongkan `GEMINI_API_KEY` hanya menonaktifkan Gemini; untuk menghindari pengenalan suara browser, gunakan input ketik. Lihat [pengungkapan AI](competition-ai-disclosure.md).
+- Pengenalan suara browser dapat memakai layanan pihak ketiga sebelum teks mencapai KaKap. Mengosongkan `GEMINI_API_KEY` hanya menonaktifkan Gemini; untuk menghindari pengenalan suara browser, gunakan input ketik. Lihat [pengungkapan AI](competition-ai-disclosure.md).
 - Jika respons hilang atau timeout setelah menekan simpan, ucapkan “status transaksi belum terkonfirmasi”, bukan “pasti tersimpan” atau “pasti belum tersimpan”. Jangan buat transaksi baru; pulihkan koneksi dan ikuti retry/sinkronisasi bawaan agar kunci idempotensi yang sama dipakai.
 - Jika Gemini tidak boleh menerima data saat demo, kosongkan `GEMINI_API_KEY` di environment demo dan pastikan label parser menunjukkan fallback aturan lokal. Jangan mengubah `.env.local` yang sedang dipakai sesi lain.
 
@@ -155,7 +155,7 @@ Alur wajib adalah draft → read-back → konfirmasi pengguna → status server 
 
 **Ucapkan:**
 
-> “Di warung, penjaga sering melayani orang sambil mengingat barang, uang, dan kasbon. Kara membantu mencatat lebih cepat lewat suara atau ketik. Yang penting, hasil suara tidak langsung masuk pembukuan: selalu ada draft yang bisa diperiksa.”
+> “Di warung, penjaga sering melayani orang sambil mengingat barang, uang, dan kasbon. KaKap membantu mencatat lebih cepat lewat suara atau ketik. Yang penting, hasil suara tidak langsung masuk pembukuan: selalu ada draft yang bisa diperiksa.”
 
 **Tampilkan:** landing page dan contoh struk. Jangan mulai dengan daftar panjang fitur.
 
@@ -221,7 +221,7 @@ Beli telur dua kilo enam puluh ribu
 
 **Tutup dengan:**
 
-> “Kara membantu pencatatan, bukan menggantikan pemeriksaan pemilik. Test otomatis lokal kami lulus, tetapi uji lima pemilik warung, perangkat fisik, dan database deployment nyata masih menjadi pekerjaan sebelum klaim siap production.”
+> “KaKap membantu pencatatan, bukan menggantikan pemeriksaan pemilik. Test otomatis lokal kami lulus, tetapi uji lima pemilik warung, perangkat fisik, dan database deployment nyata masih menjadi pekerjaan sebelum klaim siap production.”
 
 ## 6. Walkthrough penuh 8-12 menit
 
@@ -402,7 +402,7 @@ Periksa label sumber parser. Jangan menyebut hasil fallback sebagai hasil Gemini
 
 - Pilih **Salin Rincian Pesanan** bila tersedia.
 - Tunjukkan isi yang tersalin hanya bila dapat dilakukan tanpa mengungkap nomor nyata.
-- Jelaskan WhatsApp adalah kanal eksternal, bukan layanan Kara.
+- Jelaskan WhatsApp adalah kanal eksternal, bukan layanan KaKap.
 
 ## 10. Reset dan pembersihan setelah demo
 
@@ -467,7 +467,7 @@ Periksa label sumber parser. Jangan menyebut hasil fallback sebagai hasil Gemini
 - “Semua kemungkinan IDOR sudah terbukti tertutup.”
 - “Sudah production-ready atau tersertifikasi.”
 - “AI tidak pernah mengirim data keluar.”
-- “Kara memproses pembayaran WhatsApp.”
+- “KaKap memproses pembayaran WhatsApp.”
 - “CSV adalah backup lengkap.”
 - “Void membuktikan uang tunai telah benar-benar dikembalikan.”
 - “Lima pemilik warung sudah menyetujui,” sebelum studi dilakukan.
@@ -476,7 +476,7 @@ Periksa label sumber parser. Jangan menyebut hasil fallback sebagai hasil Gemini
 
 **Apa yang paling penting?**
 
-> “Kara menghubungkan input cepat dengan pembukuan yang tetap harus dikonfirmasi manusia. Kami mengutamakan transaksi yang bisa diperiksa, bukan mengklaim AI selalu benar.”
+> “KaKap menghubungkan input cepat dengan pembukuan yang tetap harus dikonfirmasi manusia. Kami mengutamakan transaksi yang bisa diperiksa, bukan mengklaim AI selalu benar.”
 
 **Apa yang terjadi jika AI mati?**
 

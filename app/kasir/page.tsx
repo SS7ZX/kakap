@@ -73,7 +73,7 @@ export default function KasirPage() {
   if (!session) {
     return (
       <div className="min-h-screen flex items-center justify-center text-slate-500">
-        Memuat Kara (Kasir Suara)...
+        Memuat KaKap (Kasir Lengkap)...
       </div>
     );
   }
@@ -85,7 +85,7 @@ export default function KasirPage() {
   return (
     <AppShell shopName={session.shopName} isDemo={session.isDemo}>
       <div className="space-y-5">
-        <h1 className="text-2xl font-extrabold text-[#0F2942]">Kasir</h1>
+        <h1 className="text-2xl font-extrabold text-[#071A33]">Kasir</h1>
         {reportError && (
           <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
             {reportError} <button type="button" onClick={loadData} className="ml-2 min-h-[44px] underline">Coba lagi</button>
@@ -96,13 +96,13 @@ export default function KasirPage() {
           <div className="grid grid-cols-3 gap-3">
             <div>
               <p className="text-xs text-slate-500 font-medium">Omzet Hari Ini</p>
-              <p className="text-base sm:text-lg font-extrabold text-[#0F2942] tabular-nums">
+              <p className="text-base sm:text-lg font-extrabold text-[#071A33] tabular-nums">
                 Rp {revenueToday.toLocaleString("id-ID")}
               </p>
             </div>
             <div>
               <p className="text-xs text-slate-500 font-medium">Untung Kasar</p>
-              <p className="text-base sm:text-lg font-extrabold text-[#0F766E] tabular-nums">
+              <p className="text-base sm:text-lg font-extrabold text-[#1457D9] tabular-nums">
                 Rp {(daily?.summary.grossProfit ?? 0).toLocaleString("id-ID")}
               </p>
             </div>
@@ -117,12 +117,12 @@ export default function KasirPage() {
           <div>
             <div className="flex justify-between text-xs text-slate-500 mb-1">
               <span>Target Harian: Rp {targetToday.toLocaleString("id-ID")}</span>
-              <span className="font-bold text-[#0F766E] tabular-nums">{targetPct}%</span>
+              <span className="font-bold text-[#1457D9] tabular-nums">{targetPct}%</span>
             </div>
             <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
               <div
                 style={{ width: `${targetPct}%` }}
-                className="h-full bg-[#0F766E] transition-all motion-reduce:transition-none"
+                className="h-full bg-[#1457D9] transition-all motion-reduce:transition-none"
               />
             </div>
           </div>
@@ -149,7 +149,7 @@ export default function KasirPage() {
           </div>
         )}
 
-        {/* Komponen Utama Kasir Suara */}
+        {/* Komponen Utama KaKap Kasir Lengkap */}
         <VoiceCashier
           shopName={session.shopName}
           shopId={session.shopId}
@@ -159,7 +159,7 @@ export default function KasirPage() {
 
         {/* Riwayat Transaksi Hari Ini */}
         <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-          <h2 className="font-bold text-base text-[#0F2942]">
+          <h2 className="font-bold text-base text-[#071A33]">
             Transaksi Hari Ini ({daily?.summary.saleCount ?? 0})
           </h2>
           {daily && (daily.recentTransactions?.length ?? 0) > 0 ? (
@@ -176,7 +176,7 @@ export default function KasirPage() {
                         minute: "2-digit",
                       })}
                     </span>
-                    <p className="text-sm font-semibold text-[#0F2942]">
+                    <p className="text-sm font-semibold text-[#071A33]">
                       {tx.rawTranscript || "Transaksi"}
                     </p>
                     <p className="text-xs font-bold text-slate-600">
@@ -195,7 +195,7 @@ export default function KasirPage() {
                     className={`font-bold text-sm tabular-nums ${
                       tx.type === "sale_credit"
                         ? "text-[#92400E]"
-                        : "text-[#0F766E]"
+                        : "text-[#1457D9]"
                     }`}
                   >
                     Rp {tx.total.toLocaleString("id-ID")}

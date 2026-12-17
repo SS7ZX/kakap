@@ -4,7 +4,7 @@ Dokumen ini bukan nasihat hukum. Peserta wajib membaca aturan lomba resmi yang d
 
 ## Penggunaan AI dalam Proyek
 
-Kara menggunakan:
+KaKap menggunakan:
 
 - Gemini 2.5 Flash untuk menafsirkan ucapan menjadi struktur transaksi.
 - Fallback parser lokal untuk keadaan API key kosong, timeout, kuota habis, atau respons tidak valid.
@@ -14,16 +14,16 @@ Kara menggunakan:
 
 Gunakan kalimat berikut bila penyelenggara meminta pengakuan bantuan AI:
 
-> Kara dikembangkan dengan bantuan alat rekayasa dan pemeriksaan berbasis AI. AI digunakan untuk bantuan implementasi, pengujian, dan pemeriksaan, sementara keputusan produk, konfigurasi, data uji, serta verifikasi akhir tetap dilakukan oleh tim peserta.
+> KaKap dikembangkan dengan bantuan alat rekayasa dan pemeriksaan berbasis AI. AI digunakan untuk bantuan implementasi, pengujian, dan pemeriksaan, sementara keputusan produk, konfigurasi, data uji, serta verifikasi akhir tetap dilakukan oleh tim peserta.
 
 ## Transparansi Suara
 
 Ucapkan kepada juri:
 
-- Input yang diketik dan hasil pengenalan suara browser sama-sama dikirim ke endpoint parser Kara.
+- Input yang diketik dan hasil pengenalan suara browser sama-sama dikirim ke endpoint parser KaKap.
 - Jika `GEMINI_API_KEY` aktif, parser mengirim teks ternormalisasi dan hingga 60 nama produk serta 60 nama pelanggan ke Gemini 2.5 Flash. Ini berlaku juga untuk input ketik.
 - Field nomor telepon pelanggan, HPP, stok, dan saldo kasbon tidak ditambahkan sebagai konteks terpisah ke payload Gemini. Namun, isi transkrip dikirim sebagai teks; nomor atau data pribadi yang diketik/diucapkan di dalamnya dapat ikut terkirim. Jangan masukkan data pribadi ke teks transaksi.
-- Pengenalan suara dapat memproses audio melalui layanan pihak ketiga yang dipilih browser/perangkat sebelum hasil teks dikirim ke Kara.
+- Pengenalan suara dapat memproses audio melalui layanan pihak ketiga yang dipilih browser/perangkat sebelum hasil teks dikirim ke KaKap.
 - Mengosongkan `GEMINI_API_KEY` memakai parser aturan lokal dan mencegah pengiriman ke Gemini, tetapi tidak mengubah layanan pengenalan suara browser. Gunakan input ketik untuk menghindari pemrosesan mikrofon tersebut.
 
 ## Verifikasi Sebelum Presentasi

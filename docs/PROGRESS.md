@@ -1,4 +1,4 @@
-# Progress Kara V3
+# Progress KaKap V3
 
 Tanggal: 2026-12-15
 
@@ -88,7 +88,7 @@ Perubahan dan bukti terbaru pada branch ini:
 - Laporan harian tidak menghitung transaksi void sebagai penjualan/utang baru; koreksi void tidak dianggap sebagai uang cicilan. Saldo historis diringkas oleh agregasi DB yang mengecualikan utang transaksi void.
 - Laporan memakai tanggal Asia/Jakarta untuk bucket tren dan membulatkan nilai per baris sesuai Rupiah integer.
 - Tanggal kalender tidak valid pada endpoint laporan harian dan tutup hari ditolak dengan HTTP 400 (diverifikasi E2E).
-- Kunci Mode Kasir disinkronkan lintas-tab melalui `BroadcastChannel`; tab lain menutup laporan pemilik dan memuat ulang setelah mode dikunci/dibuka. Browser tanpa dukungan channel menampilkan peringatan untuk menutup tab Kara lain.
+- Kunci Mode Kasir disinkronkan lintas-tab melalui `BroadcastChannel`; tab lain menutup laporan pemilik dan memuat ulang setelah mode dikunci/dibuka. Browser tanpa dukungan channel menampilkan peringatan untuk menutup tab KaKap lain.
 - Dialog PIN pemilik mengembalikan fokus ke pemicu, fokus awal ke kolom PIN, menjebak Tab/Shift+Tab di dialog, dan menutup lewat Escape; E2E keyboard dan axe untuk dialog lulus.
 - Grafik laporan dan indikator target kasir meniadakan transisi CSS saat `prefers-reduced-motion: reduce`; E2E memeriksa computed style dan lulus.
 - PWA install metadata dan ketiga ikon PNG diverifikasi dimensi sebenarnya; service worker menyimpan landing publik, manifest, dan ikon untuk offline shell. Pengujian belum memasang aplikasi pada perangkat Android nyata.

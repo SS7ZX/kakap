@@ -66,7 +66,7 @@ export async function getSession(): Promise<SessionPayload | null> {
       userId: String(payload.userId),
       shopId: String(payload.shopId),
       email: String(payload.email || ""),
-      shopName: String(payload.shopName || "Warung Kara"),
+      shopName: String(payload.shopName || "Warung KaKap"),
       shopSlug: String(payload.shopSlug || "warung-bu-sari"),
       isDemo,
       ...(isDemo ? { demoInstanceId: String(payload.demoInstanceId) } : {}),

@@ -1,6 +1,6 @@
-# Kara (Kasir Suara)
+# KaKap (Kasir Lengkap)
 
-Kara adalah aplikasi kasir suara untuk warung dan UMKM mikro. Pemilik dapat mencatat penjualan, kulakan, stok, kasbon, laporan, dan pesanan etalase langsung dari ucapan atau teks.
+KaKap adalah aplikasi kasir lengkap untuk warung dan UMKM mikro. Pemilik dapat mencatat penjualan, kulakan, stok, kasbon, laporan, dan pesanan etalase langsung dari ucapan atau teks.
 
 ## Persyaratan
 
@@ -31,6 +31,7 @@ copy .env.example .env.local
 MONGODB_URI=mongodb://127.0.0.1:27017/kara
 JWT_SECRET=ganti_dengan_rahasia_panjang_yang_unik
 GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.5-flash-lite
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
@@ -114,6 +115,6 @@ Kode proyek ini menggunakan Next.js, React, Mongoose, Zod, Jose, bcryptjs, Lucid
 
 Diagram UML use case, domain, sequence, activity, dan state machine tersedia di [Dokumentasi Arsitektur UML](docs/UML_ARCHITECTURE.md).
 
-Penjelasan mendalam tentang produk, arsitektur, model data, alur uang/suara/offline, API, keamanan, `tsconfig.json`, setup, dan batas pengujian tersedia di [Panduan Lengkap Proyek Kara](docs/PROJECT-EXPLANATION.md).
+Penjelasan mendalam tentang produk, arsitektur, model data, alur uang/suara/offline, API, keamanan, `tsconfig.json`, setup, dan batas pengujian tersedia di [Panduan Lengkap Proyek KaKap](docs/PROJECT-EXPLANATION.md).
 
 Runbook rehearsal, naskah demo 3 menit dan 8–12 menit, alur cadangan, checklist operator, serta batas klaim demo tersedia di [Panduan Demo End-to-End](docs/demo-script.md).# kakap

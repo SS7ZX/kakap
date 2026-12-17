@@ -1,3 +1,11 @@
+import dotenv from "dotenv";
+
+// npm lifecycle scripts run outside Next.js, so Next.js's environment
+// loader is not available to prestart.
+dotenv.config({ path: ".env.production" });
+dotenv.config({ path: ".env.local" });
+dotenv.config();
+
 const uri = process.env.MONGODB_URI;
 const jwtSecret = process.env.JWT_SECRET;
 

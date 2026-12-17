@@ -1,8 +1,8 @@
-# Pertanyaan Juri dan Jawaban Kara
+# Pertanyaan Juri dan Jawaban KaKap
 
-## 1. Masalah apa yang diselesaikan Kara?
+## 1. Masalah apa yang diselesaikan KaKap?
 
-Kara membantu warung mencatat penjualan, kasbon, kulakan, dan stok saat penjaga sedang melayani. Suara mempercepat input, tetapi input ketik tetap tersedia.
+KaKap membantu warung mencatat penjualan, kasbon, kulakan, dan stok saat penjaga sedang melayani. Suara mempercepat input, tetapi input ketik tetap tersedia.
 
 ## 2. Mengapa memakai suara?
 
@@ -88,7 +88,7 @@ CSV berisi semua transaksi pada tanggal Asia/Jakarta yang dipilih, termasuk stat
 
 Pagination dan agregasi diuji dengan fixture in-memory 1.000 produk, 500 pelanggan, dan 20.000 transaksi/mutasi. Itu bukan benchmark HTTP/Atlas dan tidak menjamin kapasitas produksi.
 
-## 23. Apakah Kara memenuhi aksesibilitas dan performa lomba?
+## 23. Apakah KaKap memenuhi aksesibilitas dan performa lomba?
 
 Axe dan Lighthouse mobile production diuji pada landing, login, kasir, kasbon, katalog, laporan, pengaturan, dan etalase. Skor tiap rute memenuhi ambang 90/95/95; skor kasir terendah adalah 94/100/100. Zoom browser 200% nyata dan perangkat fisik tetap belum diuji.
 

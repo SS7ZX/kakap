@@ -88,7 +88,7 @@ export async function POST() {
   } catch (error) {
     console.error(
       "Demo session request failed",
-      error instanceof Error ? error.name : "UnknownError"
+      error instanceof Error ? `${error.name}: ${error.message}` : error
     );
     return NextResponse.json(
       { error: "Gagal membuka sesi demo." },

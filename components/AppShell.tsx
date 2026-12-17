@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -104,12 +105,14 @@ export function AppShell({
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F2942]">
-      <header className="sticky top-0 z-30 bg-[#0F2942] text-white px-4 py-3 no-print">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#071A33]">
+      <header className="sticky top-0 z-30 bg-[#071A33] text-white px-4 py-3 no-print">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-[#0F766E] flex items-center justify-center font-extrabold text-lg">
-              K
+            <Image src="/logo-mark.png" alt="" width={512} height={512} className="h-10 w-10" priority />
+            <div className="leading-tight">
+              <div className="font-bold text-lg tracking-tight">KaKap</div>
+              <div className="text-[11px] text-cyan-200 font-medium">Kasir Lengkap</div>
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -118,18 +121,14 @@ export function AppShell({
                   onClick={toggleStaffMode}
                   className={`min-h-[48px] px-3 rounded-xl text-xs font-bold ${
                     staffLocked
-                      ? "bg-amber-500 text-[#0F2942]"
+                      ? "bg-amber-500 text-[#071A33]"
                       : "bg-slate-700 text-white"
                   }`}
                 >
                   {staffLocked ? "Mode Kasir" : "Mode Pemilik"}
                 </button>
-                <span className="font-bold text-lg tracking-tight">Kara</span>
-                <span className="text-[11px] text-teal-200 font-medium hidden sm:inline">
-                  Kasir Suara
-                </span>
                 {isDemo && (
-                  <span className="text-xs font-semibold bg-[#F59E0B] text-[#0F2942] px-2 py-0.5 rounded-full">
+                  <span className="text-xs font-semibold bg-[#F59E0B] text-[#071A33] px-2 py-0.5 rounded-full">
                     Mode Demo
                   </span>
                 )}
@@ -158,7 +157,7 @@ export function AppShell({
                   <Icon className="w-4 h-4" />
                   {item.label}
                   {active && (
-                    <span className="absolute bottom-0 left-3 right-3 h-1 rounded-t bg-[#0F766E]" />
+                    <span className="absolute bottom-0 left-3 right-3 h-1 rounded-t bg-[#1457D9]" />
                   )}
                 </Link>
               );
@@ -170,7 +169,7 @@ export function AppShell({
               className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg ${
                 online
                   ? "bg-emerald-700 text-white"
-                  : "bg-amber-500 text-[#0F2942]"
+                  : "bg-amber-500 text-[#071A33]"
               }`}
             >
               {online ? (
@@ -185,8 +184,8 @@ export function AppShell({
                 </>
               )}
             </span>
-            <div className="hidden lg:flex items-center gap-1.5 text-xs text-teal-200 bg-slate-700 px-2.5 py-1 rounded-lg">
-              <ShieldCheck className="w-4 h-4 text-[#0F766E]" />
+            <div className="hidden lg:flex items-center gap-1.5 text-xs text-cyan-200 bg-slate-700 px-2.5 py-1 rounded-lg">
+              <ShieldCheck className="w-4 h-4 text-[#1457D9]" />
               <span>Data Terisolasi</span>
             </div>
           </div>
@@ -222,12 +221,12 @@ export function AppShell({
                 aria-current={active ? "page" : undefined}
                 className={`relative min-h-[54px] flex flex-col items-center justify-center rounded-xl text-xs font-semibold transition ${
                   active
-                    ? "bg-teal-50 text-[#0F766E]"
+                    ? "bg-cyan-50 text-[#1457D9]"
                     : "text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {active && (
-                  <span className="absolute top-0 left-3 right-3 h-1 rounded-b bg-[#0F766E]" />
+                  <span className="absolute top-0 left-3 right-3 h-1 rounded-b bg-[#1457D9]" />
                 )}
                 <Icon className="w-5 h-5 mb-0.5" />
                 <span>{item.label}</span>

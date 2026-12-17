@@ -19,14 +19,14 @@ const bodyFont = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Kara (Kasir Suara) - Catat Penjualan, Stok & Kasbon Cukup Bicara",
+  title: "KaKap (Kasir Lengkap) - Catat Penjualan, Stok & Kasbon",
   description:
-    "Aplikasi kasir suara untuk warung dan UMKM mikro. Catat penjualan, pantau stok, kelola kasbon, dan buka etalase warung tanpa repot mengetik.",
+    "Aplikasi kasir lengkap untuk warung dan UMKM mikro. Catat penjualan, pantau stok, kelola kasbon, dan buka etalase warung.",
   manifest: "/manifest.json",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0F2942",
+  themeColor: "#071A33",
   width: "device-width",
   initialScale: 1,
 };
@@ -38,7 +38,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="id" className={`${headingFont.variable} ${bodyFont.variable}`}>
-      <body className="min-h-screen bg-[#F8FAFC] text-[#0F2942] antialiased selection:bg-[#0F766E]/20">
+      <body className="min-h-screen bg-[#F8FAFC] text-[#071A33] antialiased selection:bg-[#1457D9]/20">
         <ServiceWorker />
         {children}
       </body>

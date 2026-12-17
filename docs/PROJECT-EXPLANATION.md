@@ -1,14 +1,14 @@
-# Panduan Lengkap Proyek Kara
+# Panduan Lengkap Proyek KaKap
 
-Dokumen ini menjelaskan implementasi Kara berdasarkan source code dan hasil pengujian yang tercatat pada 15 Desember 2026. Cocok untuk onboarding developer, bahan presentasi, dokumentasi teknis, dan dasar penjelasan kepada juri.
+Dokumen ini menjelaskan implementasi KaKap berdasarkan source code dan hasil pengujian yang tercatat pada 15 Desember 2026. Cocok untuk onboarding developer, bahan presentasi, dokumentasi teknis, dan dasar penjelasan kepada juri.
 
 > **Ringkasan siap salin**
 >
-> Kara adalah aplikasi kasir berbasis web untuk warung dan usaha mikro. Pengguna dapat mencatat penjualan, kasbon, kulakan, stok, dan laporan melalui ucapan atau input teks. Aplikasi dibuat dengan Next.js 16, React 19, TypeScript, MongoDB, dan Mongoose. Input suara diubah menjadi transkrip oleh kemampuan speech recognition browser, lalu server mencoba memahami transkrip dengan Gemini 2.5 Flash jika API key tersedia. Jika layanan AI tidak tersedia, parser aturan lokal menjadi fallback. Hasil parser selalu menjadi draft yang harus diperiksa dan dikonfirmasi sebelum transaksi disimpan. Server menghitung ulang harga berdasarkan katalog, mencatat Rupiah sebagai bilangan bulat, membatasi data berdasarkan toko, dan menggunakan transaksi MongoDB serta kunci idempotensi untuk mengurangi risiko mutasi ganda. Kara juga menyediakan katalog, buku kasbon, laporan, tutup hari, etalase publik, ekspor CSV harian, dan antrean transaksi tertentu ketika koneksi terputus. Pengujian otomatis lokal lulus, tetapi validasi pemilik warung sungguhan, perangkat Android/mikrofon fisik, zoom 200%, aturan AI lomba, dan database deployment nyata masih terbuka.
+> KaKap adalah aplikasi kasir berbasis web untuk warung dan usaha mikro. Pengguna dapat mencatat penjualan, kasbon, kulakan, stok, dan laporan melalui ucapan atau input teks. Aplikasi dibuat dengan Next.js 16, React 19, TypeScript, MongoDB, dan Mongoose. Input suara diubah menjadi transkrip oleh kemampuan speech recognition browser, lalu server mencoba memahami transkrip dengan Gemini 2.5 Flash jika API key tersedia. Jika layanan AI tidak tersedia, parser aturan lokal menjadi fallback. Hasil parser selalu menjadi draft yang harus diperiksa dan dikonfirmasi sebelum transaksi disimpan. Server menghitung ulang harga berdasarkan katalog, mencatat Rupiah sebagai bilangan bulat, membatasi data berdasarkan toko, dan menggunakan transaksi MongoDB serta kunci idempotensi untuk mengurangi risiko mutasi ganda. KaKap juga menyediakan katalog, buku kasbon, laporan, tutup hari, etalase publik, ekspor CSV harian, dan antrean transaksi tertentu ketika koneksi terputus. Pengujian otomatis lokal lulus, tetapi validasi pemilik warung sungguhan, perangkat Android/mikrofon fisik, zoom 200%, aturan AI lomba, dan database deployment nyata masih terbuka.
 
 ## 1. Identitas dan tujuan produk
 
-Kara berfokus pada masalah pencatatan harian warung: penjaga sering melayani pelanggan sambil melakukan banyak tugas, sehingga mengetik transaksi satu per satu terasa lambat dan pencatatan kasbon atau stok mudah tertunda.
+KaKap berfokus pada masalah pencatatan harian warung: penjaga sering melayani pelanggan sambil melakukan banyak tugas, sehingga mengetik transaksi satu per satu terasa lambat dan pencatatan kasbon atau stok mudah tertunda.
 
 Tujuan produk:
 
@@ -19,7 +19,7 @@ Tujuan produk:
 - Menyediakan etalase publik yang dapat mengarahkan pemesanan ke WhatsApp.
 - Tetap mempertahankan input ketik sebagai cara utama cadangan bila mikrofon tidak tersedia.
 
-Kara bukan sistem pembayaran digital. Etalase membentuk pesanan untuk diteruskan ke WhatsApp; tidak ada pemrosesan pembayaran di aplikasi.
+KaKap bukan sistem pembayaran digital. Etalase membentuk pesanan untuk diteruskan ke WhatsApp; tidak ada pemrosesan pembayaran di aplikasi.
 
 ## 2. Teknologi dan pembagian tugas
 
@@ -240,7 +240,7 @@ Permintaan Gemini mencakup transkrip ternormalisasi, hingga 60 nama produk, dan 
 
 Pernyataan privasi yang jujur:
 
-- Input teks dikirim ke server Kara untuk diproses.
+- Input teks dikirim ke server KaKap untuk diproses.
 - Jika Gemini dikonfigurasi, transkrip dan konteks nama yang diperlukan dapat dikirim server ke layanan Google.
 - Speech recognition browser dapat memakai layanan pengenalan suara pihak ketiga bergantung browser/perangkat.
 - Penggunaan layanan hidup dan kebijakan retensi data provider belum diuji dalam audit lokal.
@@ -280,7 +280,7 @@ Parser dapat menghasilkan intent sale, sale credit, pembayaran kasbon, restock, 
 - Cookie `kara_owner_mode` adalah JWT bertanda tangan yang terikat ke `shopId`, dengan masa berlaku 12 jam.
 - PIN berupa empat digit dan hash-nya disimpan dengan bcrypt.
 - Route yang berisiko, seperti kulakan, pembayaran kasbon, koreksi, ekspor, dan tutup hari, memeriksa Mode Pemilik pada server. Mengunci tampilan saja tidak cukup.
-- Mode kasir disinkronkan antar-tab memakai `BroadcastChannel` bila tersedia. Browser yang tidak mendukungnya meminta pengguna menutup tab Kara lain.
+- Mode kasir disinkronkan antar-tab memakai `BroadcastChannel` bila tersedia. Browser yang tidak mendukungnya meminta pengguna menutup tab KaKap lain.
 
 ### Perlindungan yang diuji
 
@@ -474,6 +474,7 @@ Isi konfigurasi lokal sendiri:
 MONGODB_URI=mongodb://127.0.0.1:27017/kara
 JWT_SECRET=isi_dengan_secret_random_panjang_yang_hanya_untuk_lokal
 GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.5-flash-lite
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
@@ -561,7 +562,7 @@ Hal-hal ini masih memerlukan manusia, perangkat nyata, atau lingkungan productio
 
 ## 17. Naskah singkat siap presentasi
 
-> Kara adalah kasir web untuk warung dan usaha mikro yang membantu mencatat penjualan, kasbon, kulakan, serta stok. Penjaga dapat berbicara atau mengetik. Sistem tidak langsung menyimpan hasil suara: sistem membuat draft, menunjukkan barang dan nominal, lalu pengguna memeriksa dan menyimpan. Server menghitung ulang harga dari katalog supaya nilai dari browser tidak menjadi sumber kebenaran. Untuk kasbon, transaksi terhubung ke ledger pelanggan; untuk stok, perubahan dilakukan dengan kontrol agar stok tidak berkurang melewati jumlah yang tersedia. Jika layanan Gemini gagal, parser aturan lokal menjadi fallback, tetapi hasil tetap perlu diperiksa. Kara juga menyediakan laporan, tutup hari, CSV transaksi harian, dan etalase yang mengarahkan pesanan ke WhatsApp. Pengujian otomatis production lokal lulus, tetapi kami belum menyatakan aplikasi siap production sebelum uji pemilik warung, perangkat fisik, database deployment, dan aturan AI lomba diverifikasi.
+> KaKap adalah kasir web untuk warung dan usaha mikro yang membantu mencatat penjualan, kasbon, kulakan, serta stok. Penjaga dapat berbicara atau mengetik. Sistem tidak langsung menyimpan hasil suara: sistem membuat draft, menunjukkan barang dan nominal, lalu pengguna memeriksa dan menyimpan. Server menghitung ulang harga dari katalog supaya nilai dari browser tidak menjadi sumber kebenaran. Untuk kasbon, transaksi terhubung ke ledger pelanggan; untuk stok, perubahan dilakukan dengan kontrol agar stok tidak berkurang melewati jumlah yang tersedia. Jika layanan Gemini gagal, parser aturan lokal menjadi fallback, tetapi hasil tetap perlu diperiksa. KaKap juga menyediakan laporan, tutup hari, CSV transaksi harian, dan etalase yang mengarahkan pesanan ke WhatsApp. Pengujian otomatis production lokal lulus, tetapi kami belum menyatakan aplikasi siap production sebelum uji pemilik warung, perangkat fisik, database deployment, dan aturan AI lomba diverifikasi.
 
 ## 18. Referensi proyek
 
