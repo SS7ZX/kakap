@@ -101,7 +101,7 @@ export function VoiceCashier({
     useState<OfflineQueueFailure | null>(null);
   const [inputSource, setInputSource] = useState<"voice" | "typed">("typed");
   const [audioBars, setAudioBars] = useState<number[]>([3, 3, 3, 3, 3, 3, 3]);
-  const [showDemoGuide, setShowDemoGuide] = useState(isDemo);
+  const [showDemoGuide, setShowDemoGuide] = useState(false);
 
   const refreshOfflineQueue = useCallback(() => {
     try {
@@ -754,6 +754,21 @@ export function VoiceCashier({
         >
           {offlineQueueError}
         </div>
+      )}
+
+      {isDemo && !showDemoGuide && (
+        <button
+          type="button"
+          onClick={() => setShowDemoGuide(true)}
+          className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-left text-sm text-[#071A33]"
+          aria-expanded="false"
+        >
+          <span>
+            <strong className="block">Panduan Uji Coba Cepat</strong>
+            <span className="text-xs text-slate-600">Suara, kasbon, kulakan, dan pertahanan AI</span>
+          </span>
+          <span className="shrink-0 rounded-lg bg-white px-3 py-2 text-xs font-bold text-[#1457D9]">Buka</span>
+        </button>
       )}
 
       {isDemo && showDemoGuide && (

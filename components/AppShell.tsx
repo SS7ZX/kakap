@@ -109,9 +109,9 @@ export function AppShell({
         <div className="mx-auto flex h-[68px] max-w-[1440px] items-center gap-3 px-3 sm:px-4">
           <Link href="/kasir" className="flex shrink-0 items-center gap-2.5">
             <Image src="/logo-mark.png" alt="" width={512} height={512} className="h-9 w-9 object-contain" priority />
-            <div className="hidden leading-tight sm:block">
-              <div className="text-[17px] font-bold leading-5 tracking-tight">KaKap</div>
-              <div className="text-[10px] font-medium text-cyan-200">Kasir Lengkap</div>
+            <div className="leading-tight">
+              <div className="text-[15px] font-bold leading-4 tracking-tight sm:text-[17px] sm:leading-5">KaKap</div>
+              <div className="hidden text-[10px] font-medium text-cyan-200 xs:block sm:block">Kasir Lengkap</div>
             </div>
           </Link>
 
