@@ -28,6 +28,7 @@ export async function connectDB(): Promise<typeof mongoose> {
     cached.promise = mongoose.connect(MONGODB_URI!, {
       bufferCommands: false,
       maxPoolSize: 10,
+      serverSelectionTimeoutMS: process.env.NODE_ENV === "production" ? 8_000 : 30_000,
     });
   }
 

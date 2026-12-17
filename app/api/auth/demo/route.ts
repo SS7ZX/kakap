@@ -48,6 +48,16 @@ export async function POST() {
       : 0;
 
     if (!demoUser || !demoShop || productCount === 0) {
+      if (process.env.NODE_ENV === "production") {
+        return NextResponse.json(
+          {
+            error:
+              "Template demo belum disiapkan. Jalankan provisioning demo terpisah dari deployment production.",
+          },
+          { status: 503 }
+        );
+      }
+
       await seedDemoShop();
       const refreshedUser = await User.findOne({ email: "demo@kara.id" });
       if (!refreshedUser) throw new Error("Demo user seeding failed.");

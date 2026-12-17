@@ -257,13 +257,26 @@ export function VoiceCashier({
         setTranscript(finalStr);
       };
 
-      recognition.onerror = () => {
+      recognition.onerror = (event: any) => {
         setIsListening(false);
         stopAudioMeter();
-        setErrorMsg(
-          "Mikrofon tidak dapat diakses. Gunakan kolom ketik di bawah sebagai cadangan."
-        );
+        const messages: Record<string, string> = {
+          "not-allowed": "Izin mikrofon ditolak. Aktifkan izin mikrofon browser untuk situs ini, atau gunakan kolom ketik.",
+          "service-not-allowed": "Pengenalan suara diblokir browser atau perangkat. Gunakan kolom ketik sebagai cadangan.",
+          "audio-capture": "Microphone tidak ditemukan atau sedang dipakai aplikasi lain. Periksa perangkat mikrofon lalu coba lagi.",
+          "network": "Pengenalan suara memerlukan koneksi ke layanan browser dan mengalami gangguan jaringan.",
+          "no-speech": "Tidak ada ucapan yang terdeteksi. Coba lebih dekat ke mikrofon lalu bicara lagi.",
+        };
+        setErrorMsg(messages[event?.error] || "Mikrofon tidak dapat digunakan. Gunakan kolom ketik di bawah sebagai cadangan.");
       };
+
+      recognition.onnomatch = () => {
+        setIsListening(false);
+        stopAudioMeter();
+        setErrorMsg("Ucapan tidak dikenali. Coba ucapkan lagi atau gunakan kolom ketik.");
+      };
+
+      recognition.onstart = () => setIsListening(true);
 
       recognition.onend = () => {
         setIsListening(false);
@@ -287,16 +300,23 @@ export function VoiceCashier({
     audioContextRef.current = null;
   };
 
-  const startAudioMeter = async () => {
+  const startAudioMeter = async (): Promise<boolean> => {
+    if (!window.isSecureContext) {
+      setErrorMsg("Mikrofon memerlukan koneksi aman (HTTPS) atau localhost.");
+      return false;
+    }
     try {
-      if (!navigator.mediaDevices?.getUserMedia) return;
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setErrorMsg("Browser ini tidak menyediakan akses mikrofon. Gunakan kolom ketik.");
+        return false;
+      }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       mediaStreamRef.current = stream;
       const AudioContextCtor =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext })
           .webkitAudioContext;
-      if (!AudioContextCtor) return;
+      if (!AudioContextCtor) return true;
       const context = new AudioContextCtor();
       audioContextRef.current = context;
       const analyser = context.createAnalyser();
@@ -315,8 +335,20 @@ export function VoiceCashier({
         animationFrameRef.current = requestAnimationFrame(update);
       };
       update();
-    } catch {
+      return true;
+    } catch (error) {
       setAudioBars([3, 5, 8, 12, 8, 5, 3]);
+      const name = error instanceof DOMException ? error.name : "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        setErrorMsg("Izin mikrofon ditolak. Aktifkan izin mikrofon situs ini di pengaturan browser, lalu coba lagi.");
+      } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        setErrorMsg("Perangkat mikrofon tidak ditemukan. Sambungkan mikrofon lalu coba lagi.");
+      } else if (name === "NotReadableError" || name === "TrackStartError") {
+        setErrorMsg("Mikrofon sedang dipakai atau tidak dapat dibaca. Tutup aplikasi lain yang memakai mikrofon.");
+      } else {
+        setErrorMsg("Akses mikrofon gagal. Periksa izin dan perangkat, atau gunakan kolom ketik.");
+      }
+      return false;
     }
   };
 
@@ -324,7 +356,7 @@ export function VoiceCashier({
     return () => stopAudioMeter();
   }, []);
 
-  const toggleMic = () => {
+  const toggleMic = async () => {
     setErrorMsg(null);
     setSuccessMsg(null);
     if (!recognitionRef.current) {
@@ -341,12 +373,18 @@ export function VoiceCashier({
       setTranscript("");
       cancelDraft();
       setStartedAtMs(Date.now());
+      const micReady = await startAudioMeter();
+      if (!micReady) {
+        setIsListening(false);
+        stopAudioMeter();
+        return;
+      }
       try {
         recognitionRef.current.start();
-        void startAudioMeter();
-        setIsListening(true);
       } catch {
         setIsListening(false);
+        stopAudioMeter();
+        setErrorMsg("Pengenalan suara gagal dimulai. Coba lagi atau gunakan kolom ketik.");
       }
     }
   };

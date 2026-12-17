@@ -68,7 +68,7 @@ Gunakan tombol demo untuk presentasi. Kredensial template hanya untuk fixture lo
 - `app/api` berisi route autentikasi, kasir, katalog, kasbon, laporan, toko publik, dan reset demo
 - `models` berisi model Shop, User, Product, Customer, Transaction, dan LedgerEntry
 - `lib` berisi database, sesi JWT, sanitasi, parser, kesehatan usaha, antrian offline, dan utilitas domain
-- `components` berisi shell aplikasi, kasir suara, struk digital, dan modal QR
+- `components` berisi shell aplikasi, kasir lengkap, struk digital, dan modal QR
 - `scripts/seed.ts` membuat data demo yang dapat dijalankan berulang
 
 ## Kontrak Keamanan

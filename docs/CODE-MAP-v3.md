@@ -4,7 +4,7 @@
 
 - `/`: landing dan simulasi struk.
 - `/login`: login, daftar, demo.
-- `/kasir`: Jual, kasir suara/teks, konfirmasi, offline.
+- `/kasir`: Jual, kasir lengkap/teks, konfirmasi, offline.
 - `/katalog`: Stok dan HPP.
 - `/kasbon`: pelanggan, piutang, cicilan.
 - `/laporan`: omzet, laba, tren, tutup hari.
