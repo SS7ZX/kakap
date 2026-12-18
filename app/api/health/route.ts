@@ -6,7 +6,8 @@ export async function GET() {
     const supabase = await createClient();
     const { error } = await supabase
       .from("shops")
-      .select("id", { head: true, count: "exact" });
+      .select("id", { head: true })
+      .limit(1);
     if (error) throw error;
     return NextResponse.json({ status: "ok", backend: "supabase" });
   } catch (error) {

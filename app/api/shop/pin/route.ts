@@ -42,11 +42,18 @@ export async function POST(req: Request) {
   }
 
   const supabase = createAdminClient();
-  const { data: shop } = await supabase
+  const { data: shop, error: shopError } = await supabase
     .from("shops")
     .select("id,owner_id,owner_pin_hash")
     .eq("id", session.shopId)
     .maybeSingle();
+  if (shopError) {
+    console.error("Owner PIN lookup failed", { code: shopError.code });
+    return NextResponse.json(
+      { error: "PIN pemilik belum dapat diperiksa." },
+      { status: 500 }
+    );
+  }
   if (!shop) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
@@ -61,23 +68,32 @@ export async function POST(req: Request) {
 
     const ownerPinHash = await bcrypt.hash(parsed.data.pin, 10);
     if (isInitialOwnerSetup) {
-      const { error } = await supabase
+      const { data: updated, error } = await supabase
         .from("shops")
         .update({ owner_pin_hash: ownerPinHash })
         .eq("id", session.shopId)
-        .is("owner_pin_hash", null);
+        .eq("owner_id", session.userId)
+        .is("owner_pin_hash", null)
+        .select("id")
+        .maybeSingle();
       if (error) {
+        return NextResponse.json({ error: "PIN belum dapat disimpan." }, { status: 500 });
+      }
+      if (!updated) {
         return NextResponse.json(
           { error: "PIN sudah diatur. Verifikasi PIN untuk melanjutkan." },
           { status: 409 }
         );
       }
-      await setOwnerModeCookie(session.shopId);
+      await setOwnerModeCookie(session.shopId, session.userId);
     } else {
-      await supabase
+      const { error } = await supabase
         .from("shops")
         .update({ owner_pin_hash: ownerPinHash })
         .eq("id", session.shopId);
+      if (error) {
+        return NextResponse.json({ error: "PIN belum dapat diperbarui." }, { status: 500 });
+      }
     }
     return NextResponse.json({ ok: true, hasPin: true });
   }
@@ -88,7 +104,7 @@ export async function POST(req: Request) {
 
   const valid = await bcrypt.compare(parsed.data.pin, shop.owner_pin_hash);
   if (valid) {
-    await setOwnerModeCookie(session.shopId);
+    await setOwnerModeCookie(session.shopId, session.userId);
   } else {
     await clearOwnerModeCookie();
   }

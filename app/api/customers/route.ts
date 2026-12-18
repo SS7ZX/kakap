@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession, getOwnerMode } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 import { readJsonBody, sanitizeNoSQL } from "@/lib/security";
 
 const CreateCustomerSchema = z.object({
@@ -26,7 +26,7 @@ export async function GET(req: Request) {
       pageSize < 1 || pageSize > 100) {
     return NextResponse.json({ error: "Parameter daftar pelanggan tidak valid" }, { status: 400 });
   }
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   let query = supabase
     .from("customers")
     .select("*, ledger_entries(amount,type)", { count: "exact" })
@@ -65,13 +65,19 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
-  const supabase = await createClient();
-  const { data: existing } = await supabase
+  const supabase = createAdminClient();
+  const { data: existing, error: existingError } = await supabase
     .from("customers")
     .select("*")
     .eq("shop_id", session.shopId)
     .ilike("name", parsed.data.name)
     .maybeSingle();
+  if (existingError) {
+    return NextResponse.json(
+      { error: "Pelanggan belum dapat diperiksa." },
+      { status: 500 }
+    );
+  }
   if (existing) {
     return NextResponse.json({ ok: true, customer: existing });
   }

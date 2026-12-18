@@ -4,13 +4,15 @@ import { createClient } from "@/lib/supabase/server";
 export async function GET() {
   try {
     const supabase = await createClient();
-    const { count, error } = await supabase
+    const { error } = await supabase
       .from("shops")
-      .select("id", { count: "exact", head: true });
+      .select("id", { head: true })
+      .limit(1);
 
     if (error) {
+      console.error("Supabase health check failed", { code: error.code });
       return NextResponse.json(
-        { status: "error", error: error.message },
+        { status: "unavailable", error: "Layanan database belum siap." },
         { status: 503 }
       );
     }
@@ -18,13 +20,16 @@ export async function GET() {
     return NextResponse.json({
       status: "ok",
       backend: "supabase",
-      publicShopCount: count ?? 0,
     });
   } catch (error) {
+    console.error(
+      "Supabase health check failed",
+      error instanceof Error ? error.name : "UnknownError"
+    );
     return NextResponse.json(
       {
-        status: "error",
-        error: error instanceof Error ? error.message : "Unknown error",
+        status: "unavailable",
+        error: "Layanan database belum siap.",
       },
       { status: 503 }
     );

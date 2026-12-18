@@ -55,13 +55,18 @@ export async function POST(req: Request) {
       );
     }
 
-    void parsedForLimit;
-    const admin = createAdminClient();
-    const { data, error } = await admin.auth.admin.createUser({
+    const supabase = await createClient();
+    const callbackUrl = new URL(
+      "/auth/callback",
+      process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin
+    );
+    const { data, error } = await supabase.auth.signUp({
       email: parsed.data.email.toLowerCase(),
       password: parsed.data.password,
-      email_confirm: true,
-      user_metadata: { shop_name: parsed.data.shopName.trim() },
+      options: {
+        data: { shop_name: parsed.data.shopName.trim() },
+        emailRedirectTo: callbackUrl.toString(),
+      },
     });
     if (error) {
       return NextResponse.json(
@@ -77,6 +82,14 @@ export async function POST(req: Request) {
         { status: 500 }
       );
     }
+    if (!data.session) {
+      return NextResponse.json({
+        ok: true,
+        requiresEmailConfirmation: true,
+      });
+    }
+
+    const admin = createAdminClient();
 
     const baseSlug = parsed.data.shopName
       .toLowerCase()
@@ -89,12 +102,24 @@ export async function POST(req: Request) {
       .insert({
         name: parsed.data.shopName.trim(),
         slug: uniqueSlug,
-        owner_id: null,
+        owner_id: data.user.id,
         is_demo: false,
       })
       .select("id,name,slug")
       .single();
     if (shopError) {
+      const { error: cleanupError } = await admin.auth.admin.deleteUser(data.user.id);
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (cleanupError) {
+        console.error("Registration user cleanup failed", {
+          code: cleanupError.code,
+        });
+      }
+      if (signOutError) {
+        console.error("Registration session cleanup failed", {
+          name: signOutError.name,
+        });
+      }
       return NextResponse.json(
         { error: "Akun dibuat, tetapi toko belum dapat dibuat." },
         { status: 500 }
@@ -103,35 +128,35 @@ export async function POST(req: Request) {
 
     const { error: profileError } = await admin
       .from("profiles")
-      .insert({ id: data.user!.id, shop_id: shop.id, role: "owner" });
+      .insert({ id: data.user.id, shop_id: shop.id, role: "owner" });
     if (profileError) {
+      const { error: shopCleanupError } = await admin
+        .from("shops")
+        .delete()
+        .eq("id", shop.id);
+      const { error: userCleanupError } = await admin.auth.admin.deleteUser(data.user.id);
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (shopCleanupError || userCleanupError) {
+        console.error("Registration provisioning cleanup failed", {
+          shopCode: shopCleanupError?.code,
+          userCode: userCleanupError?.code,
+        });
+      }
+      if (signOutError) {
+        console.error("Registration session cleanup failed", {
+          name: signOutError.name,
+        });
+      }
       return NextResponse.json(
         { error: "Akun dibuat, tetapi profil toko belum dapat dibuat." },
         { status: 500 }
       );
     }
-    await admin
-      .from("shops")
-      .update({ owner_id: data.user!.id })
-      .eq("id", shop.id);
-
-    const supabase = await createClient();
-    const { error: loginError } = await supabase.auth.signInWithPassword({
-      email: parsed.data.email.toLowerCase(),
-      password: parsed.data.password,
-    });
-    if (loginError) {
-      return NextResponse.json(
-        { error: "Akun dan toko berhasil dibuat, tetapi sesi belum dapat dibuka." },
-        { status: 500 }
-      );
-    }
-
     return NextResponse.json({ ok: true, shopName: shop.name });
   } catch (error) {
     console.error(
       "Registration setup failed",
-      error instanceof Error ? error.message : "Unknown error"
+      error instanceof Error ? error.name : "UnknownError"
     );
     return NextResponse.json(
       { error: "Terjadi kendala saat mendaftar. Coba lagi." },

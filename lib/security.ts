@@ -1,5 +1,3 @@
-import mongoose from "mongoose";
-
 export type JsonBodyResult =
   | { ok: true; value: unknown }
   | { ok: false; status: 400 | 413; error: string };
@@ -116,14 +114,6 @@ export function sanitizeNoSQL<T>(value: T): T {
     return value.replace(/\$/g, "") as unknown as T;
   }
   return value;
-}
-
-export function isValidObjectId(id: string): boolean {
-  return mongoose.Types.ObjectId.isValid(id);
-}
-
-export function toObjectId(id: string): mongoose.Types.ObjectId {
-  return new mongoose.Types.ObjectId(id);
 }
 
 export function escapeRegex(input: string): string {

@@ -4,7 +4,7 @@ Dokumen ini adalah runbook operator sekaligus naskah presentasi. Ikuti langkah y
 
 ### Navigasi cepat
 
-- [Persiapan lokal terisolasi](#3-menjalankan-rehearsal-terisolasi-pada-komputer-lokal)
+- [Persiapan environment QA hosted](#3-menjalankan-rehearsal-pada-environment-qa-hosted)
 - [Checklist dan gerbang go/no-go](#4-checklist-sebelum-penonton-masuk)
 - [Demo cepat 3 menit](#5-naskah-demo-cepat-3-menit)
 - [Walkthrough 8–12 menit](#6-walkthrough-penuh-8-12-menit)
@@ -30,7 +30,7 @@ Dalam demonstrasi, tunjukkan satu alur usaha yang utuh:
 
 ## 2. Batas dan aturan demo yang aman
 
-- Gunakan tenant demo terisolasi, database lokal uji, atau environment staging khusus demo.
+- Gunakan deployment dan project Supabase QA yang terpisah dari data warung nyata.
 - Jangan jalankan seed, reset, atau transaksi pada database pengguna/production.
 - Tombol **Masuk sebagai Demo** membuat toko demo terpisah untuk sesi. Slug etalase demo dapat berbeda setiap sesi; jangan mengasumsikan alamat selalu `/toko/warung-bu-sari`.
 - PIN bawaan fixture demo adalah `1234`. Gunakan hanya pada akun demo uji; jangan gunakan PIN ini untuk akun warung nyata.
@@ -43,31 +43,19 @@ Dalam demonstrasi, tunjukkan satu alur usaha yang utuh:
 - Jika respons hilang atau timeout setelah menekan simpan, ucapkan “status transaksi belum terkonfirmasi”, bukan “pasti tersimpan” atau “pasti belum tersimpan”. Jangan buat transaksi baru; pulihkan koneksi dan ikuti retry/sinkronisasi bawaan agar kunci idempotensi yang sama dipakai.
 - Jika Gemini tidak boleh menerima data saat demo, kosongkan `GEMINI_API_KEY` di environment demo dan pastikan label parser menunjukkan fallback aturan lokal. Jangan mengubah `.env.local` yang sedang dipakai sesi lain.
 
-## 3. Menjalankan rehearsal terisolasi pada komputer lokal
+## 3. Menjalankan rehearsal pada environment QA hosted
 
-Untuk rehearsal paling aman, gunakan runner E2E produksi yang membuat MongoDB replica set in-memory. Datanya terhapus saat runner dihentikan. Jalankan pada terminal terpisah dan jangan arahkan URI ke Atlas.
+Jangan arahkan E2E ke toko production atau Supabase project berisi data nyata. Test browser dapat membuat akun demo dan menulis transaksi, stok, pelanggan, ledger, serta laporan. Gunakan deployment QA yang disambungkan ke project Supabase khusus QA.
 
-Terminal pertama:
+Setelah pemilik environment menyetujui bahwa data QA boleh ditulis, jalankan di PowerShell:
 
-```bat
-cd C:\Projects\techcomfest-2027\kara
-npm ci
-npm run build
+```powershell
+$env:PLAYWRIGHT_BASE_URL = "https://your-approved-qa-deployment.example"
+$env:E2E_ALLOW_MUTATIONS = "true"
 npm run e2e:production
 ```
 
-Tunggu sampai server menyatakan siap pada `http://localhost:3003`. Runner ini mempertahankan server hidup agar browser dapat mengaksesnya. Gunakan terminal kedua untuk mengulang tes otomatis:
-
-```bat
-cd C:\Projects\techcomfest-2027\kara
-npm run e2e
-```
-
-Setelah test selesai, buka `http://localhost:3003` untuk rehearsal manual. Hentikan runner dengan `Ctrl+C` setelah selesai. Runner E2E memakai secret sementara untuk uji; jangan menyalin nilainya ke konfigurasi production.
-
-Runner ini menggunakan port `3003`; pastikan port tersebut tidak sedang dipakai server atau proyek lain. Perintah `npm run e2e` mengakses server yang sudah berjalan, jadi jangan jalankan browser test pada URL production atau staging. Pastikan `/api/health` merespons sebelum melanjutkan. Bila memilih server dev, perlakukan seluruh data sebagai dapat berubah dan gunakan database lokal khusus uji.
-
-Jika memilih `npm run dev`, pastikan `.env.local` hanya menunjuk database lokal khusus uji yang memang boleh diubah. MongoDB harus mendukung transaction/replica set untuk alur transaksi. Jangan seed atau reset database yang berisi data nyata.
+Runner menolak target non-HTTPS dan tidak berjalan tanpa `E2E_ALLOW_MUTATIONS=true`. `npm run e2e` biasa menggunakan server yang sudah berjalan pada `http://localhost:3003`, tetapi tetap memakai backend yang dikonfigurasi oleh server tersebut. Jika backend-nya hosted, test dapat mengubah data hosted; gunakan hanya pada QA. Perintah ini tidak membuat database Supabase lokal.
 
 ## 4. Checklist sebelum penonton masuk
 
@@ -75,9 +63,9 @@ Jika memilih `npm run dev`, pastikan `.env.local` hanya menunjuk database lokal 
 
 - [ ] Pastikan aturan TechComFest yang berlaku sudah dibaca; konfirmasi kebijakan bantuan AI, Gemini, penggunaan API, dan pengungkapan provider.
 - [ ] Tentukan environment demo dan pastikan bukan database warung/production.
-- [ ] Jalankan `npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`, dan `npm run e2e` pada perubahan yang akan dipresentasikan.
+- [ ] Jalankan unit/build checks pada perubahan yang akan dipresentasikan. Jalankan E2E hanya pada deployment QA yang disetujui karena test menulis data.
 - [ ] Pastikan environment production/staging memiliki secret kuat dan bukan nilai contoh.
-- [ ] Pastikan MongoDB deployment mendukung transaksi. Jangan menyimpulkan dari URI saja.
+- [ ] Pastikan deployment QA menggunakan project Supabase terpisah dan migration yang telah ditinjau.
 - [ ] Pastikan aplikasi dapat dibuka di perangkat dan browser presentasi.
 - [ ] Uji mode mikrofon dan input teks. Web Speech API tidak tersedia di semua browser.
 - [ ] Cek izin mikrofon, volume, koneksi, ukuran teks, dan zoom layar.
@@ -230,7 +218,7 @@ Gunakan bila juri meminta alur menyeluruh, bukan hanya pitch singkat.
 ### Bagian 1 — Login dan batas Mode Pemilik (45 detik)
 
 1. Mulai dari `/login` atau landing.
-2. Tekan tombol **Masuk sebagai Demo**; jangan login dengan akun template demo lewat email/password.
+2. Tekan tombol **Masuk sebagai Demo** untuk membuat tenant demo terisolasi.
 3. Pastikan dialihkan ke Kasir dan label demo terlihat.
 4. Jelaskan bahwa tiap sesi demo menerima salinan toko dengan `shopId` berbeda.
 5. Tunjukkan Mode Pemilik/Kasir. Tunjukkan bahwa kulakan, pembayaran kasbon, koreksi, ekspor, dan tutup hari dibatasi server, bukan sekadar disembunyikan UI.
@@ -410,7 +398,7 @@ Periksa label sumber parser. Jangan menyebut hasil fallback sebagai hasil Gemini
 2. Bila menggunakan tenant demo, buka Pengaturan > **Reset Data Demo** hanya untuk memulihkan sesi demo terisolasi sendiri.
 3. Periksa notifikasi sukses dan data kembali ke fixture.
 4. Logout.
-5. Hentikan runner in-memory lokal jika digunakan.
+5. Hentikan runner/browser test setelah selesai.
 6. Pastikan tidak ada item offline yang masih pending/failed. Jangan menghapus antrean yang belum direkonsiliasi.
 7. Jangan menyimpan cookies/session browser sebagai artefak.
 8. Hapus hanya screenshot/log demo yang mengandung data sensitif dan memang berada dalam cakupan; jangan membersihkan folder kerja secara luas.
@@ -452,7 +440,7 @@ Periksa label sumber parser. Jangan menyebut hasil fallback sebagai hasil Gemini
 
 - “Draft suara dapat diperiksa dan dikoreksi sebelum disimpan.”
 - “Server menghitung ulang harga barang katalog.”
-- “Uji otomatis lokal untuk alur transaksi dan retry lulus pada MongoDB replica set in-memory.”
+- “E2E dapat dijalankan pada deployment QA yang disetujui dan memakai data QA.”
 - “Parser memiliki fallback aturan lokal.”
 - “Set blind parser masih 24/30.”
 - “Demo publik menggunakan tenant terpisah yang diuji dengan dua sesi browser.”
@@ -488,7 +476,7 @@ Periksa label sumber parser. Jangan menyebut hasil fallback sebagai hasil Gemini
 
 **Apa batas bukti hari ini?**
 
-> “Pada verifikasi lokal 16 Desember 2026, 56/56 unit/integrasi dan 39/39 E2E pada build production dengan MongoDB replica set in-memory lulus. Database deployment, pengguna nyata, mikrofon fisik, dan aturan AI panitia belum divalidasi.”
+> “Hardening backend terbaru belum selesai diverifikasi. Uji sebelumnya melaporkan 57/57 unit/integrasi lulus, tetapi E2E dengan Supabase mencatat 17 lulus dan 23 gagal. Database deployment, pengguna nyata, mikrofon fisik, dan aturan AI panitia belum seluruhnya divalidasi.”
 
 **Apakah sudah diuji pengguna?**
 

@@ -24,10 +24,10 @@ export async function GET(req: Request) {
   thirtyDaysAgo.setUTCDate(thirtyDaysAgo.getUTCDate() - 29);
 
   const [
-    { data: shop },
-    { data: transactions },
-    { data: ledger },
-    { data: products },
+    { data: shop, error: shopError },
+    { data: transactions, error: transactionsError },
+    { data: ledger, error: ledgerError },
+    { data: products, error: productsError },
   ] = await Promise.all([
     supabase
       .from("shops")
@@ -51,6 +51,18 @@ export async function GET(req: Request) {
       .select("id,name,stock,unit,low_stock_threshold,price,cost")
       .eq("shop_id", session.shopId),
   ]);
+  if (shopError || transactionsError || ledgerError || productsError) {
+    console.error("Daily report query failed", {
+      shop: shopError?.code,
+      transactions: transactionsError?.code,
+      ledger: ledgerError?.code,
+      products: productsError?.code,
+    });
+    return NextResponse.json(
+      { error: "Laporan belum dapat dimuat. Coba lagi." },
+      { status: 500 }
+    );
+  }
 
   const allTransactions = (transactions ?? []).filter((tx) => !tx.voided_at);
   const todayTransactions = allTransactions.filter(

@@ -21,11 +21,18 @@ export async function GET() {
   }
 
   const supabase = createAdminClient();
-  const { data: shop } = await supabase
+  const { data: shop, error } = await supabase
     .from("shops")
-    .select("*")
+    .select("id,name,slug,tagline,whatsapp_number,daily_target,is_demo,created_at,updated_at,owner_id")
     .eq("id", session.shopId)
     .maybeSingle();
+  if (error) {
+    console.error("Shop profile lookup failed", { code: error.code });
+    return NextResponse.json(
+      { error: "Profil toko belum dapat dimuat." },
+      { status: 500 }
+    );
+  }
   if (!shop) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
@@ -64,7 +71,7 @@ export async function PATCH(req: Request) {
     .from("shops")
     .update(update)
     .eq("id", session.shopId)
-    .select("*")
+    .select("id,name,slug,tagline,whatsapp_number,daily_target,is_demo,created_at,updated_at,owner_id")
     .maybeSingle();
   if (error) {
     return NextResponse.json({ error: "Gagal menyimpan profil toko" }, { status: 500 });

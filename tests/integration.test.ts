@@ -6,11 +6,10 @@ import { Transaction } from "../models/Transaction";
 import { LedgerEntry } from "../models/LedgerEntry";
 import { Product } from "../models/Product";
 import { Customer } from "../models/Customer";
-import { RateLimitBucket } from "../models/RateLimitBucket";
 import { ensureDebtBalance } from "../lib/debt-balance";
 import { checkPersistentRateLimit } from "../lib/rate-limit";
 
-test("persistent rate limiter enforces one atomic quota across concurrent requests", { concurrency: false }, async () => {
+test("development rate-limit fallback enforces one quota across concurrent requests", { concurrency: false }, async () => {
   const now = Date.now();
   const results = await Promise.all(
     Array.from({ length: 20 }, () =>

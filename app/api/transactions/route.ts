@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { getSession, getOwnerMode } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -50,14 +51,71 @@ export async function POST(req: Request) {
   }
 
   const supabase = createAdminClient();
-  const { data: existing } = await supabase
+  const requestFingerprint = createHash("sha256")
+    .update(JSON.stringify(parsed.data))
+    .digest("hex");
+  const { data: existing, error: existingError } = await supabase
     .from("transactions")
-    .select("*,transaction_items(*)")
+    .select("request_fingerprint")
     .eq("shop_id", session.shopId)
     .eq("idempotency_key", parsed.data.idempotencyKey)
     .maybeSingle();
+  if (existingError) {
+    return NextResponse.json(
+      { error: "Status transaksi sebelumnya belum dapat diperiksa." },
+      { status: 500 }
+    );
+  }
   if (existing) {
-    return NextResponse.json({ ok: true, transaction: existing, duplicate: true });
+    if (existing.request_fingerprint !== requestFingerprint) {
+      return NextResponse.json(
+        { error: "Kunci transaksi sudah digunakan. Periksa riwayat sebelum mencoba lagi." },
+        { status: 409 }
+      );
+    }
+    return NextResponse.json({ ok: true, duplicate: true });
+  }
+
+  let customerId: string | null = parsed.data.customerId ?? null;
+  if (customerId) {
+    const { data: customer, error: customerError } = await supabase
+      .from("customers")
+      .select("id")
+      .eq("id", customerId)
+      .eq("shop_id", session.shopId)
+      .maybeSingle();
+    if (customerError) {
+      return NextResponse.json(
+        { error: "Pelanggan belum dapat diperiksa." },
+        { status: 500 }
+      );
+    }
+    if (!customer) {
+      return NextResponse.json(
+        { error: "Pelanggan tidak ditemukan di toko ini." },
+        { status: 404 }
+      );
+    }
+  } else if (parsed.data.customerName?.trim()) {
+    const { data: customer, error: customerError } = await supabase
+      .from("customers")
+      .select("id")
+      .eq("shop_id", session.shopId)
+      .ilike("name", parsed.data.customerName.trim())
+      .maybeSingle();
+    if (customerError) {
+      return NextResponse.json(
+        { error: "Pelanggan belum dapat diperiksa." },
+        { status: 500 }
+      );
+    }
+    customerId = customer?.id ?? null;
+  }
+  if (parsed.data.type === "sale_credit" && !customerId) {
+    return NextResponse.json(
+      { error: "Pilih pelanggan yang sudah tercatat untuk transaksi kasbon." },
+      { status: 400 }
+    );
   }
 
   let computedTotal = 0;
@@ -158,17 +216,6 @@ export async function POST(req: Request) {
     });
   }
 
-  let customerId: string | null = parsed.data.customerId ?? null;
-  if (!customerId && parsed.data.customerName) {
-    const { data: customer } = await supabase
-      .from("customers")
-      .select("id")
-      .eq("shop_id", session.shopId)
-      .ilike("name", parsed.data.customerName.trim())
-      .maybeSingle();
-    customerId = customer?.id ?? null;
-  }
-
   const paidAmount =
     parsed.data.paidAmount ??
     (parsed.data.type === "sale" ? computedTotal : 0);
@@ -187,6 +234,7 @@ export async function POST(req: Request) {
       was_edited: parsed.data.wasEdited,
       duration_ms: parsed.data.durationMs,
       idempotency_key: parsed.data.idempotencyKey,
+      request_fingerprint: requestFingerprint,
     })
     .select("*")
     .single();

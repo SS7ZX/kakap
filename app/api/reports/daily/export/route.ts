@@ -16,7 +16,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Tanggal laporan tidak valid" }, { status: 400 });
   }
   const supabase = createAdminClient();
-  const { data: transactions } = await supabase
+  const { data: transactions, error } = await supabase
     .from("transactions")
     .select("created_at,type,total,paid_amount,customer_name,source,raw_transcript")
     .eq("shop_id", session.shopId)
@@ -24,6 +24,13 @@ export async function GET(req: Request) {
     .gte("created_at", range.start.toISOString())
     .lte("created_at", range.end.toISOString())
     .order("created_at", { ascending: false });
+  if (error) {
+    console.error("Daily CSV export query failed", { code: error.code });
+    return NextResponse.json(
+      { error: "Laporan belum dapat diekspor." },
+      { status: 500 }
+    );
+  }
   const csvRows = [
     ["Waktu", "Jenis", "Total", "Dibayar", "Pelanggan", "Sumber", "Transkrip"],
     ...(transactions ?? []).map((tx) => [

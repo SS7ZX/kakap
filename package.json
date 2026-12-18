@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "tsx scripts/check-production-env.ts",
     "build": "next build",
     "start": "next start",
     "prestart": "tsx scripts/check-production-env.ts",
@@ -11,7 +12,7 @@
     "test": "tsx --test tests/**/*.test.ts",
     "evaluate:parser": "tsx scripts/evaluate-parser.ts",
     "e2e": "playwright test",
-    "e2e:production": "tsx scripts/run-production-audit.ts"
+    "e2e:production": "tsx scripts/run-production-e2e.ts"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
@@ -20,7 +21,6 @@
     "dotenv": "^18.0.10",
     "jose": "^6.3.1",
     "lucide-react": "^1.91.0",
-    "mongoose": "^9.13.4",
     "next": "16.5.1",
     "qrcode.react": "^4.2.0",
     "react": "19.3.1",
@@ -42,6 +42,7 @@
     "eslint-config-next": "16.5.1",
     "lighthouse": "^13.8.0",
     "mongodb-memory-server": "^12.0.0",
+    "mongoose": "^9.13.4",
     "supabase": "^3.7.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",

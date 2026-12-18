@@ -47,12 +47,18 @@ export async function PATCH(
   }
 
   const supabase = createAdminClient();
-  const { data: existing } = await supabase
+  const { data: existing, error: existingError } = await supabase
     .from("products")
     .select("cost_revision")
     .eq("id", id)
     .eq("shop_id", session.shopId)
     .maybeSingle();
+  if (existingError) {
+    console.error("Product lookup before update failed", {
+      code: existingError.code,
+    });
+    return NextResponse.json({ error: "Produk belum dapat diperiksa." }, { status: 500 });
+  }
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const update: Record<string, unknown> = {};
   if (parsed.data.name !== undefined) update.name = parsed.data.name;

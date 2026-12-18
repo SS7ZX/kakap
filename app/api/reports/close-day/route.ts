@@ -37,17 +37,36 @@ export async function POST(req: Request) {
   }
 
   const supabase = createAdminClient();
-  const { data: existing } = await supabase
+  const { data: existing, error: existingError } = await supabase
     .from("day_closes")
     .select("*")
     .eq("shop_id", session.shopId)
     .eq("date_key", parsed.data.dateKey)
     .maybeSingle();
+  if (existingError) {
+    return NextResponse.json(
+      { error: "Tutup hari sebelumnya belum dapat diperiksa." },
+      { status: 500 }
+    );
+  }
   if (existing) {
+    if (
+      Number(existing.opening_cash) !== parsed.data.openingCash ||
+      Number(existing.closing_cash) !== parsed.data.closingCash ||
+      (existing.note ?? null) !== (parsed.data.note ?? null)
+    ) {
+      return NextResponse.json(
+        { error: "Tutup hari untuk tanggal ini sudah dibuat dengan data berbeda." },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ ok: true, close: existing, duplicate: true });
   }
 
-  const [{ data: transactions }, { data: ledger }] = await Promise.all([
+  const [
+    { data: transactions, error: transactionsError },
+    { data: ledger, error: ledgerError },
+  ] = await Promise.all([
     supabase
       .from("transactions")
       .select("type,total,paid_amount,voided_at")
@@ -61,6 +80,12 @@ export async function POST(req: Request) {
       .gte("created_at", range.start.toISOString())
       .lte("created_at", range.end.toISOString()),
   ]);
+  if (transactionsError || ledgerError) {
+    return NextResponse.json(
+      { error: "Ringkasan kas belum dapat dihitung." },
+      { status: 500 }
+    );
+  }
   const active = (transactions ?? []).filter((tx) => !tx.voided_at);
   const cashIn = active
     .filter((tx) => tx.type !== "restock")

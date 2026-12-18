@@ -36,7 +36,10 @@ export async function POST(req: Request) {
       );
     }
     const supabase = createAdminClient();
-    const [{ data: products }, { data: customers }] = await Promise.all([
+    const [
+      { data: products, error: productsError },
+      { data: customers, error: customersError },
+    ] = await Promise.all([
       supabase
         .from("products")
         .select("id,name,aliases,price,cost,stock,unit")
@@ -46,6 +49,16 @@ export async function POST(req: Request) {
         .select("id,name")
         .eq("shop_id", session.shopId),
     ]);
+    if (productsError || customersError) {
+      console.error("Parser catalog lookup failed", {
+        products: productsError?.code,
+        customers: customersError?.code,
+      });
+      return NextResponse.json(
+        { error: "Katalog belum dapat dimuat untuk menafsirkan ucapan." },
+        { status: 500 }
+      );
+    }
     const result = await parseTranscript(
       parsed.data.transcript,
       (products ?? []).map((product) => ({
@@ -74,7 +87,7 @@ export async function POST(req: Request) {
     let queryAnswer: string | null = null;
     if (result.intent === "query") {
       const range = getJakartaDayRange();
-      const { data: todayTransactions } = await supabase
+      const { data: todayTransactions, error: transactionsError } = await supabase
         .from("transactions")
         .select("id,total,transaction_items(unit_price,unit_cost,qty)")
         .eq("shop_id", session.shopId)
@@ -82,6 +95,15 @@ export async function POST(req: Request) {
         .in("type", ["sale", "sale_credit"])
         .gte("created_at", range.start.toISOString())
         .lte("created_at", range.end.toISOString());
+      if (transactionsError) {
+        console.error("Parser report lookup failed", {
+          code: transactionsError.code,
+        });
+        return NextResponse.json(
+          { error: "Ringkasan transaksi belum dapat dimuat." },
+          { status: 500 }
+        );
+      }
       let revenue = 0;
       let grossProfit = 0;
       for (const tx of todayTransactions ?? []) {
@@ -101,11 +123,18 @@ export async function POST(req: Request) {
 
     let currentCustomerDebt: number | null = null;
     if (result.intent === "debt_payment" && result.customerId) {
-      const { data: entries } = await supabase
+      const { data: entries, error: ledgerError } = await supabase
         .from("ledger_entries")
         .select("type,amount")
         .eq("shop_id", session.shopId)
         .eq("customer_id", result.customerId);
+      if (ledgerError) {
+        console.error("Parser debt lookup failed", { code: ledgerError.code });
+        return NextResponse.json(
+          { error: "Saldo kasbon belum dapat dimuat." },
+          { status: 500 }
+        );
+      }
       currentCustomerDebt = ownerMode
         ? (entries ?? []).reduce(
             (sum, entry) =>

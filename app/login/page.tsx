@@ -14,6 +14,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [serviceStatus, setServiceStatus] = useState<
     "checking" | "ready" | "unavailable"
   >("checking");
@@ -36,6 +37,14 @@ export default function LoginPage() {
     if (params.get("mode") === "register") {
       setMode("register");
     }
+    if (params.get("confirmed") === "1") {
+      setNotice("Email berhasil dikonfirmasi. Silakan masuk untuk membuka toko.");
+    } else if (params.get("confirmation") === "failed") {
+      void checkService().then(() =>
+        setError("Tautan konfirmasi tidak valid atau sudah kedaluwarsa. Minta tautan baru.")
+      );
+      return;
+    }
     void checkService();
   }, [checkService]);
 
@@ -43,6 +52,7 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setNotice(null);
 
     try {
       if (!(await checkService())) {
@@ -72,6 +82,11 @@ export default function LoginPage() {
                 ? "Server gagal memproses permintaan. Coba lagi atau hubungi pengelola."
                 : "Gagal memproses autentikasi.")
         );
+        return;
+      }
+      if (data?.requiresEmailConfirmation) {
+        setMode("login");
+        setNotice("Akun dibuat. Periksa email untuk mengonfirmasi alamat sebelum masuk.");
         return;
       }
       router.push("/kasir");
@@ -178,6 +193,16 @@ export default function LoginPage() {
               className="bg-rose-50 border border-rose-200 text-rose-800 text-sm p-3 rounded-xl"
             >
               {error}
+            </div>
+          )}
+
+          {notice && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900"
+            >
+              {notice}
             </div>
           )}
 

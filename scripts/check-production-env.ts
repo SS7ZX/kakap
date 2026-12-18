@@ -1,33 +1,15 @@
 import dotenv from "dotenv";
 
-// npm lifecycle scripts run outside Next.js, so Next.js's environment
-// loader is not available to prestart.
 dotenv.config({ path: ".env.production" });
 dotenv.config({ path: ".env.local" });
 dotenv.config();
 
-const uri = process.env.MONGODB_URI;
-const jwtSecret = process.env.JWT_SECRET;
-const invalidLocalMongoUris = [
-  "mongodb://127.0.0.1",
-  "mongodb://localhost",
-  "mongodb://0.0.0.0",
-];
-
-const missing: string[] = [];
-if (!uri) missing.push("MONGODB_URI");
-if (!jwtSecret || jwtSecret === "replace_with_a_long_random_secret") {
-  missing.push("JWT_SECRET");
-}
-
-if (
-  uri &&
-  invalidLocalMongoUris.some((localUri) => uri.toLowerCase().startsWith(localUri))
-) {
-  throw new Error(
-    "MONGODB_URI production tidak boleh menunjuk ke localhost/loopback."
-  );
-}
+const required = [
+  "NEXT_PUBLIC_SUPABASE_URL",
+  "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+  "SUPABASE_SECRET_KEY",
+] as const;
+const missing = required.filter((name) => !process.env[name]?.trim());
 
 if (missing.length > 0) {
   throw new Error(
@@ -35,4 +17,20 @@ if (missing.length > 0) {
   );
 }
 
-console.log("Konfigurasi production dasar tersedia.");
+const supabaseUrl = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!);
+if (
+  supabaseUrl.protocol !== "https:" ||
+  supabaseUrl.hostname === "localhost" ||
+  supabaseUrl.hostname === "127.0.0.1"
+) {
+  throw new Error("NEXT_PUBLIC_SUPABASE_URL production harus memakai HTTPS hosted.");
+}
+
+if (
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!.startsWith("sb_secret_") ||
+  process.env.SUPABASE_SECRET_KEY!.startsWith("sb_publishable_")
+) {
+  throw new Error("Tipe key Supabase tertukar; secret key harus tetap server-side.");
+}
+
+console.log("Konfigurasi Supabase production tersedia.");

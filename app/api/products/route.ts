@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession, getOwnerMode } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 import { readJsonBody, sanitizeNoSQL } from "@/lib/security";
 
 const CreateProductSchema = z.object({
@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const ownerMode = await getOwnerMode(session.shopId);
   const { searchParams } = new URL(req.url);
 
@@ -120,7 +120,7 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("products")
     .insert({
