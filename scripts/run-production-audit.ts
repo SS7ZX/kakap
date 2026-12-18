@@ -21,6 +21,7 @@ async function main() {
         MONGODB_URI: uri,
         JWT_SECRET: "kara-production-audit-secret-32-chars",
         NEXT_PUBLIC_APP_URL: "http://localhost:3003",
+        GEMINI_API_KEY: "",
       },
       stdio: "inherit",
     }

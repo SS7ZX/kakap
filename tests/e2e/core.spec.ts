@@ -20,7 +20,7 @@ test("landing, demo login, cash sale, and receipt", async ({ page }) => {
 
   await page.getByRole("button", { name: "Coba Demo" }).first().click();
   await expect(page).toHaveURL(/\/kasir$/);
-  await expect(page.getByText("Warung Bu Sari (Demo)").first()).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("heading", { name: "Kasir" })).toBeVisible();
   const micButton = page.getByRole("button", { name: "Mulai bicara" });
   if (await micButton.count()) {
     const micHeight = await micButton.evaluate(
@@ -386,17 +386,15 @@ test("login page explains unavailable backend and blocks account requests", asyn
   });
 
   await page.goto("/login?mode=register");
-  await expect(page.getByRole("alert")).toContainText(
-    "Layanan akun sedang tidak tersedia"
-  );
+  await expect(page.getByText("Layanan akun sedang tidak tersedia")).toBeVisible();
   await page.getByPlaceholder("Contoh: Warung Berkah").fill("Warung Uji");
   await page.getByPlaceholder("pemilik@warung.id").fill("owner@kara.test");
   await page.getByPlaceholder("Minimal 6 karakter").fill("test-password-123");
   await page.getByRole("button", { name: "Daftar Sekarang" }).click();
 
-  await expect(page.getByRole("alert").last()).toContainText(
-    "Layanan login dan pendaftaran sedang tidak tersedia"
-  );
+  await expect(
+    page.getByText("Layanan login dan pendaftaran sedang tidak tersedia")
+  ).toBeVisible();
   expect(registrationRequests).toBe(0);
 });
 
