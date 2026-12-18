@@ -1,14 +1,11 @@
-// app/api/products/route.ts
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { connectDB } from "@/lib/db";
 import { getSession, getOwnerMode } from "@/lib/auth";
-import { Product } from "@/models/Product";
-import { getProductList } from "@/lib/product-list";
-import { readJsonBody, sanitizeNoSQL, toObjectId } from "@/lib/security";
+import { createClient } from "@/lib/supabase/server";
+import { readJsonBody, sanitizeNoSQL } from "@/lib/security";
 
 const CreateProductSchema = z.object({
-  name: z.string().min(1).max(80),
+  name: z.string().trim().min(1).max(80),
   aliases: z.array(z.string().max(50)).default([]),
   price: z.number().int().nonnegative().max(100000000),
   cost: z.number().int().nonnegative().max(100000000).default(0),
@@ -23,50 +20,52 @@ export async function GET(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  await connectDB();
+  const supabase = await createClient();
   const ownerMode = await getOwnerMode(session.shopId);
   const { searchParams } = new URL(req.url);
+
+  let query = supabase
+    .from("products")
+    .select(
+      ownerMode
+        ? "*"
+        : "id,name,aliases,price,stock,unit,low_stock_threshold,is_public",
+      searchParams.has("page") || searchParams.has("pageSize")
+        ? { count: "exact" }
+        : undefined
+    )
+    .eq("shop_id", session.shopId)
+    .order("name", { ascending: true });
+
   if (searchParams.has("page") || searchParams.has("pageSize")) {
-    const pageValue = Number(searchParams.get("page") ?? 1);
-    const pageSizeValue = Number(searchParams.get("pageSize") ?? 25);
-    if (
-      !Number.isInteger(pageValue) ||
-      pageValue < 1 ||
-      pageValue > 100_000 ||
-      !Number.isInteger(pageSizeValue) ||
-      pageSizeValue < 1 ||
-      pageSizeValue > 100
-    ) {
+    const page = Number(searchParams.get("page") ?? 1);
+    const pageSize = Number(searchParams.get("pageSize") ?? 25);
+    if (!Number.isInteger(page) || page < 1 || page > 100000 ||
+        !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
       return NextResponse.json({ error: "Parameter halaman tidak valid" }, { status: 400 });
     }
-
-    const filterValue = searchParams.get("filter");
-    const filter = filterValue === "low" || filterValue === "public"
-      ? filterValue
-      : "all";
-    const result = await getProductList(
-      toObjectId(session.shopId),
-      {
-        page: pageValue,
-        pageSize: pageSizeValue,
-        search: (searchParams.get("search") ?? "").trim().slice(0, 80),
-        filter,
-      },
-      ownerMode
-    );
-    return NextResponse.json(result);
+    const filter = searchParams.get("filter");
+    if (filter === "public") {
+      query = query.eq("is_public", true);
+    }
+    const search = searchParams.get("search")?.trim().slice(0, 80);
+    if (search) query = query.ilike("name", `%${search}%`);
+    query = query.range((page - 1) * pageSize, page * pageSize - 1);
   }
 
-  const products = ownerMode
-    ? await Product.find({ shopId: toObjectId(session.shopId) })
-        .sort({ name: 1 })
-        .lean()
-    : await Product.find({ shopId: toObjectId(session.shopId) })
-        .select("_id name aliases price stock unit lowStockThreshold isPublic")
-        .sort({ name: 1 })
-        .lean();
-
-  return NextResponse.json({ products });
+  const { data, count, error } = await query;
+  if (error) {
+    return NextResponse.json({ error: "Gagal mengambil produk." }, { status: 500 });
+  }
+  if (searchParams.has("page") || searchParams.has("pageSize")) {
+    return NextResponse.json({
+      products: data ?? [],
+      page: Number(searchParams.get("page") ?? 1),
+      pageSize: Number(searchParams.get("pageSize") ?? 25),
+      total: count ?? 0,
+    });
+  }
+  return NextResponse.json({ products: data ?? [] });
 }
 
 export async function POST(req: Request) {
@@ -77,31 +76,38 @@ export async function POST(req: Request) {
   if (!(await getOwnerMode(session.shopId))) {
     return NextResponse.json({ error: "Aktifkan mode pemilik terlebih dahulu" }, { status: 403 });
   }
-
-  try {
-    const body = await readJsonBody(req);
-    if (!body.ok) {
-      return NextResponse.json({ error: body.error }, { status: body.status });
-    }
-    const parsed = CreateProductSchema.safeParse(sanitizeNoSQL(body.value));
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Data produk tidak valid" },
-        { status: 400 }
-      );
-    }
-
-    await connectDB();
-    const product = await Product.create({
-      ...parsed.data,
-      shopId: toObjectId(session.shopId),
-    });
-
-    return NextResponse.json({ ok: true, product }, { status: 201 });
-  } catch {
+  const body = await readJsonBody(req);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status });
+  }
+  const parsed = CreateProductSchema.safeParse(sanitizeNoSQL(body.value));
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Data produk tidak valid" },
+      { status: 400 }
+    );
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("products")
+    .insert({
+      shop_id: session.shopId,
+      name: parsed.data.name,
+      aliases: parsed.data.aliases,
+      price: parsed.data.price,
+      cost: parsed.data.cost,
+      stock: parsed.data.stock,
+      unit: parsed.data.unit,
+      low_stock_threshold: parsed.data.lowStockThreshold,
+      is_public: parsed.data.isPublic,
+    })
+    .select("*")
+    .single();
+  if (error) {
     return NextResponse.json(
       { error: "Gagal menambah produk (pastikan nama tidak duplikat)." },
       { status: 400 }
     );
   }
+  return NextResponse.json({ ok: true, product: data }, { status: 201 });
 }

@@ -16,7 +16,7 @@ test("PIN limiter does not trust X-Forwarded-For", () => {
 test("login limiter uses the persistent shared store", () => {
   const source = read("app/api/auth/login/route.ts");
   assert.match(source, /checkPersistentRateLimit/);
-  assert.match(source, /await connectDB\(\)/);
+  assert.match(source, /signInWithPassword/);
 });
 
 test("public demo limiter does not trust caller-supplied forwarding headers", () => {

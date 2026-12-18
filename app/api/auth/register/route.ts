@@ -1,14 +1,9 @@
 // app/api/auth/register/route.ts
-import mongoose from "mongoose";
 import { NextResponse } from "next/server";
-import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { connectDB } from "@/lib/db";
-import { Shop } from "@/models/Shop";
-import { User } from "@/models/User";
-import { setSessionCookie } from "@/lib/auth";
 import { readJsonBody, sanitizeNoSQL } from "@/lib/security";
 import { checkPersistentRateLimit } from "@/lib/rate-limit";
+import { createClient } from "@/lib/supabase/server";
 
 const RegisterSchema = z.object({
   shopName: z.string().min(2, "Nama warung minimal 2 karakter").max(80),
@@ -26,7 +21,6 @@ export async function POST(req: Request) {
       );
     }
     const rawBody = sanitizeNoSQL(body.value);
-    await connectDB();
     const globalLimit = await checkPersistentRateLimit(
       "register:global",
       100,
@@ -38,7 +32,6 @@ export async function POST(req: Request) {
         { status: 429, headers: { "Retry-After": String(globalLimit.retryAfterSec) } }
       );
     }
-
     const parsedForLimit = RegisterSchema.safeParse(rawBody);
     const limitKey =
       parsedForLimit.success
@@ -51,7 +44,6 @@ export async function POST(req: Request) {
         { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
       );
     }
-
     const parsed = RegisterSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(
@@ -60,60 +52,69 @@ export async function POST(req: Request) {
       );
     }
 
-    const existing = await User.findOne({ email: parsed.data.email.toLowerCase() });
-    if (existing) {
+    void parsedForLimit;
+    const supabase = await createClient();
+    const { data, error } = await supabase.auth.signUp({
+      email: parsed.data.email.toLowerCase(),
+      password: parsed.data.password,
+      options: {
+        data: { shop_name: parsed.data.shopName.trim() },
+      },
+    });
+    if (error) {
       return NextResponse.json(
-        { error: "Email sudah terdaftar. Silakan masuk." },
-        { status: 409 }
+        { error: error.message.includes("registered")
+          ? "Email sudah terdaftar. Silakan masuk."
+          : "Pendaftaran belum dapat diproses." },
+        { status: error.status === 429 ? 429 : 400 }
       );
+    }
+    if (!data.session?.user) {
+      return NextResponse.json({
+        ok: true,
+        confirmationRequired: true,
+        shopName: parsed.data.shopName.trim(),
+      });
     }
 
     const baseSlug = parsed.data.shopName
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-    const uniqueSlug = `${baseSlug || "warung"}-${Date.now().toString().slice(-4)}`;
+      .replace(/(^-|-$)/g, "") || "warung";
+    const uniqueSlug = `${baseSlug}-${crypto.randomUUID().slice(0, 8)}`;
 
-    const shop = await Shop.create({
-      name: parsed.data.shopName.trim(),
-      slug: uniqueSlug,
-      isDemo: false,
-    });
+    const { data: shop, error: shopError } = await supabase
+      .from("shops")
+      .insert({
+        name: parsed.data.shopName.trim(),
+        slug: uniqueSlug,
+        owner_id: data.user!.id,
+        is_demo: false,
+      })
+      .select("id,name,slug")
+      .single();
+    if (shopError) {
+      return NextResponse.json(
+        { error: "Akun dibuat, tetapi toko belum dapat dibuat." },
+        { status: 500 }
+      );
+    }
 
-    const passwordHash = await bcrypt.hash(parsed.data.password, 10);
-    const user = await User.create({
-      email: parsed.data.email.toLowerCase(),
-      passwordHash,
-      shopId: shop._id,
-      role: "owner",
-    });
-
-    shop.ownerId = user._id;
-    await shop.save();
-
-    await setSessionCookie({
-      userId: String(user._id),
-      shopId: String(shop._id),
-      email: user.email,
-      shopName: shop.name,
-      shopSlug: shop.slug,
-      isDemo: false,
-    });
+    const { error: profileError } = await supabase
+      .from("profiles")
+      .insert({ id: data.user!.id, shop_id: shop.id, role: "owner" });
+    if (profileError) {
+      return NextResponse.json(
+        { error: "Akun dibuat, tetapi profil toko belum dapat dibuat." },
+        { status: 500 }
+      );
+    }
 
     return NextResponse.json({ ok: true, shopName: shop.name });
   } catch (error) {
-    console.error(
-      "Registration request failed",
-      error instanceof Error ? error.name : "UnknownError"
-    );
-    const databaseUnavailable = mongoose.connection.readyState !== 1;
     return NextResponse.json(
-      {
-        error: databaseUnavailable
-          ? "Layanan database sedang tidak tersedia. Pendaftaran belum dapat diproses; coba lagi setelah layanan pulih."
-          : "Terjadi kendala saat mendaftar. Coba lagi atau hubungi pengelola.",
-      },
-      { status: databaseUnavailable ? 503 : 500 }
+      { error: "Terjadi kendala saat mendaftar. Coba lagi." },
+      { status: 500 }
     );
   }
 }
