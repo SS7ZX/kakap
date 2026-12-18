@@ -37,6 +37,7 @@ export default function KatalogPage() {
   const [listInfo, setListInfo] = useState<ProductListInfo>({ total: 0, totalPages: 0, lowStockCount: 0, inventoryValue: null });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [savingProduct, setSavingProduct] = useState(false);
   const [staffLocked, setStaffLocked] = useState(false);
   const [editing, setEditing] = useState<ProductItem | null>(null);
   const [form, setForm] = useState({ name: "", price: "", cost: "", stock: "", unit: "pcs", lowStockThreshold: "5", aliases: "", isPublic: true });
@@ -124,13 +125,44 @@ export default function KatalogPage() {
     });
   };
 
+  const mutateProduct = async (
+    url: string,
+    method: "POST" | "PATCH" | "DELETE",
+    body?: Record<string, unknown>
+  ) => {
+    setLoadError("");
+    try {
+      const response = await fetch(url, {
+        method,
+        ...(body
+          ? {
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body),
+            }
+          : {}),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        const message =
+          data && typeof data.error === "string"
+            ? data.error
+            : "Perubahan katalog belum berhasil disimpan.";
+        setLoadError(message);
+        return false;
+      }
+      return true;
+    } catch {
+      setLoadError("Koneksi terputus. Perubahan katalog belum berhasil disimpan.");
+      return false;
+    }
+  };
+
   const saveEditor = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!editing || staffLocked) return;
-    await fetch(`/api/products/${editing._id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    if (!editing || staffLocked || savingProduct) return;
+    setSavingProduct(true);
+    try {
+      const saved = await mutateProduct(`/api/products/${editing._id}`, "PATCH", {
         name: form.name,
         aliases: form.aliases.split(",").map((item) => item.trim()).filter(Boolean),
         price: Number(form.price),
@@ -139,19 +171,22 @@ export default function KatalogPage() {
         unit: form.unit,
         lowStockThreshold: Number(form.lowStockThreshold),
         isPublic: form.isPublic,
-      }),
-    });
-    setEditing(null);
-    loadProducts();
+      });
+      if (saved) {
+        setEditing(null);
+        void loadProducts();
+      }
+    } finally {
+      setSavingProduct(false);
+    }
   };
 
   const addProduct = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (staffLocked) return;
-    await fetch("/api/products", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    if (staffLocked || savingProduct) return;
+    setSavingProduct(true);
+    try {
+      const saved = await mutateProduct("/api/products", "POST", {
         name: form.name,
         aliases: form.aliases.split(",").map((item) => item.trim()).filter(Boolean),
         price: Number(form.price),
@@ -160,26 +195,38 @@ export default function KatalogPage() {
         unit: form.unit,
         lowStockThreshold: Number(form.lowStockThreshold),
         isPublic: form.isPublic,
-      }),
-    });
-    setEditing(null);
-    setForm({ name: "", price: "", cost: "", stock: "", unit: "pcs", lowStockThreshold: "5", aliases: "", isPublic: true });
-    loadProducts();
+      });
+      if (saved) {
+        setEditing(null);
+        setForm({ name: "", price: "", cost: "", stock: "", unit: "pcs", lowStockThreshold: "5", aliases: "", isPublic: true });
+        void loadProducts();
+      }
+    } finally {
+      setSavingProduct(false);
+    }
   };
 
   const adjustStock = async (product: ProductItem, delta: number) => {
-    await fetch(`/api/products/${product._id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ stock: Math.max(0, product.stock + delta) }),
-    });
-    loadProducts();
+    if (await mutateProduct(`/api/products/${product._id}`, "PATCH", {
+      stock: Math.max(0, product.stock + delta),
+    })) {
+      void loadProducts();
+    }
   };
 
   const deleteProduct = async (id: string) => {
     if (staffLocked) return;
-    await fetch(`/api/products/${id}`, { method: "DELETE" });
-    loadProducts();
+    if (await mutateProduct(`/api/products/${id}`, "DELETE")) {
+      void loadProducts();
+    }
+  };
+
+  const toggleProductVisibility = async (product: ProductItem) => {
+    if (await mutateProduct(`/api/products/${product._id}`, "PATCH", {
+      isPublic: !product.isPublic,
+    })) {
+      void loadProducts();
+    }
   };
 
   if (!session) return null;
@@ -228,7 +275,7 @@ export default function KatalogPage() {
             <input type="number" required value={form.cost} onChange={(event) => setForm({ ...form, cost: event.target.value })} placeholder="HPP" className="min-h-[48px] px-3 rounded-xl border border-slate-300" />
             <input type="number" value={form.stock} onChange={(event) => setForm({ ...form, stock: event.target.value })} placeholder="Stok" className="min-h-[48px] px-3 rounded-xl border border-slate-300" />
             <input value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })} placeholder="Satuan" className="min-h-[48px] px-3 rounded-xl border border-slate-300" />
-            <button type="submit" className="col-span-2 sm:col-span-1 min-h-[48px] rounded-xl bg-[#1457D9] text-white font-bold flex items-center justify-center gap-2"><Plus className="w-4 h-4" />{editing ? "Simpan" : "Tambah"}</button>
+            <button type="submit" disabled={savingProduct} className="col-span-2 sm:col-span-1 min-h-[48px] rounded-xl bg-[#1457D9] text-white font-bold flex items-center justify-center gap-2 disabled:opacity-50"><Plus className="w-4 h-4" />{savingProduct ? "Menyimpan..." : editing ? "Simpan" : "Tambah"}</button>
             {editing && <button type="button" onClick={() => setEditing(null)} className="col-span-2 sm:col-span-1 min-h-[48px] rounded-xl border border-slate-300 font-bold">Batal</button>}
           </form>
         )}
@@ -275,7 +322,7 @@ export default function KatalogPage() {
                     <button type="button" onClick={() => adjustStock(product, 1)} className="w-12 h-12 rounded-xl border border-slate-300 font-bold">+</button>
                   </div>
                   <div className="flex flex-wrap justify-end gap-2">
-                    <button type="button" onClick={async () => { await fetch(`/api/products/${product._id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isPublic: !product.isPublic }) }); loadProducts(); }} className="min-h-[48px] px-3 rounded-xl border border-slate-300 flex items-center gap-2">{product.isPublic ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}<span className="text-xs font-bold">{product.isPublic ? "Etalase" : "Sembunyikan"}</span></button>
+                    <button type="button" onClick={() => void toggleProductVisibility(product)} className="min-h-[48px] px-3 rounded-xl border border-slate-300 flex items-center gap-2">{product.isPublic ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}<span className="text-xs font-bold">{product.isPublic ? "Etalase" : "Sembunyikan"}</span></button>
                     <button type="button" onClick={() => deleteProduct(product._id)} className="min-h-[48px] px-3 rounded-xl text-rose-700 border border-slate-300 flex items-center gap-2"><Trash2 className="w-4 h-4" /><span className="text-xs font-bold">Hapus</span></button>
                   </div>
                 </div>}

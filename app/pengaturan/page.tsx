@@ -118,6 +118,11 @@ export default function PengaturanPage() {
         text: "Profil warung, nomor WhatsApp, dan target harian berhasil disimpan.",
       });
       loadData();
+    } catch {
+      setNotice({
+        type: "error",
+        text: "Koneksi bermasalah. Profil toko belum berhasil disimpan.",
+      });
     } finally {
       setSavingProfile(false);
     }
@@ -148,6 +153,11 @@ export default function PengaturanPage() {
         type: "success",
         text: "PIN Pemilik 4-digit berhasil disimpan.",
       });
+    } catch {
+      setNotice({
+        type: "error",
+        text: "Koneksi bermasalah. PIN Pemilik belum berhasil disimpan.",
+      });
     } finally {
       setSavingPin(false);
     }
@@ -177,30 +187,36 @@ export default function PengaturanPage() {
     e.preventDefault();
     setNotice(null);
 
-    const res = await fetch("/api/shop/pin", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "verify", pin: unlockPinInput }),
-    });
-    const data = await res.json();
+    try {
+      const res = await fetch("/api/shop/pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "verify", pin: unlockPinInput }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice({
+          type: "error",
+          text: data.error || "PIN Pemilik tidak cocok.",
+        });
+        return;
+      }
 
-    if (!res.ok) {
+      window.sessionStorage.removeItem(STAFF_LOCK_KEY);
+      window.dispatchEvent(new CustomEvent("kara-lock-changed"));
+      broadcastStaffLock(false);
+      setIsStaffLocked(false);
+      setUnlockPinInput("");
+      setNotice({
+        type: "success",
+        text: "Mode Pemilik terbuka kembali.",
+      });
+    } catch {
       setNotice({
         type: "error",
-        text: data.error || "PIN Pemilik tidak cocok.",
+        text: "Koneksi bermasalah. Mode Pemilik belum berhasil dibuka.",
       });
-      return;
     }
-
-    window.sessionStorage.removeItem(STAFF_LOCK_KEY);
-    window.dispatchEvent(new CustomEvent("kara-lock-changed"));
-    broadcastStaffLock(false);
-    setIsStaffLocked(false);
-    setUnlockPinInput("");
-    setNotice({
-      type: "success",
-      text: "Mode Pemilik terbuka kembali.",
-    });
   };
 
   const handleResetDemo = async () => {
@@ -236,7 +252,22 @@ export default function PengaturanPage() {
   };
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST" });
+      if (!response.ok) {
+        setNotice({
+          type: "error",
+          text: "Logout belum berhasil. Coba lagi sebelum meninggalkan perangkat ini.",
+        });
+        return;
+      }
+    } catch {
+      setNotice({
+        type: "error",
+        text: "Koneksi bermasalah. Logout belum berhasil.",
+      });
+      return;
+    }
     if ("serviceWorker" in navigator) {
       const registrations = await navigator.serviceWorker
         .getRegistrations()

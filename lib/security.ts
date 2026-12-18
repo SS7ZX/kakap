@@ -110,9 +110,6 @@ export function sanitizeNoSQL<T>(value: T): T {
     }
     return cleanObj as T;
   }
-  if (typeof value === "string") {
-    return value.replace(/\$/g, "") as unknown as T;
-  }
   return value;
 }
 

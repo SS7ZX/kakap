@@ -159,5 +159,22 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
-  return NextResponse.json({ ok: true, product: data }, { status: 201 });
+  return NextResponse.json(
+    {
+      ok: true,
+      product: {
+        _id: data.id,
+        shopId: data.shop_id,
+        name: data.name,
+        aliases: data.aliases ?? [],
+        price: Number(data.price),
+        cost: Number(data.cost ?? 0),
+        stock: Number(data.stock ?? 0),
+        unit: data.unit,
+        lowStockThreshold: Number(data.low_stock_threshold ?? 5),
+        isPublic: data.is_public,
+      },
+    },
+    { status: 201 }
+  );
 }

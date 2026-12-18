@@ -81,35 +81,59 @@ export default function KasbonPage() {
   const addCustomer = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!newName.trim()) return;
-    await fetch("/api/customers", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: newName.trim(),
-        phone: newPhone.trim() || undefined,
-      }),
-    });
-    setNewName("");
-    setNewPhone("");
-    loadCustomers();
+    try {
+      const response = await fetch("/api/customers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newName.trim(),
+          phone: newPhone.trim() || undefined,
+        }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        setLoadError(
+          typeof data?.error === "string"
+            ? data.error
+            : "Pelanggan belum berhasil ditambahkan."
+        );
+        return;
+      }
+      setNewName("");
+      setNewPhone("");
+      void loadCustomers();
+    } catch {
+      setLoadError("Koneksi terputus. Pelanggan belum berhasil ditambahkan.");
+    }
   };
 
   const handleRecordPayment = async (customerId: string) => {
     const amount = Number(payAmount);
-    if (amount <= 0) return;
-    const response = await fetch("/api/debts/payments", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        customerId,
-        amount,
-        idempotencyKey: globalThis.crypto?.randomUUID?.() || `payment-${Date.now()}-${customerId}`,
-      }),
-    });
-    if (response.ok) {
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    try {
+      const response = await fetch("/api/debts/payments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerId,
+          amount,
+          idempotencyKey: globalThis.crypto?.randomUUID?.() || `payment-${Date.now()}-${customerId}`,
+        }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        setLoadError(
+          typeof data?.error === "string"
+            ? data.error
+            : "Pembayaran belum berhasil dicatat."
+        );
+        return;
+      }
       setPayingId(null);
       setPayAmount("");
-      loadCustomers();
+      void loadCustomers();
+    } catch {
+      setLoadError("Koneksi terputus. Pembayaran belum berhasil dicatat.");
     }
   };
 

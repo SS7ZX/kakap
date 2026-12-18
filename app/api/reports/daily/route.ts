@@ -5,6 +5,7 @@ import { getJakartaDayRange, getJakartaDateKey } from "@/lib/date";
 import { evaluateBusinessHealth } from "@/lib/business-health";
 import { isVoidCorrection } from "@/lib/close-day";
 import { fetchAllPages } from "@/lib/supabase/pagination";
+import { summarizeProductSales } from "@/lib/product-sales";
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -165,17 +166,19 @@ export async function GET(req: Request) {
     activeDays.add(key);
   }
 
-  const soldMap = new Map<string, number>();
-  for (const tx of allTransactions) {
-    if (tx.type === "restock") continue;
-    for (const item of tx.transaction_items ?? []) {
-      soldMap.set(item.name, (soldMap.get(item.name) ?? 0) + Number(item.qty));
-    }
-  }
+  const { soldByProduct: soldMap, soldInRecentPeriodByProduct: sold7Map } =
+    summarizeProductSales(
+      allTransactions.map((tx) => ({
+        type: tx.type,
+        createdAt: tx.created_at,
+        items: tx.transaction_items ?? [],
+      })),
+      recentCutoff
+    );
   const lowStockProducts = (products ?? [])
     .filter((product) => Number(product.stock) <= Number(product.low_stock_threshold))
     .map((product) => {
-      const sold7 = soldMap.get(product.name) ?? 0;
+      const sold7 = sold7Map.get(product.name) ?? 0;
       const dailyVelocity = sold7 / 7;
       return {
         _id: product.id,

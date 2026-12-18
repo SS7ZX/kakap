@@ -451,22 +451,37 @@ export function VoiceCashier({
   const saveItemAlias = async (productId: string, alias: string) => {
     try {
       const listResponse = await fetch("/api/products");
-      if (!listResponse.ok) return;
+      if (!listResponse.ok) {
+        setErrorMsg("Katalog belum dapat diperiksa. Alias belum disimpan.");
+        return;
+      }
       const list = await listResponse.json();
       const product = (list.products as Array<{ _id: string; aliases?: string[] }>).find(
         (item) => item._id === productId
       );
-      if (!product) return;
-      await fetch(`/api/products/${productId}`, {
+      if (!product) {
+        setErrorMsg("Produk tidak ditemukan. Alias belum disimpan.");
+        return;
+      }
+      const response = await fetch(`/api/products/${productId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           aliases: [...new Set([...(product.aliases || []), alias])],
         }),
       });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        setErrorMsg(
+          typeof data?.error === "string"
+            ? data.error
+            : "Alias belum berhasil disimpan."
+        );
+        return;
+      }
       setSuccessMsg(`Alias "${alias}" ditawarkan dan disimpan ke katalog.`);
     } catch {
-      setErrorMsg("Alias belum dapat disimpan.");
+      setErrorMsg("Koneksi terputus. Alias belum berhasil disimpan.");
     }
   };
 

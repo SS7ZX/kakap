@@ -90,6 +90,14 @@ test("sanitizing request objects cannot change their prototype", () => {
   assert.equal(({} as { polluted?: boolean }).polluted, undefined);
 });
 
+test("sanitizing keeps dollar signs in values while dropping operator-like keys", () => {
+  const input = JSON.parse('{"password":"p$ssword","filter":{"$gt":5}}');
+  const sanitized = sanitizeNoSQL(input);
+
+  assert.equal(sanitized.password, "p$ssword");
+  assert.deepEqual(Object.keys(sanitized.filter), []);
+});
+
 test("write-request origin validation compares the complete origin", () => {
   assert.deepEqual(
     validateRequestOrigin("https://kakap.example", "https://kakap.example/api/transactions"),
