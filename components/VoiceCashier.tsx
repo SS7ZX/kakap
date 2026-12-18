@@ -87,6 +87,7 @@ export function VoiceCashier({
   isDemo?: boolean;
 }) {
   const [isListening, setIsListening] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(true);
   const [voiceFeedbackOn, setVoiceFeedbackOn] = useState(true);
   const [transcript, setTranscript] = useState("");
@@ -191,6 +192,7 @@ export function VoiceCashier({
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
 
   const recognitionRef = useRef<any>(null);
+  const isStartingRef = useRef(false);
   const audioContextRef = useRef<AudioContext | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const animationFrameRef = useRef<number | null>(null);
@@ -233,61 +235,7 @@ export function VoiceCashier({
     return () => window.removeEventListener("online", syncNow);
   }, [onTransactionSaved, refreshOfflineQueue, shopId]);
 
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const SpeechRec =
-        (window as any).SpeechRecognition ||
-        (window as any).webkitSpeechRecognition;
-      if (!SpeechRec) {
-        setSpeechSupported(false);
-        return;
-      }
-
-      const recognition = new SpeechRec();
-      recognition.lang = "id-ID";
-      recognition.continuous = false;
-      recognition.interimResults = true;
-
-      recognition.onresult = (event: any) => {
-        setInputSource("voice");
-        let finalStr = "";
-        for (let i = 0; i < event.results.length; i++) {
-          finalStr += event.results[i][0].transcript;
-        }
-        setTranscript(finalStr);
-      };
-
-      recognition.onerror = (event: any) => {
-        setIsListening(false);
-        stopAudioMeter();
-        const messages: Record<string, string> = {
-          "not-allowed": "Izin mikrofon ditolak. Aktifkan izin mikrofon browser untuk situs ini, atau gunakan kolom ketik.",
-          "service-not-allowed": "Pengenalan suara diblokir browser atau perangkat. Gunakan kolom ketik sebagai cadangan.",
-          "audio-capture": "Microphone tidak ditemukan atau sedang dipakai aplikasi lain. Periksa perangkat mikrofon lalu coba lagi.",
-          "network": "Pengenalan suara memerlukan koneksi ke layanan browser dan mengalami gangguan jaringan.",
-          "no-speech": "Tidak ada ucapan yang terdeteksi. Coba lebih dekat ke mikrofon lalu bicara lagi.",
-        };
-        setErrorMsg(messages[event?.error] || "Mikrofon tidak dapat digunakan. Gunakan kolom ketik di bawah sebagai cadangan.");
-      };
-
-      recognition.onnomatch = () => {
-        setIsListening(false);
-        stopAudioMeter();
-        setErrorMsg("Ucapan tidak dikenali. Coba ucapkan lagi atau gunakan kolom ketik.");
-      };
-
-      recognition.onstart = () => setIsListening(true);
-
-      recognition.onend = () => {
-        setIsListening(false);
-        stopAudioMeter();
-      };
-
-      recognitionRef.current = recognition;
-    }
-  }, []);
-
-  const stopAudioMeter = () => {
+  const stopAudioMeter = useCallback(() => {
     if (animationFrameRef.current !== null) {
       cancelAnimationFrame(animationFrameRef.current);
       animationFrameRef.current = null;
@@ -298,9 +246,9 @@ export function VoiceCashier({
       void audioContextRef.current.close();
     }
     audioContextRef.current = null;
-  };
+  }, []);
 
-  const startAudioMeter = async (): Promise<boolean> => {
+  const startAudioMeter = useCallback(async (): Promise<boolean> => {
     if (!window.isSecureContext) {
       setErrorMsg("Mikrofon memerlukan koneksi aman (HTTPS) atau localhost.");
       return false;
@@ -319,6 +267,9 @@ export function VoiceCashier({
       if (!AudioContextCtor) return true;
       const context = new AudioContextCtor();
       audioContextRef.current = context;
+      if (context.state === "suspended") {
+        await context.resume();
+      }
       const analyser = context.createAnalyser();
       analyser.fftSize = 128;
       context.createMediaStreamSource(stream).connect(analyser);
@@ -337,7 +288,7 @@ export function VoiceCashier({
       update();
       return true;
     } catch (error) {
-      setAudioBars([3, 5, 8, 12, 8, 5, 3]);
+      stopAudioMeter();
       const name = error instanceof DOMException ? error.name : "";
       if (name === "NotAllowedError" || name === "PermissionDeniedError") {
         setErrorMsg("Izin mikrofon ditolak. Aktifkan izin mikrofon situs ini di pengaturan browser, lalu coba lagi.");
@@ -350,13 +301,78 @@ export function VoiceCashier({
       }
       return false;
     }
-  };
+  }, [stopAudioMeter]);
+
+  useEffect(() => {
+    const SpeechRec =
+      (window as any).SpeechRecognition ||
+      (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setSpeechSupported(false);
+      return;
+    }
+
+    const recognition = new SpeechRec();
+    recognition.lang = "id-ID";
+    recognition.continuous = false;
+    recognition.interimResults = true;
+
+    recognition.onresult = (event: any) => {
+      setInputSource("voice");
+      setErrorMsg(null);
+      let finalStr = "";
+      for (let i = 0; i < event.results.length; i++) {
+        finalStr += event.results[i][0].transcript;
+      }
+      setTranscript(finalStr);
+    };
+
+    recognition.onerror = (event: any) => {
+      isStartingRef.current = false;
+      setIsStarting(false);
+      setIsListening(false);
+      stopAudioMeter();
+      if (event?.error === "aborted") return;
+      const messages: Record<string, string> = {
+        "not-allowed": "Izin mikrofon ditolak. Aktifkan izin mikrofon browser untuk situs ini, atau gunakan kolom ketik.",
+        "service-not-allowed": "Pengenalan suara diblokir browser atau perangkat. Gunakan kolom ketik sebagai cadangan.",
+        "audio-capture": "Microphone tidak ditemukan atau sedang dipakai aplikasi lain. Periksa perangkat mikrofon lalu coba lagi.",
+        "network": "Pengenalan suara memerlukan koneksi ke layanan browser dan mengalami gangguan jaringan.",
+        "no-speech": "Tidak ada ucapan yang terdeteksi. Coba lebih dekat ke mikrofon lalu bicara lagi.",
+      };
+      setErrorMsg(messages[event?.error] || "Mikrofon tidak dapat digunakan. Gunakan kolom ketik di bawah sebagai cadangan.");
+    };
+
+    recognition.onnomatch = () => {
+      isStartingRef.current = false;
+      setIsStarting(false);
+      setIsListening(false);
+      stopAudioMeter();
+      setErrorMsg("Ucapan tidak dikenali. Coba ucapkan lagi atau gunakan kolom ketik.");
+    };
+
+    recognition.onstart = () => {
+      isStartingRef.current = false;
+      setIsStarting(false);
+      setIsListening(true);
+      void startAudioMeter();
+    };
+
+    recognition.onend = () => {
+      isStartingRef.current = false;
+      setIsStarting(false);
+      setIsListening(false);
+      stopAudioMeter();
+    };
+
+    recognitionRef.current = recognition;
+  }, [startAudioMeter, stopAudioMeter]);
 
   useEffect(() => {
     return () => stopAudioMeter();
-  }, []);
+  }, [stopAudioMeter]);
 
-  const toggleMic = async () => {
+  const toggleMic = () => {
     setErrorMsg(null);
     setSuccessMsg(null);
     if (!recognitionRef.current) {
@@ -368,23 +384,28 @@ export function VoiceCashier({
       recognitionRef.current.stop();
       stopAudioMeter();
       setIsListening(false);
+    } else if (isStartingRef.current) {
+      return;
     } else {
       setInputSource("voice");
       setTranscript("");
       cancelDraft();
       setStartedAtMs(Date.now());
-      const micReady = await startAudioMeter();
-      if (!micReady) {
-        setIsListening(false);
-        stopAudioMeter();
-        return;
-      }
+      isStartingRef.current = true;
+      setIsStarting(true);
       try {
         recognitionRef.current.start();
-      } catch {
+      } catch (error) {
+        isStartingRef.current = false;
+        setIsStarting(false);
         setIsListening(false);
         stopAudioMeter();
-        setErrorMsg("Pengenalan suara gagal dimulai. Coba lagi atau gunakan kolom ketik.");
+        const name = error instanceof DOMException ? error.name : "";
+        setErrorMsg(
+          name === "NotAllowedError" || name === "SecurityError"
+            ? "Izin mikrofon atau layanan suara browser ditolak. Periksa izin situs dan coba lagi."
+            : "Pengenalan suara gagal dimulai. Coba lagi atau gunakan kolom ketik."
+        );
       }
     }
   };
@@ -915,15 +936,22 @@ export function VoiceCashier({
               type="button"
               onClick={toggleMic}
               aria-label={
-                isListening ? "Hentikan rekaman suara" : "Mulai bicara"
+                isStarting
+                  ? "Mengaktifkan mikrofon"
+                  : isListening
+                    ? "Hentikan rekaman suara"
+                    : "Mulai bicara"
               }
-              className={`relative w-22 h-22 rounded-full flex items-center justify-center text-white shadow-lg transition transform active:scale-95 ${
+              disabled={isStarting}
+              className={`relative w-22 h-22 rounded-full flex items-center justify-center text-white shadow-lg transition transform active:scale-95 disabled:cursor-wait disabled:opacity-70 ${
                 isListening
                   ? "bg-rose-600 ring-8 ring-rose-100"
                   : "bg-[#1457D9] hover:bg-[#1457D9]"
               }`}
             >
-              {isListening ? (
+              {isStarting ? (
+                <RefreshCw className="w-10 h-10 animate-spin" />
+              ) : isListening ? (
                 <MicOff className="w-10 h-10" />
               ) : (
                 <Mic className="w-10 h-10" />
@@ -943,13 +971,15 @@ export function VoiceCashier({
             )}
 
             <p className={`mt-3 min-h-[36px] inline-flex items-center px-3 rounded-full font-bold ${
-              isListening
+              isListening || isStarting
                 ? "bg-rose-50 text-rose-700 border border-rose-200"
                 : "bg-cyan-50 text-[#1457D9] border border-cyan-200"
             }`} aria-live="polite">
-              {isListening
-                ? "Sedang Mendengarkan"
-                : "Tekan Mikrofon untuk Bicara"}
+              {isStarting
+                ? "Mengaktifkan mikrofon…"
+                : isListening
+                  ? "Sedang Mendengarkan"
+                  : "Tekan Mikrofon untuk Bicara"}
             </p>
             <p className="text-sm text-slate-500">
               Contoh: “Jual dua nasi goreng, satu es teh, Pak Budi utang”
