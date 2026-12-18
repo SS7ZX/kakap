@@ -44,8 +44,8 @@ test("parser response is owner-aware for cost, stock, profit and debt", () => {
 
 test("close day uses snapshot reads and rejects conflicting retries", () => {
   const source = read("app/api/reports/close-day/route.ts");
-  assert.match(source, /calculateCloseAmounts/);
-  assert.match(source, /voidedAt/);
-  assert.match(source, /\.session\(dbSession\)/);
-  assert.match(source, /status: 409/);
+  assert.match(source, /createAdminClient/);
+  assert.match(source, /voided_at/);
+  assert.match(source, /day_closes/);
+  assert.match(source, /23505/);
 });

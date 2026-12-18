@@ -1,15 +1,13 @@
 // app/api/products/[id]/route.ts
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { connectDB } from "@/lib/db";
+import { createAdminClient } from "@/lib/supabase/server";
 import { getSession, getOwnerMode } from "@/lib/auth";
-import { Product } from "@/models/Product";
 import {
-  isValidObjectId,
   readJsonBody,
   sanitizeNoSQL,
-  toObjectId,
 } from "@/lib/security";
+import { z as uuidSchema } from "zod";
 
 const UpdateProductSchema = z.object({
   name: z.string().min(1).max(80).optional(),
@@ -35,7 +33,7 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  if (!isValidObjectId(id)) {
+  if (!uuidSchema.string().uuid().safeParse(id).success) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
@@ -48,16 +46,34 @@ export async function PATCH(
     return NextResponse.json({ error: "Input tidak valid" }, { status: 400 });
   }
 
-  await connectDB();
-  const update = {
-    $set: parsed.data,
-    ...(parsed.data.cost !== undefined ? { $inc: { costRevision: 1 } } : {}),
-  };
-  const updated = await Product.findOneAndUpdate(
-    { _id: toObjectId(id), shopId: toObjectId(session.shopId) },
-    update,
-    { returnDocument: "after" }
-  ).lean();
+  const supabase = createAdminClient();
+  const { data: existing } = await supabase
+    .from("products")
+    .select("cost_revision")
+    .eq("id", id)
+    .eq("shop_id", session.shopId)
+    .maybeSingle();
+  if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const update: Record<string, unknown> = {};
+  if (parsed.data.name !== undefined) update.name = parsed.data.name;
+  if (parsed.data.aliases !== undefined) update.aliases = parsed.data.aliases;
+  if (parsed.data.price !== undefined) update.price = parsed.data.price;
+  if (parsed.data.cost !== undefined) {
+    update.cost = parsed.data.cost;
+    update.cost_revision = Number(existing.cost_revision) + 1;
+  }
+  if (parsed.data.stock !== undefined) update.stock = parsed.data.stock;
+  if (parsed.data.unit !== undefined) update.unit = parsed.data.unit;
+  if (parsed.data.lowStockThreshold !== undefined) update.low_stock_threshold = parsed.data.lowStockThreshold;
+  if (parsed.data.isPublic !== undefined) update.is_public = parsed.data.isPublic;
+  const { data: updated, error } = await supabase
+    .from("products")
+    .update(update)
+    .eq("id", id)
+    .eq("shop_id", session.shopId)
+    .select("*")
+    .maybeSingle();
+  if (error) return NextResponse.json({ error: "Gagal menyimpan produk" }, { status: 500 });
 
   if (!updated) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -79,15 +95,19 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
-  if (!isValidObjectId(id)) {
+  if (!uuidSchema.string().uuid().safeParse(id).success) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  await connectDB();
-  const deleted = await Product.findOneAndDelete({
-    _id: toObjectId(id),
-    shopId: toObjectId(session.shopId),
-  }).lean();
+  const supabase = createAdminClient();
+  const { data: deleted, error } = await supabase
+    .from("products")
+    .delete()
+    .eq("id", id)
+    .eq("shop_id", session.shopId)
+    .select("id")
+    .maybeSingle();
+  if (error) return NextResponse.json({ error: "Gagal menghapus produk" }, { status: 500 });
 
   if (!deleted) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });

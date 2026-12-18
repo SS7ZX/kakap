@@ -1,18 +1,8 @@
-// app/api/reports/daily/route.ts
 import { NextResponse } from "next/server";
-import { connectDB } from "@/lib/db";
 import { getSession, getOwnerMode } from "@/lib/auth";
-import { Shop } from "@/models/Shop";
-import { Transaction } from "@/models/Transaction";
+import { createAdminClient } from "@/lib/supabase/server";
+import { getJakartaDayRange, getJakartaDateKey } from "@/lib/date";
 import { evaluateBusinessHealth } from "@/lib/business-health";
-import { toObjectId } from "@/lib/security";
-import { getJakartaDateKey, getJakartaDayRange } from "@/lib/date";
-import { getLedgerTotals } from "@/lib/ledger-summary";
-import { getProductReportMetrics } from "@/lib/product-report-metrics";
-import {
-  getMonthlyReportMetrics,
-  getTodaySalesMetrics,
-} from "@/lib/daily-report-metrics";
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -21,83 +11,97 @@ export async function GET(req: Request) {
   }
 
   const { searchParams } = new URL(req.url);
-  const dateParam = searchParams.get("date");
   let dayRange: ReturnType<typeof getJakartaDayRange>;
   try {
-    dayRange = getJakartaDayRange(dateParam || undefined);
+    dayRange = getJakartaDayRange(searchParams.get("date") || undefined);
   } catch {
     return NextResponse.json({ error: "Tanggal laporan tidak valid" }, { status: 400 });
   }
-  const { start: startOfDay, end: endOfDay } = dayRange;
 
-  const sevenDaysAgo = new Date(startOfDay);
-  sevenDaysAgo.setUTCDate(startOfDay.getUTCDate() - 6);
-
-  const thirtyDaysAgo = new Date(startOfDay);
-  thirtyDaysAgo.setUTCDate(startOfDay.getUTCDate() - 29);
-
-  await connectDB();
-  const shopObjId = toObjectId(session.shopId);
+  const supabase = createAdminClient();
   const ownerMode = await getOwnerMode(session.shopId);
+  const thirtyDaysAgo = new Date(dayRange.start);
+  thirtyDaysAgo.setUTCDate(thirtyDaysAgo.getUTCDate() - 29);
 
-  const [shop, todayMetrics, dailyLedgerTotals, recentTransactions, reportMetrics, ledgerTotals] =
-    await Promise.all([
-      Shop.findById(shopObjId).lean(),
-      getTodaySalesMetrics({
-        shopId: shopObjId,
-        start: startOfDay,
-        end: endOfDay,
-        includeTopProducts: ownerMode,
-      }),
-      getLedgerTotals(shopObjId, { start: startOfDay, end: endOfDay }),
-      ownerMode
-        ? Transaction.find({
-            shopId: shopObjId,
-            voidedAt: { $exists: false },
-            createdAt: { $gte: startOfDay, $lte: endOfDay },
-          })
-            .sort({ createdAt: -1, _id: -1 })
-            .limit(10)
-            .lean()
-        : Promise.resolve([]),
-      ownerMode
-        ? getMonthlyReportMetrics({
-            shopId: shopObjId,
-            start: thirtyDaysAgo,
-            sevenDaysAgo,
-            end: endOfDay,
-          })
-        : Promise.resolve(null),
-      ownerMode
-        ? getLedgerTotals(shopObjId)
-        : Promise.resolve({ debt: 0, paid: 0 }),
-    ]);
-  const soldProducts = reportMetrics?.products || [];
-  const productReportMetrics = ownerMode
-    ? await getProductReportMetrics(
-        shopObjId,
-        soldProducts.map((product) => product._id)
-      )
-    : null;
+  const [
+    { data: shop },
+    { data: transactions },
+    { data: ledger },
+    { data: products },
+  ] = await Promise.all([
+    supabase
+      .from("shops")
+      .select("name,slug,daily_target")
+      .eq("id", session.shopId)
+      .maybeSingle(),
+    supabase
+      .from("transactions")
+      .select("id,type,total,paid_amount,customer_name,raw_transcript,source,was_edited,duration_ms,voided_at,created_at,transaction_items(name,qty,unit_price,unit_cost)")
+      .eq("shop_id", session.shopId)
+      .gte("created_at", thirtyDaysAgo.toISOString())
+      .lte("created_at", dayRange.end.toISOString())
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("ledger_entries")
+      .select("type,amount,created_at")
+      .eq("shop_id", session.shopId)
+      .lte("created_at", dayRange.end.toISOString()),
+    supabase
+      .from("products")
+      .select("id,name,stock,unit,low_stock_threshold,price,cost")
+      .eq("shop_id", session.shopId),
+  ]);
 
-  const revenue = todayMetrics.revenue;
-  const grossProfit = todayMetrics.grossProfit;
-  const saleCount = todayMetrics.saleCount;
-  const topProducts = todayMetrics.topProducts;
-  const newDebt = dailyLedgerTotals.debt;
-  const paidDebt = dailyLedgerTotals.paid;
+  const allTransactions = (transactions ?? []).filter((tx) => !tx.voided_at);
+  const todayTransactions = allTransactions.filter(
+    (tx) =>
+      new Date(tx.created_at).getTime() >= dayRange.start.getTime() &&
+      new Date(tx.created_at).getTime() <= dayRange.end.getTime()
+  );
+  const todayLedger = (ledger ?? []).filter(
+    (entry) =>
+      new Date(entry.created_at).getTime() >= dayRange.start.getTime() &&
+      new Date(entry.created_at).getTime() <= dayRange.end.getTime()
+  );
 
-  // Agregasi 7 hari & 30 hari
+  const revenue = todayTransactions
+    .filter((tx) => tx.type !== "restock")
+    .reduce((sum, tx) => sum + Number(tx.total), 0);
+  const grossProfit = todayTransactions
+    .filter((tx) => tx.type !== "restock")
+    .reduce((sum, tx) => {
+      const items = tx.transaction_items ?? [];
+      return sum + items.reduce(
+        (line, item) =>
+          line + (Number(item.unit_price) - Number(item.unit_cost)) * Number(item.qty),
+        0
+      );
+    }, 0);
+  const saleCount = todayTransactions.filter((tx) => tx.type !== "restock").length;
+  const newDebt = todayLedger
+    .filter((entry) => entry.type === "debt")
+    .reduce((sum, entry) => sum + Number(entry.amount), 0);
+  const paidDebt = todayLedger
+    .filter((entry) => entry.type === "payment")
+    .reduce((sum, entry) => sum + Number(entry.amount), 0);
+  const totalDebt = (ledger ?? [])
+    .filter((entry) => entry.type === "debt")
+    .reduce((sum, entry) => sum + Number(entry.amount), 0);
+  const totalPaid = (ledger ?? [])
+    .filter((entry) => entry.type === "payment")
+    .reduce((sum, entry) => sum + Number(entry.amount), 0);
+  const totalReceivable = Math.max(0, totalDebt - totalPaid);
+
   const trendMap = new Map<
     string,
     { date: string; revenue: number; profit: number }
   >();
   for (let i = 6; i >= 0; i--) {
-    const d = new Date(startOfDay);
-    d.setUTCDate(startOfDay.getUTCDate() - i);
-    const key = getJakartaDateKey(d);
+    const date = new Date(dayRange.start);
+    date.setUTCDate(date.getUTCDate() - i);
+    const key = getJakartaDateKey(date);
     trendMap.set(key, {
-      date: d.toLocaleDateString("id-ID", {
+      date: date.toLocaleDateString("id-ID", {
         timeZone: "Asia/Jakarta",
         weekday: "short",
         day: "numeric",
@@ -109,73 +113,91 @@ export async function GET(req: Request) {
 
   let revenue7Days = 0;
   let grossProfit7Days = 0;
-  const activeDaysSet = new Set<string>();
-  const soldQty7DaysMap = new Map<string, number>();
-  for (const metric of reportMetrics?.trend || []) {
-    const slot = trendMap.get(metric._id);
-    if (!slot) continue;
-    slot.revenue = metric.revenue;
-    slot.profit = metric.profit;
-    revenue7Days += metric.revenue;
-    grossProfit7Days += metric.profit;
-    if (metric.saleCount > 0) activeDaysSet.add(metric._id);
-  }
-  for (const product of soldProducts) {
-    soldQty7DaysMap.set(product._id, product.qty);
+  const activeDays = new Set<string>();
+  const recentCutoff = new Date(dayRange.start);
+  recentCutoff.setUTCDate(recentCutoff.getUTCDate() - 6);
+  for (const tx of allTransactions) {
+    const txDate = new Date(tx.created_at);
+    if (tx.type === "restock" || txDate < recentCutoff) continue;
+    const key = getJakartaDateKey(txDate);
+    const slot = trendMap.get(key);
+    const profit = (tx.transaction_items ?? []).reduce(
+      (sum, item) =>
+        sum + (Number(item.unit_price) - Number(item.unit_cost)) * Number(item.qty),
+      0
+    );
+    if (slot) {
+      slot.revenue += Number(tx.total);
+      slot.profit += profit;
+    }
+    revenue7Days += Number(tx.total);
+    grossProfit7Days += profit;
+    activeDays.add(key);
   }
 
-  const totalReceivable = Math.max(0, ledgerTotals.debt - ledgerTotals.paid);
-
-  const lowStockProducts = (productReportMetrics?.lowStockProducts || [])
-    .map((p) => {
-      const sold7 = soldQty7DaysMap.get(p.name) || 0;
+  const soldMap = new Map<string, number>();
+  for (const tx of allTransactions) {
+    if (tx.type === "restock") continue;
+    for (const item of tx.transaction_items ?? []) {
+      soldMap.set(item.name, (soldMap.get(item.name) ?? 0) + Number(item.qty));
+    }
+  }
+  const lowStockProducts = (products ?? [])
+    .filter((product) => Number(product.stock) <= Number(product.low_stock_threshold))
+    .map((product) => {
+      const sold7 = soldMap.get(product.name) ?? 0;
       const dailyVelocity = sold7 / 7;
-      const estimatedDaysLeft =
-        dailyVelocity > 0 ? Math.floor(p.stock / dailyVelocity) : null;
       return {
-        _id: String(p._id),
-        name: p.name,
-        stock: p.stock,
-        unit: p.unit,
-        estimatedDaysLeft,
+        _id: product.id,
+        name: product.name,
+        stock: Number(product.stock),
+        unit: product.unit,
+        estimatedDaysLeft:
+          dailyVelocity > 0 ? Math.floor(Number(product.stock) / dailyVelocity) : null,
       };
     });
 
+  const totalProducts = (products ?? []).length;
   const businessHealth = evaluateBusinessHealth({
     revenue7Days,
     grossProfit7Days,
-    activeDays7Days: activeDaysSet.size,
+    activeDays7Days: activeDays.size,
     totalReceivable,
-    lowStockCount: productReportMetrics?.lowStockCount || 0,
-    totalProducts: productReportMetrics?.totalProducts || 0,
-    slowMovingProductNames: productReportMetrics?.slowMovingProductNames || [],
+    lowStockCount: lowStockProducts.length,
+    totalProducts,
+    slowMovingProductNames: [],
   });
 
-  const avgRecordSeconds =
-    (reportMetrics?.transactionCount || 0) > 0
-      ? Number(
-          (
-            (reportMetrics?.durationMs || 0) /
-            (reportMetrics?.transactionCount || 1) /
-            1000
-          ).toFixed(1)
-        )
-      : 4.1;
-  const zeroEditAccuracyPct =
-    (reportMetrics?.transactionCount || 0) > 0
-      ? Math.round(
-          ((reportMetrics?.uneditedCount || 0) /
-            (reportMetrics?.transactionCount || 1)) *
-            100
-        )
-      : 94;
+  const voiceTxCount = allTransactions.filter((tx) => tx.source === "voice").length;
+  const typedTxCount = allTransactions.filter((tx) => tx.source === "typed").length;
+  const txCount30Days = allTransactions.length;
+  const revenue30Days = allTransactions
+    .filter((tx) => tx.type !== "restock")
+    .reduce((sum, tx) => sum + Number(tx.total), 0);
+  const grossProfit30Days = allTransactions
+    .filter((tx) => tx.type !== "restock")
+    .reduce(
+      (sum, tx) =>
+        sum +
+        (tx.transaction_items ?? []).reduce(
+          (line, item) =>
+            line +
+            (Number(item.unit_price) - Number(item.unit_cost)) * Number(item.qty),
+          0
+        ),
+      0
+    );
+  const topProducts = [...soldMap.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([name, qty]) => ({ name, qty }));
 
   const baseResponse = {
     ownerMode,
     shopMeta: {
       name: shop?.name || session.shopName,
       slug: shop?.slug || session.shopSlug,
-      dailyTarget: shop?.dailyTarget || 350000,
+      dailyTarget: shop?.daily_target || 350000,
     },
     summary: {
       revenue,
@@ -187,15 +209,21 @@ export async function GET(req: Request) {
     },
     lowStockProducts: ownerMode ? lowStockProducts : [],
     recentTransactions: ownerMode
-    ? recentTransactions.map((tx) => ({
-          _id: String(tx._id),
+      ? todayTransactions.slice(0, 10).map((tx) => ({
+          _id: tx.id,
           type: tx.type,
-          total: tx.total,
-          paidAmount: tx.paidAmount,
-          customerName: tx.customerName,
-          rawTranscript: tx.rawTranscript,
+          total: Number(tx.total),
+          paidAmount: Number(tx.paid_amount),
+          customerName: tx.customer_name,
+          rawTranscript: tx.raw_transcript,
           source: tx.source,
-          createdAt: tx.createdAt,
+          createdAt: tx.created_at,
+          items: (tx.transaction_items ?? []).map((item) => ({
+            name: item.name,
+            qty: Number(item.qty),
+            unitPrice: Number(item.unit_price),
+            unitCost: Number(item.unit_cost),
+          })),
         }))
       : [],
     trend7Days: ownerMode ? [...trendMap.values()] : [],
@@ -208,37 +236,36 @@ export async function GET(req: Request) {
   return NextResponse.json({
     ...baseResponse,
     monthlyRecap: {
-      revenue30Days: reportMetrics?.revenue || 0,
-      grossProfit30Days: reportMetrics?.grossProfit || 0,
-      txCount30Days: reportMetrics?.transactionCount || 0,
+      revenue30Days,
+      grossProfit30Days,
+      txCount30Days,
       debtRecoveryPct:
-        ledgerTotals.debt > 0
-          ? Math.round((ledgerTotals.paid / ledgerTotals.debt) * 100)
-          : 100,
-      avgRecordSeconds,
-      zeroEditAccuracyPct,
-      voiceTxCount: reportMetrics?.voiceTxCount || 0,
-      typedTxCount: reportMetrics?.typedTxCount || 0,
+        totalDebt > 0 ? Math.round((totalPaid / totalDebt) * 100) : 100,
+      avgRecordSeconds:
+        txCount30Days > 0
+          ? Number(
+              (
+                allTransactions.reduce(
+                  (sum, tx) => sum + Number(tx.duration_ms),
+                  0
+                ) /
+                txCount30Days /
+                1000
+              ).toFixed(1)
+            )
+          : 4.1,
+      zeroEditAccuracyPct:
+        txCount30Days > 0
+          ? Math.round(
+              (allTransactions.filter((tx) => !tx.was_edited).length /
+                txCount30Days) *
+                100
+            )
+          : 94,
+      voiceTxCount,
+      typedTxCount,
     },
     businessHealth,
     topProducts,
-    trend7Days: [...trendMap.values()],
-    lowStockProducts,
-    recentTransactions: recentTransactions.map((tx) => ({
-      _id: String(tx._id),
-      type: tx.type,
-      total: tx.total,
-      paidAmount: tx.paidAmount,
-      customerName: tx.customerName,
-      rawTranscript: tx.rawTranscript,
-      source: tx.source,
-      createdAt: tx.createdAt,
-      items: tx.items.map((item) => ({
-        name: item.name,
-        qty: item.qty,
-        unitPrice: item.unitPrice,
-        unitCost: item.unitCost,
-      })),
-    })),
   });
 }

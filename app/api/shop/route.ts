@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession, getOwnerMode } from "@/lib/auth";
-import { connectDB } from "@/lib/db";
-import { readJsonBody, sanitizeNoSQL, toObjectId } from "@/lib/security";
-import { Shop } from "@/models/Shop";
+import { createAdminClient } from "@/lib/supabase/server";
+import { readJsonBody, sanitizeNoSQL } from "@/lib/security";
 
 const ShopUpdateSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
@@ -21,8 +20,12 @@ export async function GET() {
     return NextResponse.json({ error: "Aktifkan mode pemilik terlebih dahulu" }, { status: 403 });
   }
 
-  await connectDB();
-  const shop = await Shop.findOne({ _id: toObjectId(session.shopId) }).lean();
+  const supabase = createAdminClient();
+  const { data: shop } = await supabase
+    .from("shops")
+    .select("*")
+    .eq("id", session.shopId)
+    .maybeSingle();
   if (!shop) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
@@ -51,12 +54,21 @@ export async function PATCH(req: Request) {
     );
   }
 
-  await connectDB();
-  const shop = await Shop.findOneAndUpdate(
-    { _id: toObjectId(session.shopId) },
-    { $set: parsed.data },
-    { returnDocument: "after", runValidators: true }
-  ).lean();
+  const supabase = createAdminClient();
+  const update: Record<string, unknown> = {};
+  if (parsed.data.name !== undefined) update.name = parsed.data.name;
+  if (parsed.data.tagline !== undefined) update.tagline = parsed.data.tagline;
+  if (parsed.data.whatsappNumber !== undefined) update.whatsapp_number = parsed.data.whatsappNumber;
+  if (parsed.data.dailyTarget !== undefined) update.daily_target = parsed.data.dailyTarget;
+  const { data: shop, error } = await supabase
+    .from("shops")
+    .update(update)
+    .eq("id", session.shopId)
+    .select("*")
+    .maybeSingle();
+  if (error) {
+    return NextResponse.json({ error: "Gagal menyimpan profil toko" }, { status: 500 });
+  }
 
   if (!shop) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });

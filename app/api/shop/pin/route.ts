@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { connectDB } from "@/lib/db";
+import { createAdminClient } from "@/lib/supabase/server";
 import { getSession, getOwnerMode, setOwnerModeCookie, clearOwnerModeCookie } from "@/lib/auth";
 import { checkPersistentRateLimit } from "@/lib/rate-limit";
-import { readJsonBody, sanitizeNoSQL, toObjectId } from "@/lib/security";
-import { Shop } from "@/models/Shop";
+import { readJsonBody, sanitizeNoSQL } from "@/lib/security";
 
 const PinSchema = z.object({
   action: z.enum(["set", "verify"]),
@@ -18,7 +17,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  await connectDB();
   const limit = await checkPersistentRateLimit(
     `pin:${session.shopId}`,
     12,
@@ -43,7 +41,12 @@ export async function POST(req: Request) {
     );
   }
 
-  const shop = await Shop.findOne({ _id: toObjectId(session.shopId) });
+  const supabase = createAdminClient();
+  const { data: shop } = await supabase
+    .from("shops")
+    .select("id,owner_id,owner_pin_hash")
+    .eq("id", session.shopId)
+    .maybeSingle();
   if (!shop) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
@@ -51,23 +54,19 @@ export async function POST(req: Request) {
   if (parsed.data.action === "set") {
     const ownerMode = await getOwnerMode(session.shopId);
     const isInitialOwnerSetup =
-      !shop.ownerPinHash && String(shop.ownerId) === session.userId;
+      !shop.owner_pin_hash && String(shop.owner_id) === session.userId;
     if (!ownerMode && !isInitialOwnerSetup) {
       return NextResponse.json({ error: "Aktifkan mode pemilik terlebih dahulu." }, { status: 403 });
     }
 
     const ownerPinHash = await bcrypt.hash(parsed.data.pin, 10);
     if (isInitialOwnerSetup) {
-      const initialized = await Shop.findOneAndUpdate(
-        {
-          _id: shop._id,
-          ownerId: toObjectId(session.userId),
-          ownerPinHash: { $exists: false },
-        },
-        { $set: { ownerPinHash } },
-        { returnDocument: "after" }
-      );
-      if (!initialized) {
+      const { error } = await supabase
+        .from("shops")
+        .update({ owner_pin_hash: ownerPinHash })
+        .eq("id", session.shopId)
+        .is("owner_pin_hash", null);
+      if (error) {
         return NextResponse.json(
           { error: "PIN sudah diatur. Verifikasi PIN untuk melanjutkan." },
           { status: 409 }
@@ -75,17 +74,19 @@ export async function POST(req: Request) {
       }
       await setOwnerModeCookie(session.shopId);
     } else {
-      shop.ownerPinHash = ownerPinHash;
-      await shop.save();
+      await supabase
+        .from("shops")
+        .update({ owner_pin_hash: ownerPinHash })
+        .eq("id", session.shopId);
     }
     return NextResponse.json({ ok: true, hasPin: true });
   }
 
-  if (!shop.ownerPinHash) {
+  if (!shop.owner_pin_hash) {
     return NextResponse.json({ valid: false }, { status: 400 });
   }
 
-  const valid = await bcrypt.compare(parsed.data.pin, shop.ownerPinHash);
+  const valid = await bcrypt.compare(parsed.data.pin, shop.owner_pin_hash);
   if (valid) {
     await setOwnerModeCookie(session.shopId);
   } else {

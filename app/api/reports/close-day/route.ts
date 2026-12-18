@@ -1,14 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { connectDB, runWithOptionalTransaction } from "@/lib/db";
 import { getSession, getOwnerMode } from "@/lib/auth";
-import { Transaction } from "@/models/Transaction";
-import { LedgerEntry } from "@/models/LedgerEntry";
-import { DayClose } from "@/models/DayClose";
-import type { IDayClose } from "@/models/DayClose";
+import { createAdminClient } from "@/lib/supabase/server";
 import { getJakartaDayRange } from "@/lib/date";
-import { readJsonBody, sanitizeNoSQL, toObjectId } from "@/lib/security";
-import { calculateCloseAmounts } from "@/lib/close-day";
+import { readJsonBody, sanitizeNoSQL } from "@/lib/security";
 
 const CloseDaySchema = z.object({
   dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -25,7 +20,6 @@ export async function POST(req: Request) {
   if (!(await getOwnerMode(session.shopId))) {
     return NextResponse.json({ error: "Aktifkan mode pemilik terlebih dahulu" }, { status: 403 });
   }
-
   const body = await readJsonBody(req, 16 * 1024);
   if (!body.ok) {
     return NextResponse.json({ error: body.error }, { status: body.status });
@@ -42,116 +36,70 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Tanggal tutup hari tidak valid" }, { status: 400 });
   }
 
-  await connectDB();
-  const shopId = toObjectId(session.shopId);
-  const isSameCloseRequest = (close: {
-    openingCash: number;
-    closingCash: number;
-    note?: string;
-  }) =>
-    close.openingCash === parsed.data.openingCash &&
-    close.closingCash === parsed.data.closingCash &&
-    (close.note || "") === (parsed.data.note || "");
-  const withCashFlowStatus = <
-    T extends { cashOut?: number; cashFlowComplete?: boolean },
-  >(close: T) => ({
-    ...close,
-    cashOut:
-      typeof close.cashOut === "number" ? close.cashOut : null,
-    cashFlowComplete:
-      close.cashFlowComplete === true && typeof close.cashOut === "number",
-  });
-
-  const existingClose = await DayClose.findOne({
-    shopId,
-    dateKey: parsed.data.dateKey,
-  }).lean();
-  if (existingClose) {
-    if (!isSameCloseRequest(existingClose)) {
-      return NextResponse.json(
-        { error: "Tutup hari sudah tersimpan dengan data berbeda." },
-        { status: 409 }
-      );
-    }
-    return NextResponse.json({
-      ok: true,
-      close: withCashFlowStatus(existingClose),
-      duplicate: true,
-    });
+  const supabase = createAdminClient();
+  const { data: existing } = await supabase
+    .from("day_closes")
+    .select("*")
+    .eq("shop_id", session.shopId)
+    .eq("date_key", parsed.data.dateKey)
+    .maybeSingle();
+  if (existing) {
+    return NextResponse.json({ ok: true, close: existing, duplicate: true });
   }
 
-  let close: IDayClose | null = null;
-  try {
-    await runWithOptionalTransaction(async (dbSession) => {
-      const transactions = await Transaction.find({
-        shopId,
-        createdAt: { $gte: range.start, $lte: range.end },
-      })
-        .session(dbSession)
-        .lean();
-      const voidedTransactions = await Transaction.find({
-        shopId,
-        voidedAt: { $gte: range.start, $lte: range.end },
-      })
-        .session(dbSession)
-        .lean();
-      const ledger = await LedgerEntry.find({
-        shopId,
-        createdAt: { $gte: range.start, $lte: range.end },
-      })
-        .session(dbSession)
-        .lean();
-      const amounts = calculateCloseAmounts({
-        openingCash: parsed.data.openingCash,
-        closingCash: parsed.data.closingCash,
-        transactions,
-        voidedTransactions,
-        ledger,
-      });
+  const [{ data: transactions }, { data: ledger }] = await Promise.all([
+    supabase
+      .from("transactions")
+      .select("type,total,paid_amount,voided_at")
+      .eq("shop_id", session.shopId)
+      .gte("created_at", range.start.toISOString())
+      .lte("created_at", range.end.toISOString()),
+    supabase
+      .from("ledger_entries")
+      .select("type,amount")
+      .eq("shop_id", session.shopId)
+      .gte("created_at", range.start.toISOString())
+      .lte("created_at", range.end.toISOString()),
+  ]);
+  const active = (transactions ?? []).filter((tx) => !tx.voided_at);
+  const cashIn = active
+    .filter((tx) => tx.type !== "restock")
+    .reduce((sum, tx) => sum + Number(tx.paid_amount), 0);
+  const cashOut = active
+    .filter((tx) => tx.type === "restock")
+    .reduce((sum, tx) => sum + Number(tx.total), 0);
+  const debtNew = (ledger ?? [])
+    .filter((entry) => entry.type === "debt")
+    .reduce((sum, entry) => sum + Number(entry.amount), 0);
+  const debtPaid = (ledger ?? [])
+    .filter((entry) => entry.type === "payment")
+    .reduce((sum, entry) => sum + Number(entry.amount), 0);
+  const closingCash =
+    parsed.data.openingCash + cashIn - cashOut + debtPaid;
+  const difference = parsed.data.closingCash - closingCash;
 
-      const [saved] = await DayClose.create(
-        [{
-          shopId,
-          dateKey: parsed.data.dateKey,
-          openingCash: parsed.data.openingCash,
-          ...amounts,
-          closingCash: parsed.data.closingCash,
-          note: parsed.data.note,
-        }],
-        { session: dbSession }
-      );
-      close = saved.toObject();
-    });
-  } catch (error) {
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      error.code === 11000
-    ) {
-      const duplicate = await DayClose.findOne({ shopId, dateKey: parsed.data.dateKey }).lean();
-      if (duplicate) {
-        if (!isSameCloseRequest(duplicate)) {
-          return NextResponse.json(
-            { error: "Tutup hari sudah tersimpan dengan data berbeda." },
-            { status: 409 }
-          );
-        }
-        return NextResponse.json({
-          ok: true,
-          close: withCashFlowStatus(duplicate),
-          duplicate: true,
-        });
-      }
-    }
-    throw error;
+  const { data: close, error } = await supabase
+    .from("day_closes")
+    .insert({
+      shop_id: session.shopId,
+      date_key: parsed.data.dateKey,
+      opening_cash: parsed.data.openingCash,
+      cash_in: cashIn,
+      cash_out: cashOut,
+      cash_flow_complete: true,
+      debt_new: debtNew,
+      debt_paid: debtPaid,
+      closing_cash: parsed.data.closingCash,
+      difference,
+      note: parsed.data.note,
+    })
+    .select("*")
+    .single();
+  if (error) {
+    return NextResponse.json(
+      { error: "Tutup hari tidak dapat disimpan." },
+      { status: error.code === "23505" ? 409 : 500 }
+    );
   }
-
-  if (!close) {
-    throw new Error("Tutup hari tidak menghasilkan catatan tersimpan.");
-  }
-  return NextResponse.json({
-    ok: true,
-    close: withCashFlowStatus(close),
-  });
+  return NextResponse.json({ ok: true, close });
 }

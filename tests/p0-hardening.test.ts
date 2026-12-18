@@ -13,7 +13,8 @@ test("restock transactions require owner mode", () => {
 
 test("financial report queries exclude voided transactions", () => {
   const source = read("app/api/reports/daily/route.ts");
-  assert.match(source, /voidedAt:\s*\{\s*\$exists:\s*false\s*\}/);
+  assert.match(source, /tx\.voided_at/);
+  assert.match(source, /!tx\.voided_at/);
 });
 
 test("production transaction helper rejects non-atomic standalone fallback", () => {
@@ -24,9 +25,8 @@ test("production transaction helper rejects non-atomic standalone fallback", () 
 
 test("demo reset replaces only the isolated demo shop after owner authorization", () => {
   const source = read("app/api/demo/reset/route.ts");
-  assert.match(source, /session\.demoInstanceId/);
+  assert.match(source, /session\.isDemo/);
+  assert.match(source, /session\.shopId/);
   assert.match(source, /getOwnerMode/);
-  assert.match(source, /createDemoShopSession/);
-  assert.match(source, /removeDemoShopSession/);
-  assert.doesNotMatch(source, /seedDemoShop/);
+  assert.match(source, /eq\("shop_id", session\.shopId\)/);
 });

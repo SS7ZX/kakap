@@ -27,9 +27,7 @@ export async function GET(req: Request) {
   let query = supabase
     .from("products")
     .select(
-      ownerMode
-        ? "*"
-        : "id,name,aliases,price,stock,unit,low_stock_threshold,is_public",
+      "*",
       searchParams.has("page") || searchParams.has("pageSize")
         ? { count: "exact" }
         : undefined
@@ -57,15 +55,50 @@ export async function GET(req: Request) {
   if (error) {
     return NextResponse.json({ error: "Gagal mengambil produk." }, { status: 500 });
   }
+  const serializeProducts = (rows: typeof data) =>
+    (rows ?? []).map((product) => ({
+      _id: product.id,
+      name: product.name,
+      aliases: product.aliases ?? [],
+      price: Number(product.price),
+      ...(ownerMode ? { cost: Number(product.cost ?? 0) } : {}),
+      stock: Number(product.stock ?? 0),
+      unit: product.unit,
+      lowStockThreshold: Number(product.low_stock_threshold ?? 5),
+      isPublic: product.is_public,
+    }));
+
   if (searchParams.has("page") || searchParams.has("pageSize")) {
+    const { data: summaryProducts, error: summaryError } = await supabase
+      .from("products")
+      .select("*")
+      .eq("shop_id", session.shopId);
+    if (summaryError) {
+      return NextResponse.json({ error: "Gagal mengambil ringkasan stok." }, { status: 500 });
+    }
+
+    const total = count ?? 0;
+    const lowStockCount = (summaryProducts ?? []).filter(
+      (product) => Number(product.stock ?? 0) <= Number(product.low_stock_threshold ?? 5)
+    ).length;
+    const inventoryValue = ownerMode
+      ? (summaryProducts ?? []).reduce(
+          (sum, product) => sum + Number(product.stock ?? 0) * Number(product.cost ?? 0),
+          0
+        )
+      : null;
+
     return NextResponse.json({
-      products: data ?? [],
+      products: serializeProducts(data),
       page: Number(searchParams.get("page") ?? 1),
       pageSize: Number(searchParams.get("pageSize") ?? 25),
-      total: count ?? 0,
+      total,
+      totalPages: Math.ceil(total / Number(searchParams.get("pageSize") ?? 25)),
+      lowStockCount,
+      inventoryValue,
     });
   }
-  return NextResponse.json({ products: data ?? [] });
+  return NextResponse.json({ products: serializeProducts(data) });
 }
 
 export async function POST(req: Request) {

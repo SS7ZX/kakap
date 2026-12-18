@@ -1,8 +1,5 @@
-// app/api/storefront/[slug]/route.ts
 import { NextResponse } from "next/server";
-import { connectDB } from "@/lib/db";
-import { Shop } from "@/models/Shop";
-import { Product } from "@/models/Product";
+import { createAdminClient } from "@/lib/supabase/server";
 
 export async function GET(
   _req: Request,
@@ -10,23 +7,28 @@ export async function GET(
 ) {
   const { slug } = await context.params;
   const cleanSlug = slug.toLowerCase().trim();
-
-  await connectDB();
-  const shop = await Shop.findOne({ slug: cleanSlug })
-    .select("name slug tagline whatsappNumber")
-    .lean();
-
+  const supabase = createAdminClient();
+  const { data: shop } = await supabase
+    .from("shops")
+    .select("id,name,slug,tagline,whatsapp_number")
+    .eq("slug", cleanSlug)
+    .maybeSingle();
   if (!shop) {
     return NextResponse.json({ error: "Warung tidak ditemukan" }, { status: 404 });
   }
-
-  const products = await Product.find({
-    shopId: shop._id,
-    isPublic: true,
-  })
-    .select("name price stock unit")
-    .sort({ name: 1 })
-    .lean();
-
-  return NextResponse.json({ shop, products });
+  const { data: products } = await supabase
+    .from("products")
+    .select("id,name,price,stock,unit")
+    .eq("shop_id", shop.id)
+    .eq("is_public", true)
+    .order("name", { ascending: true });
+  return NextResponse.json({
+    shop: {
+      name: shop.name,
+      slug: shop.slug,
+      tagline: shop.tagline,
+      whatsappNumber: shop.whatsapp_number,
+    },
+    products: products ?? [],
+  });
 }

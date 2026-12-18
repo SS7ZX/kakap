@@ -1,16 +1,7 @@
-// app/api/customers/[id]/ledger/route.ts
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { connectDB } from "@/lib/db";
 import { getSession, getOwnerMode } from "@/lib/auth";
-import { Customer } from "@/models/Customer";
-import { LedgerEntry } from "@/models/LedgerEntry";
-import { isValidObjectId, toObjectId } from "@/lib/security";
-
-const LedgerListQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).max(100000).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(25),
-});
+import { createAdminClient } from "@/lib/supabase/server";
 
 export async function GET(
   req: Request,
@@ -24,66 +15,52 @@ export async function GET(
     return NextResponse.json({ error: "Aktifkan mode pemilik terlebih dahulu" }, { status: 403 });
   }
 
-  const parsedQuery = LedgerListQuerySchema.safeParse(
-    Object.fromEntries(new URL(req.url).searchParams.entries())
-  );
-  if (!parsedQuery.success) {
-    return NextResponse.json({ error: "Parameter riwayat kasbon tidak valid" }, { status: 400 });
-  }
-  const { page, pageSize } = parsedQuery.data;
-
   const { id } = await context.params;
-  if (!isValidObjectId(id)) {
+  const idCheck = z.string().uuid().safeParse(id);
+  if (!idCheck.success) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
+  const params = new URL(req.url).searchParams;
+  const page = Math.max(1, Number(params.get("page") ?? 1));
+  const pageSize = Math.min(100, Math.max(1, Number(params.get("pageSize") ?? 25)));
+  const supabase = createAdminClient();
 
-  await connectDB();
-  const shopObjId = toObjectId(session.shopId);
-  const custObjId = toObjectId(id);
-
-  const customer = await Customer.findOne({
-    _id: custObjId,
-    shopId: shopObjId,
-  }).lean();
-
+  const { data: customer } = await supabase
+    .from("customers")
+    .select("*")
+    .eq("id", id)
+    .eq("shop_id", session.shopId)
+    .maybeSingle();
   if (!customer) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const ledgerFilter = {
-    shopId: shopObjId,
-    customerId: custObjId,
-  };
-  const [entries, total, totals] = await Promise.all([
-    LedgerEntry.find(ledgerFilter)
-      .sort({ createdAt: -1, _id: -1 })
-      .skip((page - 1) * pageSize)
-      .limit(pageSize)
-      .lean(),
-    LedgerEntry.countDocuments(ledgerFilter),
-    LedgerEntry.aggregate([
-      { $match: ledgerFilter },
-      {
-        $group: {
-          _id: "$type",
-          total: { $sum: "$amount" },
-        },
-      },
-    ]),
-  ]);
-  const balance = totals.reduce(
+  const { data: entries, count } = await supabase
+    .from("ledger_entries")
+    .select("*", { count: "exact" })
+    .eq("shop_id", session.shopId)
+    .eq("customer_id", id)
+    .order("created_at", { ascending: false })
+    .range((page - 1) * pageSize, page * pageSize - 1);
+
+  const { data: totals } = await supabase
+    .from("ledger_entries")
+    .select("type,amount")
+    .eq("shop_id", session.shopId)
+    .eq("customer_id", id);
+  const balance = (totals ?? []).reduce(
     (sum, entry) =>
-      sum + (entry._id === "debt" ? entry.total : -entry.total),
+      sum + (entry.type === "debt" ? Number(entry.amount) : -Number(entry.amount)),
     0
   );
 
   return NextResponse.json({
     customer,
     balance,
-    entries,
+    entries: entries ?? [],
     page,
     pageSize,
-    total,
-    totalPages: Math.ceil(total / pageSize),
+    total: count ?? 0,
+    totalPages: Math.ceil((count ?? 0) / pageSize),
   });
 }
