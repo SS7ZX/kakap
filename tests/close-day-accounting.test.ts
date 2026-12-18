@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateCloseAmounts } from "../lib/close-day";
+import { calculateCloseAmounts, isVoidCorrection } from "../lib/close-day";
 
 test("close day includes restock outflow, void cash reversals, and excludes void debt adjustments", () => {
   const amounts = calculateCloseAmounts({
@@ -46,4 +46,10 @@ test("legacy restock cash is estimated and marked incomplete", () => {
   assert.equal(amounts.cashOut, 40);
   assert.equal(amounts.difference, 0);
   assert.equal(amounts.cashFlowComplete, false);
+});
+
+test("void corrections are not reported as debt payments", () => {
+  assert.equal(isVoidCorrection("void:original-sale"), true);
+  assert.equal(isVoidCorrection("payment:customer"), false);
+  assert.equal(isVoidCorrection(undefined), false);
 });

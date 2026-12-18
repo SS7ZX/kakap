@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getJakartaDayRange } from "@/lib/date";
+import { fetchAllPages } from "@/lib/supabase/pagination";
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -16,14 +17,18 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Tanggal laporan tidak valid" }, { status: 400 });
   }
   const supabase = createAdminClient();
-  const { data: transactions, error } = await supabase
-    .from("transactions")
-    .select("created_at,type,total,paid_amount,customer_name,source,raw_transcript")
-    .eq("shop_id", session.shopId)
-    .is("voided_at", null)
-    .gte("created_at", range.start.toISOString())
-    .lte("created_at", range.end.toISOString())
-    .order("created_at", { ascending: false });
+  const { data: transactions, error } = await fetchAllPages((from, to) =>
+    supabase
+      .from("transactions")
+      .select("created_at,type,total,paid_amount,customer_name,source,raw_transcript")
+      .eq("shop_id", session.shopId)
+      .is("voided_at", null)
+      .gte("created_at", range.start.toISOString())
+      .lte("created_at", range.end.toISOString())
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, to)
+  );
   if (error) {
     console.error("Daily CSV export query failed", { code: error.code });
     return NextResponse.json(

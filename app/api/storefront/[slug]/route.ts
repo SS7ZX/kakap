@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
+import { fetchAllPages } from "@/lib/supabase/pagination";
 
 export async function GET(
   _req: Request,
@@ -24,12 +25,17 @@ export async function GET(
   if (!shop) {
     return NextResponse.json({ error: "Warung tidak ditemukan" }, { status: 404 });
   }
-  const { data: products, error: productsError } = await supabase
-    .from("products")
-    .select("id,name,price,stock,unit")
-    .eq("shop_id", shop.id)
-    .eq("is_public", true)
-    .order("name", { ascending: true });
+  const { data: products, error: productsError } = await fetchAllPages(
+    (from, to) =>
+      supabase
+        .from("products")
+        .select("id,name,price,stock,unit")
+        .eq("shop_id", shop.id)
+        .eq("is_public", true)
+        .order("name", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+  );
   if (productsError) {
     console.error("Storefront products lookup failed", {
       code: productsError.code,

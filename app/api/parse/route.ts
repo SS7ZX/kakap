@@ -6,6 +6,7 @@ import { parseTranscript } from "@/lib/parser";
 import { readJsonBody, sanitizeNoSQL } from "@/lib/security";
 import { checkPersistentRateLimit } from "@/lib/rate-limit";
 import { getJakartaDayRange } from "@/lib/date";
+import { fetchAllPages } from "@/lib/supabase/pagination";
 
 const ParseRequestSchema = z.object({
   transcript: z.string().min(1, "Ucapan kosong").max(350, "Ucapan terlalu panjang"),
@@ -40,14 +41,22 @@ export async function POST(req: Request) {
       { data: products, error: productsError },
       { data: customers, error: customersError },
     ] = await Promise.all([
-      supabase
-        .from("products")
-        .select("id,name,aliases,price,cost,stock,unit")
-        .eq("shop_id", session.shopId),
-      supabase
-        .from("customers")
-        .select("id,name")
-        .eq("shop_id", session.shopId),
+      fetchAllPages((from, to) =>
+        supabase
+          .from("products")
+          .select("id,name,aliases,price,cost,stock,unit")
+          .eq("shop_id", session.shopId)
+          .order("id", { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages((from, to) =>
+        supabase
+          .from("customers")
+          .select("id,name")
+          .eq("shop_id", session.shopId)
+          .order("id", { ascending: true })
+          .range(from, to)
+      ),
     ]);
     if (productsError || customersError) {
       console.error("Parser catalog lookup failed", {
@@ -87,14 +96,20 @@ export async function POST(req: Request) {
     let queryAnswer: string | null = null;
     if (result.intent === "query") {
       const range = getJakartaDayRange();
-      const { data: todayTransactions, error: transactionsError } = await supabase
-        .from("transactions")
-        .select("id,total,transaction_items(unit_price,unit_cost,qty)")
-        .eq("shop_id", session.shopId)
-        .is("voided_at", null)
-        .in("type", ["sale", "sale_credit"])
-        .gte("created_at", range.start.toISOString())
-        .lte("created_at", range.end.toISOString());
+      const { data: todayTransactions, error: transactionsError } =
+        await fetchAllPages((from, to) =>
+          supabase
+            .from("transactions")
+            .select("id,total,transaction_items(unit_price,unit_cost,qty)")
+            .eq("shop_id", session.shopId)
+            .is("voided_at", null)
+            .in("type", ["sale", "sale_credit"])
+            .gte("created_at", range.start.toISOString())
+            .lte("created_at", range.end.toISOString())
+            .order("created_at", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to)
+        );
       if (transactionsError) {
         console.error("Parser report lookup failed", {
           code: transactionsError.code,
@@ -123,11 +138,17 @@ export async function POST(req: Request) {
 
     let currentCustomerDebt: number | null = null;
     if (result.intent === "debt_payment" && result.customerId) {
-      const { data: entries, error: ledgerError } = await supabase
-        .from("ledger_entries")
-        .select("type,amount")
-        .eq("shop_id", session.shopId)
-        .eq("customer_id", result.customerId);
+      const { data: entries, error: ledgerError } = await fetchAllPages(
+        (from, to) =>
+          supabase
+            .from("ledger_entries")
+            .select("type,amount")
+            .eq("shop_id", session.shopId)
+            .eq("customer_id", result.customerId)
+            .order("created_at", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to)
+      );
       if (ledgerError) {
         console.error("Parser debt lookup failed", { code: ledgerError.code });
         return NextResponse.json(

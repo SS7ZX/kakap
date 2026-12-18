@@ -88,6 +88,7 @@ export function VoiceCashier({
 }) {
   const [isListening, setIsListening] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
+  const [hasDetectedSpeech, setHasDetectedSpeech] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(true);
   const [voiceFeedbackOn, setVoiceFeedbackOn] = useState(true);
   const [transcript, setTranscript] = useState("");
@@ -101,7 +102,6 @@ export function VoiceCashier({
   const [repairingFailure, setRepairingFailure] =
     useState<OfflineQueueFailure | null>(null);
   const [inputSource, setInputSource] = useState<"voice" | "typed">("typed");
-  const [audioBars, setAudioBars] = useState<number[]>([3, 3, 3, 3, 3, 3, 3]);
   const [showDemoGuide, setShowDemoGuide] = useState(false);
 
   const refreshOfflineQueue = useCallback(() => {
@@ -193,9 +193,7 @@ export function VoiceCashier({
 
   const recognitionRef = useRef<any>(null);
   const isStartingRef = useRef(false);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const mediaStreamRef = useRef<MediaStream | null>(null);
-  const animationFrameRef = useRef<number | null>(null);
+  const recognitionActiveRef = useRef(false);
 
   const speakIndonesian = (text: string) => {
     if (!voiceFeedbackOn || typeof window === "undefined") return;
@@ -235,74 +233,6 @@ export function VoiceCashier({
     return () => window.removeEventListener("online", syncNow);
   }, [onTransactionSaved, refreshOfflineQueue, shopId]);
 
-  const stopAudioMeter = useCallback(() => {
-    if (animationFrameRef.current !== null) {
-      cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = null;
-    }
-    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
-    mediaStreamRef.current = null;
-    if (audioContextRef.current && audioContextRef.current.state !== "closed") {
-      void audioContextRef.current.close();
-    }
-    audioContextRef.current = null;
-  }, []);
-
-  const startAudioMeter = useCallback(async (): Promise<boolean> => {
-    if (!window.isSecureContext) {
-      setErrorMsg("Mikrofon memerlukan koneksi aman (HTTPS) atau localhost.");
-      return false;
-    }
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setErrorMsg("Browser ini tidak menyediakan akses mikrofon. Gunakan kolom ketik.");
-        return false;
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaStreamRef.current = stream;
-      const AudioContextCtor =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext })
-          .webkitAudioContext;
-      if (!AudioContextCtor) return true;
-      const context = new AudioContextCtor();
-      audioContextRef.current = context;
-      if (context.state === "suspended") {
-        await context.resume();
-      }
-      const analyser = context.createAnalyser();
-      analyser.fftSize = 128;
-      context.createMediaStreamSource(stream).connect(analyser);
-      const values = new Uint8Array(analyser.frequencyBinCount);
-      const update = () => {
-        analyser.getByteFrequencyData(values);
-        const bars = Array.from({ length: 7 }, (_, index) => {
-          const start = index * 2;
-          let sum = 0;
-          for (let i = start; i < start + 2; i++) sum += values[i] || 0;
-          return Math.max(3, Math.min(20, Math.round((sum / 2 / 255) * 20)));
-        });
-        setAudioBars(bars);
-        animationFrameRef.current = requestAnimationFrame(update);
-      };
-      update();
-      return true;
-    } catch (error) {
-      stopAudioMeter();
-      const name = error instanceof DOMException ? error.name : "";
-      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-        setErrorMsg("Izin mikrofon ditolak. Aktifkan izin mikrofon situs ini di pengaturan browser, lalu coba lagi.");
-      } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-        setErrorMsg("Perangkat mikrofon tidak ditemukan. Sambungkan mikrofon lalu coba lagi.");
-      } else if (name === "NotReadableError" || name === "TrackStartError") {
-        setErrorMsg("Mikrofon sedang dipakai atau tidak dapat dibaca. Tutup aplikasi lain yang memakai mikrofon.");
-      } else {
-        setErrorMsg("Akses mikrofon gagal. Periksa izin dan perangkat, atau gunakan kolom ketik.");
-      }
-      return false;
-    }
-  }, [stopAudioMeter]);
-
   useEffect(() => {
     const SpeechRec =
       (window as any).SpeechRecognition ||
@@ -319,6 +249,7 @@ export function VoiceCashier({
 
     recognition.onresult = (event: any) => {
       setInputSource("voice");
+      setHasDetectedSpeech(true);
       setErrorMsg(null);
       let finalStr = "";
       for (let i = 0; i < event.results.length; i++) {
@@ -329,9 +260,10 @@ export function VoiceCashier({
 
     recognition.onerror = (event: any) => {
       isStartingRef.current = false;
+      recognitionActiveRef.current = false;
       setIsStarting(false);
       setIsListening(false);
-      stopAudioMeter();
+      setHasDetectedSpeech(false);
       if (event?.error === "aborted") return;
       const messages: Record<string, string> = {
         "not-allowed": "Izin mikrofon ditolak. Aktifkan izin mikrofon browser untuk situs ini, atau gunakan kolom ketik.",
@@ -347,30 +279,45 @@ export function VoiceCashier({
       isStartingRef.current = false;
       setIsStarting(false);
       setIsListening(false);
-      stopAudioMeter();
+      setHasDetectedSpeech(false);
       setErrorMsg("Ucapan tidak dikenali. Coba ucapkan lagi atau gunakan kolom ketik.");
     };
 
     recognition.onstart = () => {
       isStartingRef.current = false;
+      recognitionActiveRef.current = true;
       setIsStarting(false);
+      setHasDetectedSpeech(false);
       setIsListening(true);
-      void startAudioMeter();
     };
+
+    recognition.onspeechstart = () => setHasDetectedSpeech(true);
 
     recognition.onend = () => {
       isStartingRef.current = false;
+      recognitionActiveRef.current = false;
       setIsStarting(false);
       setIsListening(false);
-      stopAudioMeter();
     };
 
     recognitionRef.current = recognition;
-  }, [startAudioMeter, stopAudioMeter]);
-
-  useEffect(() => {
-    return () => stopAudioMeter();
-  }, [stopAudioMeter]);
+    return () => {
+      const shouldAbort =
+        isStartingRef.current || recognitionActiveRef.current;
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onnomatch = null;
+      recognition.onstart = null;
+      recognition.onspeechstart = null;
+      recognition.onend = null;
+      if (recognitionRef.current === recognition) {
+        recognitionRef.current = null;
+      }
+      isStartingRef.current = false;
+      recognitionActiveRef.current = false;
+      if (shouldAbort) recognition.abort();
+    };
+  }, []);
 
   const toggleMic = () => {
     setErrorMsg(null);
@@ -382,13 +329,13 @@ export function VoiceCashier({
 
     if (isListening) {
       recognitionRef.current.stop();
-      stopAudioMeter();
       setIsListening(false);
     } else if (isStartingRef.current) {
       return;
     } else {
       setInputSource("voice");
       setTranscript("");
+      setHasDetectedSpeech(false);
       cancelDraft();
       setStartedAtMs(Date.now());
       isStartingRef.current = true;
@@ -397,9 +344,9 @@ export function VoiceCashier({
         recognitionRef.current.start();
       } catch (error) {
         isStartingRef.current = false;
+        recognitionActiveRef.current = false;
         setIsStarting(false);
         setIsListening(false);
-        stopAudioMeter();
         const name = error instanceof DOMException ? error.name : "";
         setErrorMsg(
           name === "NotAllowedError" || name === "SecurityError"
@@ -958,18 +905,6 @@ export function VoiceCashier({
               )}
             </button>
 
-            {isListening && (
-              <div className="mt-3 flex items-center justify-center gap-1 h-5">
-                {audioBars.map((height, index) => (
-                  <span
-                    key={index}
-                    className="w-1.5 bg-rose-600 rounded-full"
-                    style={{ height: `${height}px`, transition: "height 80ms linear" }}
-                  />
-                ))}
-              </div>
-            )}
-
             <p className={`mt-3 min-h-[36px] inline-flex items-center px-3 rounded-full font-bold ${
               isListening || isStarting
                 ? "bg-rose-50 text-rose-700 border border-rose-200"
@@ -978,7 +913,9 @@ export function VoiceCashier({
               {isStarting
                 ? "Mengaktifkan mikrofon…"
                 : isListening
-                  ? "Sedang Mendengarkan"
+                  ? hasDetectedSpeech
+                    ? "Suara terdeteksi, memproses…"
+                    : "Mikrofon aktif — bicara sekarang"
                   : "Tekan Mikrofon untuk Bicara"}
             </p>
             <p className="text-sm text-slate-500">

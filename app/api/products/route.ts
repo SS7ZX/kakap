@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getSession, getOwnerMode } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { readJsonBody, sanitizeNoSQL } from "@/lib/security";
+import { fetchAllPages } from "@/lib/supabase/pagination";
 
 const CreateProductSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -51,7 +52,18 @@ export async function GET(req: Request) {
     query = query.range((page - 1) * pageSize, page * pageSize - 1);
   }
 
-  const { data, count, error } = await query;
+  const result = searchParams.has("page") || searchParams.has("pageSize")
+    ? await query
+    : await fetchAllPages((from, to) =>
+        supabase
+          .from("products")
+          .select("*")
+          .eq("shop_id", session.shopId)
+          .order("name", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to)
+      ).then(({ data, error }) => ({ data, count: null, error }));
+  const { data, count, error } = result;
   if (error) {
     return NextResponse.json({ error: "Gagal mengambil produk." }, { status: 500 });
   }
@@ -69,10 +81,15 @@ export async function GET(req: Request) {
     }));
 
   if (searchParams.has("page") || searchParams.has("pageSize")) {
-    const { data: summaryProducts, error: summaryError } = await supabase
-      .from("products")
-      .select("*")
-      .eq("shop_id", session.shopId);
+    const { data: summaryProducts, error: summaryError } = await fetchAllPages(
+      (from, to) =>
+        supabase
+          .from("products")
+          .select("*")
+          .eq("shop_id", session.shopId)
+          .order("id", { ascending: true })
+          .range(from, to)
+    );
     if (summaryError) {
       return NextResponse.json({ error: "Gagal mengambil ringkasan stok." }, { status: 500 });
     }

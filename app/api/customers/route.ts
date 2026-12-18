@@ -3,6 +3,8 @@ import { z } from "zod";
 import { getSession, getOwnerMode } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { readJsonBody, sanitizeNoSQL } from "@/lib/security";
+import { fetchAllPages } from "@/lib/supabase/pagination";
+import { buildCustomerList } from "@/lib/supabase/customer-list";
 
 const CreateCustomerSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -22,28 +24,56 @@ export async function GET(req: Request) {
   const page = Number(searchParams.get("page") ?? 1);
   const pageSize = Number(searchParams.get("pageSize") ?? 25);
   const search = searchParams.get("search")?.trim().slice(0, 80) ?? "";
+  const filterResult = z.enum(["all", "debt", "paid"]).safeParse(
+    searchParams.get("filter") ?? "all"
+  );
+  if (!filterResult.success) {
+    return NextResponse.json({ error: "Parameter daftar pelanggan tidak valid" }, { status: 400 });
+  }
   if (!Number.isInteger(page) || page < 1 || !Number.isInteger(pageSize) ||
-      pageSize < 1 || pageSize > 100) {
+      page > 100000 || pageSize < 1 || pageSize > 100) {
     return NextResponse.json({ error: "Parameter daftar pelanggan tidak valid" }, { status: 400 });
   }
   const supabase = createAdminClient();
-  let query = supabase
-    .from("customers")
-    .select("*, ledger_entries(amount,type)", { count: "exact" })
-    .eq("shop_id", session.shopId)
-    .order("name", { ascending: true })
-    .range((page - 1) * pageSize, page * pageSize - 1);
-  if (search) query = query.ilike("name", `%${search}%`);
-  const { data, count, error } = await query;
-  if (error) {
+  const [
+    { data: customers, error: customersError },
+    { data: entries, error: entriesError },
+  ] = await Promise.all([
+    fetchAllPages((from, to) =>
+      supabase
+        .from("customers")
+        .select("id,name,phone_masked,phone")
+        .eq("shop_id", session.shopId)
+        .order("name", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("ledger_entries")
+        .select("id,customer_id,type,amount,note,created_at")
+        .eq("shop_id", session.shopId)
+        .order("customer_id", { ascending: true })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+  ]);
+  if (customersError || entriesError) {
+    console.error("Customer listing query failed", {
+      customers: customersError?.code,
+      ledger: entriesError?.code,
+    });
     return NextResponse.json({ error: "Gagal mengambil pelanggan." }, { status: 500 });
   }
-  return NextResponse.json({
-    customers: data ?? [],
-    page,
-    pageSize,
-    total: count ?? 0,
-  });
+  return NextResponse.json(
+    buildCustomerList(customers ?? [], entries ?? [], {
+      page,
+      pageSize,
+      search,
+      filter: filterResult.data,
+    })
+  );
 }
 
 export async function POST(req: Request) {

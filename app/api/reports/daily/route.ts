@@ -3,6 +3,8 @@ import { getSession, getOwnerMode } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getJakartaDayRange, getJakartaDateKey } from "@/lib/date";
 import { evaluateBusinessHealth } from "@/lib/business-health";
+import { isVoidCorrection } from "@/lib/close-day";
+import { fetchAllPages } from "@/lib/supabase/pagination";
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -34,22 +36,35 @@ export async function GET(req: Request) {
       .select("name,slug,daily_target")
       .eq("id", session.shopId)
       .maybeSingle(),
-    supabase
-      .from("transactions")
-      .select("id,type,total,paid_amount,customer_name,raw_transcript,source,was_edited,duration_ms,voided_at,created_at,transaction_items(name,qty,unit_price,unit_cost)")
-      .eq("shop_id", session.shopId)
-      .gte("created_at", thirtyDaysAgo.toISOString())
-      .lte("created_at", dayRange.end.toISOString())
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("ledger_entries")
-      .select("type,amount,created_at")
-      .eq("shop_id", session.shopId)
-      .lte("created_at", dayRange.end.toISOString()),
-    supabase
-      .from("products")
-      .select("id,name,stock,unit,low_stock_threshold,price,cost")
-      .eq("shop_id", session.shopId),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("transactions")
+        .select("id,type,total,paid_amount,customer_name,raw_transcript,source,was_edited,duration_ms,voided_at,created_at,transaction_items(name,qty,unit_price,unit_cost)")
+        .eq("shop_id", session.shopId)
+        .gte("created_at", thirtyDaysAgo.toISOString())
+        .lte("created_at", dayRange.end.toISOString())
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("ledger_entries")
+        .select("type,amount,created_at,idempotency_key")
+        .eq("shop_id", session.shopId)
+        .lte("created_at", dayRange.end.toISOString())
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("products")
+        .select("id,name,stock,unit,low_stock_threshold,price,cost")
+        .eq("shop_id", session.shopId)
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
   ]);
   if (shopError || transactionsError || ledgerError || productsError) {
     console.error("Daily report query failed", {
@@ -94,7 +109,10 @@ export async function GET(req: Request) {
     .filter((entry) => entry.type === "debt")
     .reduce((sum, entry) => sum + Number(entry.amount), 0);
   const paidDebt = todayLedger
-    .filter((entry) => entry.type === "payment")
+    .filter(
+      (entry) =>
+        entry.type === "payment" && !isVoidCorrection(entry.idempotency_key)
+    )
     .reduce((sum, entry) => sum + Number(entry.amount), 0);
   const totalDebt = (ledger ?? [])
     .filter((entry) => entry.type === "debt")

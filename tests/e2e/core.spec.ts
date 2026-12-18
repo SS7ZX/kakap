@@ -109,7 +109,7 @@ test("transaction retries accept the same payload and reject idempotency-key col
     };
   });
 
-  expect(result.initialStatus).toBe(200);
+  expect(result.initialStatus).toBe(201);
   expect(result.replayStatus).toBe(200);
   expect(result.replayBody.duplicate).toBe(true);
   expect(result.collisionStatus).toBe(409);
@@ -2493,4 +2493,223 @@ test("login lockout returns Retry-After for repeated account attempts", async ({
   expect(result.status).toBe(429);
   expect(Number(result.retryAfter)).toBeGreaterThan(0);
   expect(result.attempt).toBe(16);
+});
+
+test("atomic financial RPCs preserve stock, debt, and retries", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Masuk sebagai Demo (1 Klik)" }).click();
+  await expect(page).toHaveURL(/\/kasir$/);
+
+  const result = await page.evaluate(async () => {
+    const request = async (url: string, body: unknown) =>
+      fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const owner = await request("/api/shop/pin", { action: "verify", pin: "1234" });
+    if (!owner.ok) return { phase: "owner", status: owner.status };
+
+    const productsResponse = await fetch("/api/products");
+    const productsBody = await productsResponse.json();
+    const product = productsBody.products.find(
+      (item: { name: string; price: number; stock: number }) =>
+        item.name === "Nasi Goreng" && item.price > 0 && item.stock >= 2
+    );
+    if (!product) throw new Error("Demo fixture is missing a stocked Nasi Goreng product.");
+
+    const salePayload = {
+      type: "sale",
+      items: [{
+        productId: product._id,
+        name: product.name,
+        qty: 1,
+        unitPrice: product.price,
+      }],
+      paidAmount: product.price,
+      source: "typed",
+      parserSource: "rule_fallback",
+      idempotencyKey: `atomic-sale-${Date.now()}`,
+    };
+    const sale = await request("/api/transactions", salePayload);
+    const saleBody = await sale.json();
+    const replay = await request("/api/transactions", salePayload);
+    const replayBody = await replay.json();
+    const collision = await request("/api/transactions", {
+      ...salePayload,
+      items: [{ ...salePayload.items[0], qty: 2 }],
+      paidAmount: product.price * 2,
+    });
+
+    const customerName = `Atomic RPC ${Date.now()}`;
+    const customerResponse = await request("/api/customers", { name: customerName });
+    const customerBody = await customerResponse.json();
+    if (!customerResponse.ok) {
+      return { phase: "customer", status: customerResponse.status, error: customerBody.error };
+    }
+
+    const creditPayload = {
+      type: "sale_credit",
+      items: [{
+        productId: product._id,
+        name: product.name,
+        qty: 1,
+        unitPrice: product.price,
+      }],
+      customerId: customerBody.customer.id,
+      customerName,
+      paidAmount: 0,
+      source: "typed",
+      parserSource: "rule_fallback",
+      idempotencyKey: `atomic-credit-${Date.now()}`,
+    };
+    const credit = await request("/api/transactions", creditPayload);
+    const creditBody = await credit.json();
+    if (!credit.ok) {
+      return { phase: "credit", status: credit.status, error: creditBody.error };
+    }
+
+    const paymentPayload = {
+      customerId: customerBody.customer.id,
+      customerName,
+      amount: Math.max(1, Math.floor(product.price / 2)),
+      idempotencyKey: `atomic-payment-${Date.now()}`,
+    };
+    const payments = await Promise.all([
+      request("/api/debts/payments", paymentPayload),
+      request("/api/debts/payments", paymentPayload),
+    ]);
+    const paymentResults = await Promise.all(
+      payments.map(async (response) => ({
+        status: response.status,
+        body: await response.json(),
+      }))
+    );
+    const balanceAfterPaymentResponse = await fetch(
+      `/api/customers?${new URLSearchParams({ search: customerName, pageSize: "1" })}`
+    );
+    const balanceAfterPaymentBody = await balanceAfterPaymentResponse.json();
+    const balanceAfterPayment = balanceAfterPaymentBody.customers.find(
+      (item: { name: string; balance: number }) => item.name === customerName
+    )?.balance;
+    const overpayment = await request("/api/debts/payments", {
+      ...paymentPayload,
+      amount: Number(balanceAfterPayment) + 1,
+      idempotencyKey: `atomic-overpayment-${Date.now()}`,
+    });
+
+    const creditVoid = await request(`/api/transactions/${creditBody.transaction.id}/void`, {
+      reason: "Uji pembatalan transaksi kasbon atomik",
+    });
+    const saleVoid = await request(`/api/transactions/${saleBody.transaction.id}/void`, {
+      reason: "Uji pembatalan transaksi tunai atomik",
+    });
+    const saleVoidReplay = await request(`/api/transactions/${saleBody.transaction.id}/void`, {
+      reason: "Uji pengulangan pembatalan atomik",
+    });
+    const restock = await request("/api/transactions", {
+      type: "restock",
+      items: [{
+        productId: product._id,
+        name: product.name,
+        qty: 1,
+        unitPrice: product.price,
+      }],
+      paidAmount: 0,
+      source: "typed",
+      parserSource: "rule_fallback",
+      idempotencyKey: `atomic-restock-${Date.now()}`,
+    });
+    const restockBody = await restock.json();
+    const restockVoid = await request(
+      `/api/transactions/${restockBody.transaction.id}/void`,
+      { reason: "Uji pembatalan kulakan atomik" }
+    );
+    const oversizedName = `Atomic Oversized ${Date.now()}`;
+    const oversizedRestock = await request("/api/transactions", {
+      type: "restock",
+      items: [{
+        productId: null,
+        name: oversizedName,
+        qty: 2,
+        unitPrice: 75_000_000,
+      }],
+      paidAmount: 0,
+      source: "typed",
+      parserSource: "rule_fallback",
+      idempotencyKey: `atomic-oversized-${Date.now()}`,
+    });
+    const oversizedProducts = await fetch(
+      `/api/products?${new URLSearchParams({
+        search: oversizedName,
+        page: "1",
+        pageSize: "10",
+      })}`
+    );
+    const oversizedProductsBody = await oversizedProducts.json();
+    const finalProductsResponse = await fetch("/api/products");
+    const finalProductsBody = await finalProductsResponse.json();
+    const finalProduct = finalProductsBody.products.find(
+      (item: { _id: string }) => item._id === product._id
+    );
+    const finalCustomersResponse = await fetch(
+      `/api/customers?${new URLSearchParams({ search: customerName, pageSize: "1" })}`
+    );
+    const finalCustomersBody = await finalCustomersResponse.json();
+    const finalCustomer = finalCustomersBody.customers.find(
+      (item: { name: string; balance: number }) => item.name === customerName
+    );
+
+    return {
+      phase: "complete",
+      saleStatus: sale.status,
+      saleHasId: Boolean(saleBody.transaction?.id),
+      replayStatus: replay.status,
+      replayDuplicate: replayBody.duplicate,
+      collisionStatus: collision.status,
+      creditStatus: credit.status,
+      paymentStatuses: paymentResults.map((item) => item.status),
+      paymentDuplicateCount: paymentResults.filter((item) => item.body.duplicate).length,
+      balanceAfterPayment,
+      overpaymentStatus: overpayment.status,
+      creditVoidStatus: creditVoid.status,
+      saleVoidStatus: saleVoid.status,
+      saleVoidReplayStatus: saleVoidReplay.status,
+      saleVoidReplayDuplicate: (await saleVoidReplay.json()).duplicate,
+      restockStatus: restock.status,
+      restockVoidStatus: restockVoid.status,
+      oversizedRestockStatus: oversizedRestock.status,
+      oversizedRestockError: (await oversizedRestock.json()).error,
+      oversizedProductCount: oversizedProductsBody.total,
+      stockBefore: product.stock,
+      stockAfter: finalProduct?.stock,
+      finalDebtBalance: finalCustomer?.balance,
+    };
+  });
+
+  expect(result.phase).toBe("complete");
+  if (result.phase !== "complete") {
+    throw new Error(`Atomic financial RPC test stopped during ${result.phase}: ${result.error ?? result.status}`);
+  }
+  expect(result.saleStatus).toBe(201);
+  expect(result.saleHasId).toBe(true);
+  expect(result.replayStatus).toBe(200);
+  expect(result.replayDuplicate).toBe(true);
+  expect(result.collisionStatus).toBe(409);
+  expect(result.creditStatus).toBe(201);
+  expect(result.paymentStatuses).toEqual([200, 200]);
+  expect(result.paymentDuplicateCount).toBe(1);
+  expect(result.balanceAfterPayment).toBeGreaterThan(0);
+  expect(result.overpaymentStatus).toBe(400);
+  expect(result.creditVoidStatus).toBe(200);
+  expect(result.saleVoidStatus).toBe(200);
+  expect(result.saleVoidReplayStatus).toBe(200);
+  expect(result.saleVoidReplayDuplicate).toBe(true);
+  expect(result.restockStatus).toBe(201);
+  expect(result.restockVoidStatus).toBe(200);
+  expect(result.oversizedRestockStatus).toBe(400);
+  expect(result.oversizedRestockError).toMatch(/total transaksi/i);
+  expect(result.oversizedProductCount).toBe(0);
+  expect(result.stockAfter).toBe(result.stockBefore);
+  expect(result.finalDebtBalance).toBe(0);
 });

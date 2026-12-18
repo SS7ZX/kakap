@@ -103,7 +103,7 @@ export function sanitizeNoSQL<T>(value: T): T {
     return value.map((item) => sanitizeNoSQL(item)) as unknown as T;
   }
   if (value !== null && typeof value === "object") {
-    const cleanObj: Record<string, unknown> = {};
+    const cleanObj = Object.create(null) as Record<string, unknown>;
     for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
       if (key.startsWith("$") || key.includes(".")) continue;
       cleanObj[key] = sanitizeNoSQL(val);
@@ -114,6 +114,29 @@ export function sanitizeNoSQL<T>(value: T): T {
     return value.replace(/\$/g, "") as unknown as T;
   }
   return value;
+}
+
+export type RequestOriginValidation =
+  | { ok: true }
+  | { ok: false; status: 400 | 403; error: string };
+
+export function validateRequestOrigin(
+  origin: string | null,
+  requestUrl: string
+): RequestOriginValidation {
+  if (!origin) return { ok: true };
+
+  let originUrl: URL;
+  try {
+    originUrl = new URL(origin);
+  } catch {
+    return { ok: false, status: 400, error: "Header Origin tidak valid." };
+  }
+
+  if (originUrl.origin !== new URL(requestUrl).origin) {
+    return { ok: false, status: 403, error: "Permintaan lintas situs ditolak." };
+  }
+  return { ok: true };
 }
 
 export function escapeRegex(input: string): string {

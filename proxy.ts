@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { validateRequestOrigin } from "@/lib/security";
 
 const PROTECTED_PREFIXES = [
   "/kasir",
@@ -16,25 +17,20 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/api/") &&
     ["POST", "PUT", "PATCH", "DELETE"].includes(request.method)
   ) {
-    const origin = request.headers.get("origin");
-    if (origin) {
-      try {
-        const originUrl = new URL(origin);
-        if (originUrl.host !== request.nextUrl.host) {
-          return NextResponse.json(
-            { error: "Permintaan lintas situs ditolak." },
-            { status: 403 }
-          );
-        }
-      } catch {
-        return NextResponse.json(
-          { error: "Header Origin tidak valid." },
-          { status: 400 }
-        );
-      }
+    const originValidation = validateRequestOrigin(
+      request.headers.get("origin"),
+      request.url
+    );
+    if (!originValidation.ok) {
+      return NextResponse.json(
+        { error: originValidation.error },
+        { status: originValidation.status }
+      );
     }
   }
   const supabaseResponse = NextResponse.next({ request });
+  if (pathname.startsWith("/api/")) return supabaseResponse;
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
@@ -68,6 +64,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/api/:path*",
     "/kasir/:path*",
     "/katalog/:path*",
     "/kasbon/:path*",

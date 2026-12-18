@@ -4,7 +4,8 @@ import { z } from "zod";
 import { getSession, getOwnerMode } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { readJsonBody, sanitizeNoSQL } from "@/lib/security";
-import { calculateLineTotal, hasAtMostTwoDecimalPlaces, MAX_TRANSACTION_TOTAL } from "@/lib/money";
+import { hasAtMostTwoDecimalPlaces } from "@/lib/money";
+import { mapFinancialRpcError } from "@/lib/supabase/financial-rpc-error";
 
 const SaveTransactionSchema = z.object({
   type: z.enum(["sale", "sale_credit", "restock"]),
@@ -23,7 +24,7 @@ const SaveTransactionSchema = z.object({
   rawTranscript: z.string().max(500).default(""),
   parserSource: z.enum(["gemini", "rule_fallback"]).default("gemini"),
   wasEdited: z.boolean().default(false),
-  durationMs: z.number().nonnegative().default(4000),
+  durationMs: z.number().int().nonnegative().max(600000).default(4000),
   idempotencyKey: z.string().min(8).max(100),
 });
 
@@ -54,234 +55,39 @@ export async function POST(req: Request) {
   const requestFingerprint = createHash("sha256")
     .update(JSON.stringify(parsed.data))
     .digest("hex");
-  const { data: existing, error: existingError } = await supabase
-    .from("transactions")
-    .select("request_fingerprint")
-    .eq("shop_id", session.shopId)
-    .eq("idempotency_key", parsed.data.idempotencyKey)
-    .maybeSingle();
-  if (existingError) {
-    return NextResponse.json(
-      { error: "Status transaksi sebelumnya belum dapat diperiksa." },
-      { status: 500 }
-    );
-  }
-  if (existing) {
-    if (existing.request_fingerprint !== requestFingerprint) {
-      return NextResponse.json(
-        { error: "Kunci transaksi sudah digunakan. Periksa riwayat sebelum mencoba lagi." },
-        { status: 409 }
-      );
+  const { data, error } = await supabase.rpc("create_transaction_atomic", {
+    p_shop_id: session.shopId,
+    p_type: parsed.data.type,
+    p_items: parsed.data.items.map((item) => ({
+      productId: item.productId ?? null,
+      name: item.name.trim(),
+      qty: item.qty,
+      unitPrice: item.unitPrice,
+    })),
+    p_customer_id: parsed.data.customerId ?? null,
+    p_customer_name: parsed.data.customerName?.trim() || null,
+    p_paid_amount: parsed.data.paidAmount ?? null,
+    p_source: parsed.data.source,
+    p_raw_transcript: parsed.data.rawTranscript,
+    p_parser_source: parsed.data.parserSource,
+    p_was_edited: parsed.data.wasEdited,
+    p_duration_ms: parsed.data.durationMs,
+    p_idempotency_key: parsed.data.idempotencyKey,
+    p_request_fingerprint: requestFingerprint,
+  });
+  if (error) {
+    const mapped = mapFinancialRpcError(error);
+    if (mapped.status === 500) {
+      console.error("Atomic transaction RPC failed", { code: error.code });
     }
+    return NextResponse.json({ error: mapped.message }, { status: mapped.status });
+  }
+
+  if (data?.duplicate) {
     return NextResponse.json({ ok: true, duplicate: true });
   }
-
-  let customerId: string | null = parsed.data.customerId ?? null;
-  if (customerId) {
-    const { data: customer, error: customerError } = await supabase
-      .from("customers")
-      .select("id")
-      .eq("id", customerId)
-      .eq("shop_id", session.shopId)
-      .maybeSingle();
-    if (customerError) {
-      return NextResponse.json(
-        { error: "Pelanggan belum dapat diperiksa." },
-        { status: 500 }
-      );
-    }
-    if (!customer) {
-      return NextResponse.json(
-        { error: "Pelanggan tidak ditemukan di toko ini." },
-        { status: 404 }
-      );
-    }
-  } else if (parsed.data.customerName?.trim()) {
-    const { data: customer, error: customerError } = await supabase
-      .from("customers")
-      .select("id")
-      .eq("shop_id", session.shopId)
-      .ilike("name", parsed.data.customerName.trim())
-      .maybeSingle();
-    if (customerError) {
-      return NextResponse.json(
-        { error: "Pelanggan belum dapat diperiksa." },
-        { status: 500 }
-      );
-    }
-    customerId = customer?.id ?? null;
-  }
-  if (parsed.data.type === "sale_credit" && !customerId) {
-    return NextResponse.json(
-      { error: "Pilih pelanggan yang sudah tercatat untuk transaksi kasbon." },
-      { status: 400 }
-    );
-  }
-
-  let computedTotal = 0;
-  const processedItems: Array<{
-    product_id: string | null;
-    name: string;
-    qty: number;
-    unit_price: number;
-    unit_cost: number;
-  }> = [];
-
-  for (const item of parsed.data.items) {
-    let product = null;
-    if (item.productId) {
-      const { data } = await supabase
-        .from("products")
-        .select("*")
-        .eq("id", item.productId)
-        .eq("shop_id", session.shopId)
-        .maybeSingle();
-      product = data;
-    }
-    if (!product) {
-      const { data } = await supabase
-        .from("products")
-        .select("*")
-        .eq("shop_id", session.shopId)
-        .ilike("name", item.name.trim())
-        .maybeSingle();
-      product = data;
-    }
-    if (!product) {
-      if (parsed.data.type !== "restock") {
-        return NextResponse.json(
-          { error: `Produk "${item.name}" belum ada di katalog dan tidak dapat dijual.` },
-          { status: 400 }
-        );
-      }
-      const { data: created, error } = await supabase
-        .from("products")
-        .insert({
-          shop_id: session.shopId,
-          name: item.name.trim(),
-          aliases: [],
-          price: item.unitPrice,
-          cost: item.unitPrice,
-          stock: item.qty,
-          unit: "pcs",
-        })
-        .select("*")
-        .single();
-      if (error) {
-        return NextResponse.json({ error: "Gagal menambah produk dari kulakan." }, { status: 400 });
-      }
-      product = created;
-    } else if (parsed.data.type === "restock") {
-      await supabase
-        .from("products")
-        .update({
-          stock: Number(product.stock) + item.qty,
-          cost: item.unitPrice,
-          cost_revision: Number(product.cost_revision) + 1,
-        })
-        .eq("id", product.id)
-        .eq("shop_id", session.shopId);
-    } else {
-      if (Number(product.stock) < item.qty) {
-        return NextResponse.json(
-          { error: `Stok ${product.name} tidak cukup. Tersedia ${product.stock}, diminta ${item.qty}.` },
-          { status: 400 }
-        );
-      }
-      await supabase
-        .from("products")
-        .update({ stock: Number(product.stock) - item.qty })
-        .eq("id", product.id)
-        .eq("shop_id", session.shopId);
-    }
-
-    const unitPrice =
-      parsed.data.type === "restock" ? item.unitPrice : Number(product.price);
-    const unitCost =
-      parsed.data.type === "restock" ? item.unitPrice : Number(product.cost);
-    const lineTotal = calculateLineTotal(item.qty, unitPrice);
-    computedTotal += lineTotal;
-    if (!Number.isSafeInteger(computedTotal) || computedTotal > MAX_TRANSACTION_TOTAL) {
-      return NextResponse.json(
-        { error: "Total transaksi melebihi batas yang diperbolehkan." },
-        { status: 400 }
-      );
-    }
-    processedItems.push({
-      product_id: product.id,
-      name: product.name,
-      qty: item.qty,
-      unit_price: unitPrice,
-      unit_cost: unitCost,
-    });
-  }
-
-  const paidAmount =
-    parsed.data.paidAmount ??
-    (parsed.data.type === "sale" ? computedTotal : 0);
-  const { data: transaction, error } = await supabase
-    .from("transactions")
-    .insert({
-      shop_id: session.shopId,
-      type: parsed.data.type,
-      total: computedTotal,
-      customer_id: customerId,
-      customer_name: parsed.data.customerName ?? null,
-      paid_amount: paidAmount,
-      source: parsed.data.source,
-      raw_transcript: parsed.data.rawTranscript,
-      parser_source: parsed.data.parserSource,
-      was_edited: parsed.data.wasEdited,
-      duration_ms: parsed.data.durationMs,
-      idempotency_key: parsed.data.idempotencyKey,
-      request_fingerprint: requestFingerprint,
-    })
-    .select("*")
-    .single();
-  if (error) {
-    return NextResponse.json(
-      { error: "Transaksi tidak dapat disimpan." },
-      { status: error.code === "23505" ? 409 : 500 }
-    );
-  }
-
-  const { error: itemsError } = await supabase
-    .from("transaction_items")
-    .insert(processedItems.map((item) => ({
-      ...item,
-      transaction_id: transaction.id,
-    })));
-  if (itemsError) {
-    return NextResponse.json({ error: "Item transaksi gagal disimpan." }, { status: 500 });
-  }
-
-  if (parsed.data.type === "sale_credit" && customerId) {
-    const remainingDebt = Math.max(0, computedTotal - paidAmount);
-    if (remainingDebt > 0) {
-      await supabase.from("ledger_entries").insert({
-        shop_id: session.shopId,
-        customer_id: customerId,
-        type: "debt",
-        amount: remainingDebt,
-        transaction_id: transaction.id,
-        note: "Kasbon transaksi",
-        idempotency_key: `tx:${parsed.data.idempotencyKey}`,
-      });
-      const { data: customer } = await supabase
-        .from("customers")
-        .select("debt_balance")
-        .eq("id", customerId)
-        .eq("shop_id", session.shopId)
-        .maybeSingle();
-      if (customer) {
-        await supabase
-          .from("customers")
-          .update({ debt_balance: Number(customer.debt_balance) + remainingDebt })
-          .eq("id", customerId)
-          .eq("shop_id", session.shopId);
-      }
-    }
-  }
-
-  return NextResponse.json({ ok: true, transaction }, { status: 201 });
+  return NextResponse.json(
+    { ok: true, transaction: data?.transaction },
+    { status: 201 }
+  );
 }

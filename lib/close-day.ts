@@ -15,6 +15,10 @@ function restockCashAmount(tx: TransactionFlow) {
   return tx.paidAmount > 0 ? tx.paidAmount : tx.total;
 }
 
+export function isVoidCorrection(idempotencyKey?: string) {
+  return (idempotencyKey ?? "").startsWith("void:");
+}
+
 export function calculateCloseAmounts(input: {
   openingCash: number;
   closingCash: number;
@@ -43,7 +47,7 @@ export function calculateCloseAmounts(input: {
     .filter(
       (entry) =>
         entry.type === "payment" &&
-        !(entry.idempotencyKey || "").startsWith("void:")
+        !isVoidCorrection(entry.idempotencyKey)
     )
     .reduce((sum, entry) => sum + entry.amount, 0);
   const expectedCash =

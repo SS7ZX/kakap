@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readJsonBody } from "../lib/security";
+import {
+  readJsonBody,
+  sanitizeNoSQL,
+  validateRequestOrigin,
+} from "../lib/security";
 
 test("JSON body reader parses valid payloads within the byte limit", async () => {
   const request = new Request("http://localhost/api/test", {
@@ -73,4 +77,30 @@ test("JSON body reader rejects deeply nested JSON before sanitization", async ()
     status: 400,
     error: "Struktur JSON terlalu dalam.",
   });
+});
+
+test("sanitizing request objects cannot change their prototype", () => {
+  const input = JSON.parse(
+    '{"__proto__":{"polluted":true},"nested":{"constructor":{"prototype":{"polluted":true}}}}'
+  );
+  const sanitized = sanitizeNoSQL(input);
+
+  assert.equal(Object.getPrototypeOf(sanitized), null);
+  assert.equal(Object.getPrototypeOf(sanitized.nested), null);
+  assert.equal(({} as { polluted?: boolean }).polluted, undefined);
+});
+
+test("write-request origin validation compares the complete origin", () => {
+  assert.deepEqual(
+    validateRequestOrigin("https://kakap.example", "https://kakap.example/api/transactions"),
+    { ok: true }
+  );
+  assert.deepEqual(
+    validateRequestOrigin("http://kakap.example", "https://kakap.example/api/transactions"),
+    { ok: false, status: 403, error: "Permintaan lintas situs ditolak." }
+  );
+  assert.deepEqual(
+    validateRequestOrigin("not-an-origin", "https://kakap.example/api/transactions"),
+    { ok: false, status: 400, error: "Header Origin tidak valid." }
+  );
 });

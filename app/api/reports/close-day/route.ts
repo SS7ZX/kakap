@@ -3,7 +3,9 @@ import { z } from "zod";
 import { getSession, getOwnerMode } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getJakartaDayRange } from "@/lib/date";
+import { calculateCloseAmounts } from "@/lib/close-day";
 import { readJsonBody, sanitizeNoSQL } from "@/lib/security";
+import { fetchAllPages } from "@/lib/supabase/pagination";
 
 const CloseDaySchema = z.object({
   dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -65,43 +67,70 @@ export async function POST(req: Request) {
 
   const [
     { data: transactions, error: transactionsError },
+    { data: voidedTransactions, error: voidedTransactionsError },
     { data: ledger, error: ledgerError },
   ] = await Promise.all([
-    supabase
-      .from("transactions")
-      .select("type,total,paid_amount,voided_at")
-      .eq("shop_id", session.shopId)
-      .gte("created_at", range.start.toISOString())
-      .lte("created_at", range.end.toISOString()),
-    supabase
-      .from("ledger_entries")
-      .select("type,amount")
-      .eq("shop_id", session.shopId)
-      .gte("created_at", range.start.toISOString())
-      .lte("created_at", range.end.toISOString()),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("transactions")
+        .select("type,total,paid_amount,voided_at")
+        .eq("shop_id", session.shopId)
+        .gte("created_at", range.start.toISOString())
+        .lte("created_at", range.end.toISOString())
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("transactions")
+        .select("type,total,paid_amount,voided_at")
+        .eq("shop_id", session.shopId)
+        .gte("voided_at", range.start.toISOString())
+        .lte("voided_at", range.end.toISOString())
+        .order("voided_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("ledger_entries")
+        .select("type,amount,idempotency_key")
+        .eq("shop_id", session.shopId)
+        .gte("created_at", range.start.toISOString())
+        .lte("created_at", range.end.toISOString())
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
   ]);
-  if (transactionsError || ledgerError) {
+  if (transactionsError || voidedTransactionsError || ledgerError) {
     return NextResponse.json(
       { error: "Ringkasan kas belum dapat dihitung." },
       { status: 500 }
     );
   }
-  const active = (transactions ?? []).filter((tx) => !tx.voided_at);
-  const cashIn = active
-    .filter((tx) => tx.type !== "restock")
-    .reduce((sum, tx) => sum + Number(tx.paid_amount), 0);
-  const cashOut = active
-    .filter((tx) => tx.type === "restock")
-    .reduce((sum, tx) => sum + Number(tx.total), 0);
-  const debtNew = (ledger ?? [])
-    .filter((entry) => entry.type === "debt")
-    .reduce((sum, entry) => sum + Number(entry.amount), 0);
-  const debtPaid = (ledger ?? [])
-    .filter((entry) => entry.type === "payment")
-    .reduce((sum, entry) => sum + Number(entry.amount), 0);
-  const closingCash =
-    parsed.data.openingCash + cashIn - cashOut + debtPaid;
-  const difference = parsed.data.closingCash - closingCash;
+  const amounts = calculateCloseAmounts({
+    openingCash: parsed.data.openingCash,
+    closingCash: parsed.data.closingCash,
+    transactions: (transactions ?? []).map((tx) => ({
+      type: tx.type,
+      total: Number(tx.total),
+      paidAmount: Number(tx.paid_amount),
+      ...(tx.voided_at ? { voidedAt: new Date(tx.voided_at) } : {}),
+    })),
+    voidedTransactions: (voidedTransactions ?? []).map((tx) => ({
+      type: tx.type,
+      total: Number(tx.total),
+      paidAmount: Number(tx.paid_amount),
+      ...(tx.voided_at ? { voidedAt: new Date(tx.voided_at) } : {}),
+    })),
+    ledger: (ledger ?? []).map((entry) => ({
+      type: entry.type,
+      amount: Number(entry.amount),
+      idempotencyKey: entry.idempotency_key ?? undefined,
+    })),
+  });
 
   const { data: close, error } = await supabase
     .from("day_closes")
@@ -109,13 +138,13 @@ export async function POST(req: Request) {
       shop_id: session.shopId,
       date_key: parsed.data.dateKey,
       opening_cash: parsed.data.openingCash,
-      cash_in: cashIn,
-      cash_out: cashOut,
-      cash_flow_complete: true,
-      debt_new: debtNew,
-      debt_paid: debtPaid,
+      cash_in: amounts.cashIn,
+      cash_out: amounts.cashOut,
+      cash_flow_complete: amounts.cashFlowComplete,
+      debt_new: amounts.debtNew,
+      debt_paid: amounts.debtPaid,
       closing_cash: parsed.data.closingCash,
-      difference,
+      difference: amounts.difference,
       note: parsed.data.note,
     })
     .select("*")
