@@ -27,6 +27,6 @@ test("legacy shared demo sessions without an isolated instance claim are rejecte
   const auth = read("lib/auth.ts");
   assert.match(
     auth,
-    /if \(isDemo && typeof payload\.demoInstanceId !== "string"\) return null/
+    /if \(isDemo && typeof profile\.demo_instance_id !== "string"\) return null/
   );
 });

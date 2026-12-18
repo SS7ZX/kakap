@@ -3,7 +3,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { readJsonBody, sanitizeNoSQL } from "@/lib/security";
 import { checkPersistentRateLimit } from "@/lib/rate-limit";
-import { createClient } from "@/lib/supabase/server";
+import {
+  createAdminClient,
+  createClient,
+} from "@/lib/supabase/server";
 
 const RegisterSchema = z.object({
   shopName: z.string().min(2, "Nama warung minimal 2 karakter").max(80),
@@ -53,13 +56,12 @@ export async function POST(req: Request) {
     }
 
     void parsedForLimit;
-    const supabase = await createClient();
-    const { data, error } = await supabase.auth.signUp({
+    const admin = createAdminClient();
+    const { data, error } = await admin.auth.admin.createUser({
       email: parsed.data.email.toLowerCase(),
       password: parsed.data.password,
-      options: {
-        data: { shop_name: parsed.data.shopName.trim() },
-      },
+      email_confirm: true,
+      user_metadata: { shop_name: parsed.data.shopName.trim() },
     });
     if (error) {
       return NextResponse.json(
@@ -69,12 +71,11 @@ export async function POST(req: Request) {
         { status: error.status === 429 ? 429 : 400 }
       );
     }
-    if (!data.session?.user) {
-      return NextResponse.json({
-        ok: true,
-        confirmationRequired: true,
-        shopName: parsed.data.shopName.trim(),
-      });
+    if (!data.user) {
+      return NextResponse.json(
+        { error: "Akun Supabase belum dapat dibuat." },
+        { status: 500 }
+      );
     }
 
     const baseSlug = parsed.data.shopName
@@ -83,12 +84,12 @@ export async function POST(req: Request) {
       .replace(/(^-|-$)/g, "") || "warung";
     const uniqueSlug = `${baseSlug}-${crypto.randomUUID().slice(0, 8)}`;
 
-    const { data: shop, error: shopError } = await supabase
+    const { data: shop, error: shopError } = await admin
       .from("shops")
       .insert({
         name: parsed.data.shopName.trim(),
         slug: uniqueSlug,
-        owner_id: data.user!.id,
+        owner_id: null,
         is_demo: false,
       })
       .select("id,name,slug")
@@ -100,7 +101,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { error: profileError } = await supabase
+    const { error: profileError } = await admin
       .from("profiles")
       .insert({ id: data.user!.id, shop_id: shop.id, role: "owner" });
     if (profileError) {
@@ -109,9 +110,29 @@ export async function POST(req: Request) {
         { status: 500 }
       );
     }
+    await admin
+      .from("shops")
+      .update({ owner_id: data.user!.id })
+      .eq("id", shop.id);
+
+    const supabase = await createClient();
+    const { error: loginError } = await supabase.auth.signInWithPassword({
+      email: parsed.data.email.toLowerCase(),
+      password: parsed.data.password,
+    });
+    if (loginError) {
+      return NextResponse.json(
+        { error: "Akun dan toko berhasil dibuat, tetapi sesi belum dapat dibuka." },
+        { status: 500 }
+      );
+    }
 
     return NextResponse.json({ ok: true, shopName: shop.name });
   } catch (error) {
+    console.error(
+      "Registration setup failed",
+      error instanceof Error ? error.message : "Unknown error"
+    );
     return NextResponse.json(
       { error: "Terjadi kendala saat mendaftar. Coba lagi." },
       { status: 500 }

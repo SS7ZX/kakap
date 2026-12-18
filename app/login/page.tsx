@@ -156,9 +156,9 @@ export default function LoginPage() {
             >
               <p className="font-bold">Layanan akun sedang tidak tersedia</p>
               <p className="mt-1">
-                Login, pendaftaran, dan demo membutuhkan database server. Ini
-                bukan kesalahan kata sandi. Pengelola perlu memeriksa koneksi
-                database deployment (MONGODB_URI dan akses jaringan database).
+                Login, pendaftaran, dan demo membutuhkan Supabase Auth dan
+                database Postgres. Ini bukan kesalahan kata sandi. Pengelola
+                perlu memeriksa variabel Supabase URL dan publishable key.
               </p>
               <button
                 type="button"

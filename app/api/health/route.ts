@@ -1,14 +1,14 @@
-import mongoose from "mongoose";
 import { NextResponse } from "next/server";
-import { connectDB } from "@/lib/db";
+import { createClient } from "@/lib/supabase/server";
 
 export async function GET() {
   try {
-    await connectDB();
-    const database = mongoose.connection.db;
-    if (!database) throw new Error("MongoDB connection is not ready.");
-    await database.admin().ping();
-    return NextResponse.json({ status: "ok" });
+    const supabase = await createClient();
+    const { error } = await supabase
+      .from("shops")
+      .select("id", { head: true, count: "exact" });
+    if (error) throw error;
+    return NextResponse.json({ status: "ok", backend: "supabase" });
   } catch (error) {
     console.error(
       "Health check failed",

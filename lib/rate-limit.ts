@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import { RateLimitBucket } from "@/models/RateLimitBucket";
+import { createAdminClient } from "@/lib/supabase/server";
+
+const memoryBuckets = new Map<
+  string,
+  { count: number; expiresAt: number }
+>();
 
 export async function checkPersistentRateLimit(
   key: string,
@@ -15,42 +20,37 @@ export async function checkPersistentRateLimit(
   }
 
   const windowStartMs = Math.floor(now / windowMs) * windowMs;
-  const windowStart = new Date(windowStartMs);
+  const windowStart = new Date(windowStartMs).toISOString();
+  const expiresAt = new Date(windowStartMs + windowMs * 2).toISOString();
   const keyHash = createHash("sha256").update(key).digest("hex");
-  const query = { keyHash, windowStart };
-  const update = {
-    $inc: { count: 1 },
-    $setOnInsert: { expiresAt: new Date(windowStartMs + windowMs * 2) },
-  };
 
-  if (RateLimitBucket.db.readyState !== 1) {
-    throw new Error("Persistent rate limiting requires a connected MongoDB.");
+  if (
+    !process.env.SUPABASE_SECRET_KEY ||
+    !process.env.NEXT_PUBLIC_SUPABASE_URL
+  ) {
+    const bucketKey = `${keyHash}:${windowStart}`;
+    const bucket = memoryBuckets.get(bucketKey);
+    const count = bucket ? bucket.count + 1 : 1;
+    memoryBuckets.set(bucketKey, {
+      count,
+      expiresAt: windowStartMs + windowMs * 2,
+    });
+    const allowed = count <= maxRequests;
+    return {
+      allowed,
+      retryAfterSec: allowed
+        ? 0
+        : Math.max(1, Math.ceil((windowStartMs + windowMs - now) / 1000)),
+    };
   }
-  await RateLimitBucket.init();
-
-  let bucket;
-  try {
-    bucket = await RateLimitBucket.findOneAndUpdate(query, update, {
-      returnDocument: "after",
-      upsert: true,
-    }).lean();
-  } catch (error) {
-    if (
-      typeof error !== "object" ||
-      error === null ||
-      !("code" in error) ||
-      error.code !== 11000
-    ) {
-      throw error;
-    }
-
-    bucket = await RateLimitBucket.findOneAndUpdate(
-      query,
-      { $inc: { count: 1 } },
-      { returnDocument: "after" }
-    ).lean();
-  }
-  if (!bucket) {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase.rpc("consume_rate_limit", {
+    p_key_hash: keyHash,
+    p_window_start: windowStart,
+    p_expires_at: expiresAt,
+    p_max_requests: maxRequests,
+  });
+  if (error || !data?.[0]) {
     throw new Error("Rate-limit bucket could not be recorded.");
   }
 
@@ -58,6 +58,6 @@ export async function checkPersistentRateLimit(
     1,
     Math.ceil((windowStartMs + windowMs - now) / 1000)
   );
-  const allowed = bucket.count <= maxRequests;
+  const allowed = Boolean(data[0].allowed);
   return { allowed, retryAfterSec: allowed ? 0 : retryAfterSec };
 }

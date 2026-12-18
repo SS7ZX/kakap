@@ -1,22 +1,13 @@
 // app/api/auth/demo/route.ts
-import mongoose from "mongoose";
 import { NextResponse } from "next/server";
-import { connectDB } from "@/lib/db";
-import { Shop } from "@/models/Shop";
-import { User } from "@/models/User";
-import { Product } from "@/models/Product";
 import {
-  createDemoShopSession,
-  removeExpiredDemoShops,
-  seedDemoShop,
-} from "@/lib/seed-data";
-import { getSession, setSessionCookie } from "@/lib/auth";
+  createAdminClient,
+  createClient,
+} from "@/lib/supabase/server";
 import { checkPersistentRateLimit } from "@/lib/rate-limit";
-import { toObjectId } from "@/lib/security";
 
 export async function POST() {
   try {
-    await connectDB();
     const limit = await checkPersistentRateLimit("demo:global", 30, 60_000);
     if (!limit.allowed) {
       return NextResponse.json(
@@ -25,90 +16,112 @@ export async function POST() {
       );
     }
 
-    const currentSession = await getSession();
-    if (currentSession?.isDemo && currentSession.demoInstanceId) {
-      const currentShop = await Shop.findOne({
-        _id: toObjectId(currentSession.shopId),
-        slug: currentSession.shopSlug,
-        isDemo: true,
-      }).lean();
-      if (currentShop) {
-        await Shop.updateOne(
-          { _id: currentShop._id, isDemo: true },
-          { $set: { createdAt: new Date() } }
-        );
-        await setSessionCookie(currentSession);
-        return NextResponse.json({ ok: true, shopName: currentShop.name });
-      }
+    let supabase = await createClient();
+    const demoInstanceId = crypto.randomUUID();
+    const anonymous = await supabase.auth.signInAnonymously();
+    let user = anonymous.data.user;
+    if (anonymous.data.session) {
+      await supabase.auth.setSession({
+        access_token: anonymous.data.session.access_token,
+        refresh_token: anonymous.data.session.refresh_token,
+      });
     }
-
-    let demoUser = await User.findOne({ email: "demo@kara.id" });
-    let demoShop = demoUser ? await Shop.findById(demoUser.shopId) : null;
-    let productCount = demoShop
-      ? await Product.countDocuments({ shopId: demoShop._id })
-      : 0;
-
-    if (!demoUser || !demoShop || productCount === 0) {
-      if (process.env.NODE_ENV === "production") {
+    if (anonymous.error || !user) {
+      const email = `demo-${demoInstanceId}@kakap.id`;
+      const password = crypto.randomUUID();
+      const signUp = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { shop_name: "Warung Bu Sari (Demo)" } },
+      });
+      user = signUp.data.session?.user ?? null;
+      if (signUp.error || !user) {
+        console.error("Demo Supabase signup failed", {
+          status: signUp.error?.status,
+          code: signUp.error?.code,
+        });
         return NextResponse.json(
           {
             error:
-              "Template demo belum disiapkan. Jalankan provisioning demo terpisah dari deployment production.",
+              "Sesi demo belum dapat dibuat. Aktifkan Anonymous sign-ins atau nonaktifkan konfirmasi email Auth.",
           },
           { status: 503 }
         );
       }
-
-      await seedDemoShop();
-      const refreshedUser = await User.findOne({ email: "demo@kara.id" });
-      if (!refreshedUser) throw new Error("Demo user seeding failed.");
-      const refreshedShop = await Shop.findById(refreshedUser.shopId);
-      if (!refreshedShop) throw new Error("Demo shop seeding failed.");
-      demoUser = refreshedUser;
-      demoShop = refreshedShop;
-      productCount = await Product.countDocuments({ shopId: demoShop._id });
     }
-
-    if (!demoUser || !demoShop || productCount === 0) {
-      throw new Error("Demo template is incomplete.");
-    }
-    const expiredBefore = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
-    await removeExpiredDemoShops(demoShop._id, expiredBefore);
-    const activeDemoShops = await Shop.countDocuments({
-      isDemo: true,
-      _id: { $ne: demoShop._id },
-      createdAt: { $gte: expiredBefore },
-    });
-    if (activeDemoShops >= 100) {
+    if (!user) {
       return NextResponse.json(
-        { error: "Demo sedang ramai. Coba lagi beberapa saat." },
-        { status: 503, headers: { "Retry-After": "60" } }
+        {
+          error: "Sesi demo belum dapat dibuat.",
+        },
+        { status: 503 }
+      );
+    }
+    const session = anonymous.data.session ??
+      (await supabase.auth.getSession()).data.session;
+    if (!session) {
+      return NextResponse.json(
+        { error: "Sesi demo tidak menghasilkan token." },
+        { status: 503 }
+      );
+    }
+    const admin = createAdminClient();
+
+    const { data: shop, error: shopError } = await admin
+      .from("shops")
+      .insert({
+        name: "Warung Bu Sari (Demo)",
+        slug: `warung-bu-sari-${demoInstanceId}`,
+        owner_id: null,
+        is_demo: true,
+      })
+      .select("id,name")
+      .single();
+    if (shopError) {
+      console.error("Demo shop insert failed", {
+        code: shopError.code,
+        message: shopError.message,
+        details: shopError.details,
+        hint: shopError.hint,
+      });
+      return NextResponse.json(
+        { error: "Sesi demo berhasil autentikasi, tetapi toko demo belum dibuat." },
+        { status: 500 }
       );
     }
 
-    const sessionData = await createDemoShopSession(
-      demoShop._id,
-      demoUser._id
-    );
-    await setSessionCookie({
-      ...sessionData,
-      isDemo: true,
-    });
+    const { error: profileError } = await admin
+      .from("profiles")
+      .insert({
+        id: user.id,
+        shop_id: shop.id,
+        role: "demo",
+        demo_instance_id: demoInstanceId,
+      });
+    if (profileError) {
+      return NextResponse.json(
+        { error: "Toko demo dibuat, tetapi profil demo belum dapat disimpan." },
+        { status: 500 }
+      );
+    }
 
-    return NextResponse.json({ ok: true, shopName: sessionData.shopName });
+    await admin.from("products").insert([
+      { shop_id: shop.id, name: "Nasi Goreng", aliases: ["nasgor"], price: 15000, cost: 9000, stock: 28, unit: "porsi", is_public: true },
+      { shop_id: shop.id, name: "Mie Goreng", aliases: ["mie"], price: 12000, cost: 7000, stock: 24, unit: "porsi", is_public: true },
+      { shop_id: shop.id, name: "Ayam Goreng", aliases: ["ayam"], price: 14000, cost: 8500, stock: 4, unit: "potong", is_public: true },
+      { shop_id: shop.id, name: "Es Teh", aliases: ["teh es"], price: 5000, cost: 1500, stock: 50, unit: "gelas", is_public: true },
+      { shop_id: shop.id, name: "Gorengan", aliases: ["bakwan"], price: 2000, cost: 1000, stock: 45, unit: "pcs", is_public: true },
+    ]);
+
+    return NextResponse.json({ ok: true, shopName: shop.name });
   } catch (error) {
     console.error(
-      "Demo session request failed",
-      error instanceof Error ? error.name : "UnknownError"
+      "Demo setup failed",
+      error instanceof Error ? error.message : "Unknown error"
     );
-    const databaseUnavailable = mongoose.connection.readyState !== 1;
     return NextResponse.json(
-      {
-        error: databaseUnavailable
-          ? "Layanan database sedang tidak tersedia. Sesi demo belum dapat dibuka; coba lagi setelah layanan pulih."
-          : "Gagal membuka sesi demo. Coba lagi atau hubungi pengelola.",
-      },
-      { status: databaseUnavailable ? 503 : 500 }
+      { error: "Gagal membuka sesi demo. Coba lagi." },
+      { status: 500 }
     );
   }
 }

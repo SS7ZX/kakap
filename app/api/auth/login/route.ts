@@ -72,7 +72,7 @@ export async function POST(req: Request) {
         .insert({
           name: userName,
           slug: `${baseSlug}-${crypto.randomUUID().slice(0, 8)}`,
-          owner_id: data.user.id,
+          owner_id: null,
           is_demo: false,
         })
         .select("id,name")
@@ -86,6 +86,10 @@ export async function POST(req: Request) {
       await supabase
         .from("profiles")
         .insert({ id: data.user.id, shop_id: shop.id, role: "owner" });
+      await supabase
+        .from("shops")
+        .update({ owner_id: data.user.id })
+        .eq("id", shop.id);
       return NextResponse.json({ ok: true, shopName: shop.name });
     }
 

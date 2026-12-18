@@ -28,7 +28,7 @@ export async function getSession(): Promise<SessionPayload | null> {
     const userId = String(claimsResult.claims.sub);
     const { data: profile } = await supabase
       .from("profiles")
-      .select("role, shop_id")
+      .select("role, shop_id, demo_instance_id")
       .eq("id", userId)
       .maybeSingle();
     if (!profile?.shop_id) return null;
@@ -40,9 +40,8 @@ export async function getSession(): Promise<SessionPayload | null> {
       .maybeSingle();
     if (!shop) return null;
 
-    const payload = claimsResult.claims as Record<string, unknown>;
     const isDemo = Boolean(shop.is_demo);
-    if (isDemo && typeof payload.demoInstanceId !== "string") return null;
+    if (isDemo && typeof profile.demo_instance_id !== "string") return null;
 
     return {
       userId,
@@ -51,7 +50,7 @@ export async function getSession(): Promise<SessionPayload | null> {
       shopName: shop.name,
       shopSlug: shop.slug,
       isDemo,
-      ...(isDemo ? { demoInstanceId: String(payload.demoInstanceId) } : {}),
+      ...(isDemo ? { demoInstanceId: String(profile.demo_instance_id) } : {}),
     };
   } catch {
     return null;
